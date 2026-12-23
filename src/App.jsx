@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useDeferredValue, memo, Children } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useDeferredValue, useContext, createContext, memo, Children } from "react";
 import { createPortal } from "react-dom";
 import {
   Plus,
@@ -60,7 +60,34 @@ import { useCover, loadCovers, searchCovers, findCover, coverFromFile } from "./
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
-const FONT = "'Google Sans Flex Variable', 'Google Sans Flex', 'Google Sans', 'Roboto', system-ui, -apple-system, sans-serif";
+// Sur Mac, Rota prend la police et les gris du système ; ailleurs, le style Pixel
+const MAC = typeof navigator !== "undefined" && /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
+const FONT = MAC
+  ? "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif"
+  : "'Google Sans Flex Variable', 'Google Sans Flex', 'Google Sans', 'Roboto', system-ui, -apple-system, sans-serif";
+
+// Grand écran avec souris : barre latérale au lieu de la barre flottante
+const DESKTOP_QUERY = "(min-width: 880px) and (hover: hover) and (pointer: fine)";
+const Desktop = createContext(false);
+function useDesktopLayout() {
+  const [on, setOn] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  useEffect(() => {
+    const q = window.matchMedia(DESKTOP_QUERY);
+    const f = () => setOn(q.matches);
+    q.addEventListener("change", f);
+    return () => q.removeEventListener("change", f);
+  }, []);
+  return on;
+}
+const SIDEBAR_W = 232;
+const CMD = MAC ? "⌘" : "Ctrl ";
+const DESKTOP_HELP = [
+  [`${CMD}F`, "rechercher"],
+  [`${CMD}N`, "ajouter un jeu ou une licence"],
+  [`${CMD}1 et ${CMD}2`, "Collection et Progression"],
+  [`${CMD},`, "Paramètres"],
+  ["Échap", "fermer ce qui est ouvert"],
+];
 const EASE = "cubic-bezier(0.2,0,0,1)";
 // Ressorts de Material 3 Expressive : léger dépassement avant de se poser
 const SPRING = "cubic-bezier(0.34,1.45,0.64,1)";
@@ -83,6 +110,18 @@ const NEUTRAL = {
   success: "#8FD99F",
   onSuccess: "#00390F",
   danger: "#FF8A80",
+};
+
+const MAC_NEUTRAL = {
+  surface: "#1B1B1D",
+  surfaceContainerLow: "#222225",
+  surfaceContainer: "#27272A",
+  surfaceContainerHigh: "#303034",
+  surfaceContainerHighest: "#3C3C41",
+  onSurface: "#F2F2F4",
+  onSurfaceVariant: "#A9A9B1",
+  outline: "#77777F",
+  outlineVariant: "#46464C",
 };
 
 // Couleur d'accent de l'app (paramètres)
@@ -440,11 +479,12 @@ function Collapse({ open, children, ms = 280 }) {
 }
 
 function Overlay({ open, onClose, T, kind = "dialog", children }) {
+  const desktop = useContext(Desktop);
   const [mounted, shown] = useMountTransition(open, 240);
   const last = useRef(children);
   if (open) last.current = children;
   if (!mounted) return null;
-  const sheet = kind === "sheet";
+  const sheet = kind === "sheet" && !desktop;
   return createPortal(
     <div
       className="rota-root"
@@ -462,18 +502,20 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
     >
       <div
         onClick={onClose}
-        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
+        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", backdropFilter: desktop ? "none" : "blur(12px)", WebkitBackdropFilter: desktop ? "none" : "blur(12px)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
       />
       <div
         style={{
           position: "relative",
           width: "100%",
-          maxWidth: sheet ? 480 : 340,
+          maxWidth: sheet || (kind === "sheet" && desktop) ? 480 : 340,
           background: sheet ? T.surfaceContainer : T.surfaceContainerHigh,
-          borderRadius: sheet ? "28px 28px 0 0" : 28,
+          borderRadius: sheet ? "28px 28px 0 0" : desktop ? 16 : 28,
+          boxShadow: desktop ? "0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.09)" : "none",
           maxHeight: sheet ? "88vh" : "calc(100vh - 48px)",
           overflowY: "auto",
-          paddingBottom: sheet ? "calc(16px + env(safe-area-inset-bottom))" : 0,
+          paddingTop: kind === "sheet" && desktop ? 12 : 0,
+          paddingBottom: sheet ? "calc(16px + env(safe-area-inset-bottom))" : kind === "sheet" ? 20 : 0,
           transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : "scale(0.92)",
           opacity: sheet || shown ? 1 : 0,
           transition: `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
@@ -620,6 +662,7 @@ function StatusNode({ status, lc, T }) {
 
 // --- Une étape de la chronologie (jeu, livre ou film) ---
 const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, justAdded, topLine, bottomLine, compact, swipeOpen, own, act, refs }) {
+  const desktop = useContext(Desktop);
   const nodeRef = useRef(null);
   const prevStatus = useRef(g.status);
   useEffect(() => {
@@ -703,7 +746,7 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
         <div
           onPointerDown={(e) => act.gameDown(e, fid, catKey, g)}
           onContextMenu={(e) => e.preventDefault()}
-          className="flex items-center min-w-0"
+          className="row-main flex items-center min-w-0"
           style={{
             position: "relative",
             minHeight: fgMin,
@@ -741,6 +784,19 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
               </span>
             )}
           </div>
+          {desktop && (
+            <span data-no-drag className="on-hover shrink-0 flex">
+              {[
+                ["Modifier", Pencil, () => act.editGame(fid, g)],
+                ["Dupliquer", Copy, () => act.duplicateGame(fid, g.id)],
+                ["Supprimer", Trash2, () => act.askDeleteGame(fid, g), T.danger],
+              ].map(([label, Icon, go, color]) => (
+                <button key={label} onClick={go} aria-label={`${label} ${g.name}`} title={label} className="m3-btn flex items-center justify-center" style={{ width: 30, height: 30, borderRadius: 8, color: color || T.onSurfaceVariant }}>
+                  <Icon size={18} />
+                </button>
+              ))}
+            </span>
+          )}
           {(own && own !== "missing" && own !== "owned") || g.platform ? (
             <span
               className="shrink-0 flex items-center rounded-full px-2"
@@ -803,6 +859,8 @@ const FranchiseCard = memo(function FranchiseCard(p) {
     compact,
     platforms,
     ownKey,
+    mode,
+    selected,
     act,
     refs,
   } = p;
@@ -815,7 +873,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
   const full = total > 0 && done === total;
   const q = query.trim().toLowerCase();
   const matchesInside = !!q && !f.name.toLowerCase().includes(q) && f.games.some((g) => g.name.toLowerCase().includes(q));
-  const isOpen = isExpanded || matchesInside;
+  const isOpen = mode === "detail" || (mode !== "row" && (isExpanded || matchesInside));
   const activeCategory = newGameCat;
   const upNext = nextStep(f.games);
   const typed = newGameInput.trim().toLowerCase();
@@ -832,8 +890,9 @@ const FranchiseCard = memo(function FranchiseCard(p) {
       className="overflow-hidden"
       style={{
         position: "relative",
-        borderRadius: 28,
+        borderRadius: mode === "row" ? 16 : mode ? 20 : 28,
         background: lc.card,
+        boxShadow: selected ? `inset 0 0 0 2px ${lc.accent}` : undefined,
         opacity: isDraggingFranchise ? 0.3 : 1,
         transition: "opacity 150ms ease, background-color 300ms ease",
         animation: justAdded ? `itemIn 300ms ${EASE}` : undefined,
@@ -870,11 +929,11 @@ const FranchiseCard = memo(function FranchiseCard(p) {
 
       <div
         role="button"
-        onClick={() => act.toggleExpand(f.id)}
+        onClick={() => (mode === "row" ? act.select(f.id) : mode === "detail" ? null : act.toggleExpand(f.id))}
         onPointerDown={draggable ? (e) => act.franchiseDown(e, f) : undefined}
         onContextMenu={(e) => e.preventDefault()}
         className="m3-btn flex items-center min-w-0"
-        style={{ gap: 14, padding: compact ? "10px 6px 10px 14px" : "16px 6px 14px 16px", touchAction: "manipulation", cursor: "pointer" }}
+        style={{ gap: 14, padding: compact ? "10px 6px 10px 14px" : "16px 6px 14px 16px", touchAction: "manipulation", cursor: mode === "detail" ? "default" : "pointer" }}
       >
         <Cookie value={ratio} lc={lc} T={T} size={compact ? 40 : 48} />
         <div className="flex flex-col min-w-0 flex-1">
@@ -897,7 +956,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
         </span>
         <span
           className="shrink-0 flex items-center justify-center"
-          style={{ width: 32, height: 32, color: T.onSurfaceVariant, transform: isOpen ? "rotate(180deg)" : "none", transition: `transform 280ms ${EASE}` }}
+          style={{ display: mode ? "none" : undefined, width: 32, height: 32, color: T.onSurfaceVariant, transform: isOpen ? "rotate(180deg)" : "none", transition: `transform 280ms ${EASE}` }}
         >
           <ChevronDown size={20} />
         </span>
@@ -1329,9 +1388,11 @@ const CollectionRow = memo(function CollectionRow({ g, done, letter, first, last
   );
 });
 
+const groupRank = (n) => ["PS4/PS5", "DS/3DS", "GOG"].indexOf(n) + 1 || 99;
 const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpperCase() : "#");
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, onEdit, onImport, onSettings, grid, onToggleGrid, finished }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, onEdit, onImport, onSettings, grid, onToggleGrid, finished, onAdd }) {
+  const desktop = useContext(Desktop);
   const dq = useDeferredValue(query);
   const sorted = useMemo(
     () =>
@@ -1348,9 +1409,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
     const count = new Map();
     sorted.forEach((x) => count.set(x.group, 0));
     found.forEach((x) => count.set(x.group, count.get(x.group) + 1));
-    const order = ["PS4/PS5", "DS/3DS", "GOG"];
-    const rank = (n) => (order.indexOf(n) + 1 || 99);
-    return [...count].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+    return [...count].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
   }, [sorted, found]);
   const active = groups.some(([n]) => n === filter) ? filter : null;
   const shown = active ? found.filter((x) => x.group === active) : found;
@@ -1360,13 +1419,15 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       <ScreenHeader
         T={T}
         title="Collection"
-        sub={items.length > 0 ? `${items.length} ${items.length > 1 ? "jeux" : "jeu"}` : null}
+        sub={items.length > 0 ? (desktop && (active || dq.trim()) ? `${active ? `${active} · ` : ""}${shown.length} ${shown.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}`) : null}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
         placeholder="Est-ce que je l'ai ?"
         searchLabel="Rechercher dans la collection"
         wide
+        onAdd={onAdd}
+        addLabel="Ajouter"
         actions={
           <>
             {items.length > 0 && (
@@ -1374,9 +1435,11 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
                 {grid ? <List size={24} /> : <LayoutGrid size={24} />}
               </IconBtn>
             )}
-            <IconBtn onClick={onSettings} label="Paramètres" T={T}>
-              <Settings size={24} />
-            </IconBtn>
+            {!desktop && (
+              <IconBtn onClick={onSettings} label="Paramètres" T={T}>
+                <Settings size={24} />
+              </IconBtn>
+            )}
           </>
         }
       >
@@ -1392,7 +1455,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         )}
       </ScreenHeader>
 
-      <main className="mx-auto w-full max-w-5xl" style={{ padding: `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
+      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? `12px 24px 40px ${grid ? 24 : 8}px` : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -1409,7 +1472,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </p>
         )}
         {grid ? (
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: "16px 10px" }}>
+          <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(30%, ${desktop ? 158 : 150}px), 1fr))`, gap: desktop ? "20px 16px" : "16px 10px" }}>
             {shown.map(({ g }) => (
               <CollectionTile key={g.id} g={g} done={finished.has(g.id)} T={T} query={dq} onEdit={onEdit} />
             ))}
@@ -1502,8 +1565,53 @@ function CollectionSheet({ initial, items, consoles, T, onSave, onDelete, onClos
 }
 
 // Grand titre qui défile, puis barre de recherche qui reste en haut
-function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, children }) {
+function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, children }) {
+  const desktop = useContext(Desktop);
   const width = wide ? "max-w-5xl" : "max-w-md";
+  if (desktop) {
+    return (
+      <header
+        className="sticky top-0 z-30 flex items-center titlebar"
+        style={{
+          ...frosted(T, scrolled),
+          height: 60,
+          gap: 8,
+          paddingLeft: 24,
+          paddingRight: "max(20px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))",
+          borderBottom: `1px solid ${scrolled ? T.outlineVariant : "transparent"}`,
+        }}
+      >
+        <h1 className="m-0 truncate" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
+        {sub && <span className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
+        <span className="flex-1" />
+        <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: 9, background: T.surfaceContainerHigh }}>
+          <Search size={18} color={T.onSurfaceVariant} className="shrink-0" />
+          <input
+            data-fixed-field
+            data-search
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={placeholder}
+            aria-label={searchLabel}
+            className="flex-1 min-w-0 bg-transparent outline-none"
+            style={{ color: T.onSurface, fontSize: 14 }}
+          />
+          {query ? (
+            <button onClick={() => setQuery("")} className="flex items-center justify-center" style={{ width: 22, height: 22, color: T.onSurfaceVariant }} aria-label="Effacer">
+              <X size={16} />
+            </button>
+          ) : (
+            <span style={{ fontSize: 12, color: T.outline }}>{MAC ? "⌘F" : "Ctrl F"}</span>
+          )}
+        </div>
+        {actions}
+        <button onClick={onAdd} className="m3-btn flex items-center shrink-0" style={{ height: 34, gap: 6, padding: "0 14px 0 10px", borderRadius: 9, background: T.primary, color: T.onPrimary, fontSize: 14, fontWeight: 600 }}>
+          <Plus size={18} />
+          {addLabel}
+        </button>
+      </header>
+    );
+  }
   return (
     <>
       <div className={`mx-auto w-full ${width}`} style={{ padding: "calc(20px + env(safe-area-inset-top)) 20px 4px" }}>
@@ -1580,6 +1688,43 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
   );
 }
 
+// Barre latérale des grands écrans
+function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync }) {
+  const item = (key, Icon, label, n, on, go, sub) => (
+    <button
+      key={key}
+      onClick={go}
+      aria-current={on ? "page" : undefined}
+      className="side-item w-full flex items-center text-left"
+      style={{ height: 34, gap: 10, padding: sub ? "0 10px 0 40px" : "0 10px", borderRadius: 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
+    >
+      {Icon && <Icon size={20} color={on ? T.onPrimaryContainer : T.primary} />}
+      <span className="flex-1 min-w-0 truncate">{label}</span>
+      {n !== null && n !== undefined && <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+    </button>
+  );
+  const inCollection = view === "collection";
+  return (
+    <aside
+      className="fixed left-0 top-0 bottom-0 z-40 flex flex-col"
+      style={{ width: SIDEBAR_W, boxSizing: "border-box", padding: "0 10px 12px", gap: 2, background: T.surfaceContainerLow, borderRight: `1px solid ${glass(T.outlineVariant, 0.6)}` }}
+    >
+      <div className="titlebar flex items-center shrink-0" style={{ height: 60, gap: 10, paddingLeft: "max(10px, env(titlebar-area-x, 0px))" }}>
+        <img src={LOGO_DATA_URI} alt="" width={26} height={26} draggable={false} style={{ borderRadius: 7 }} />
+        <span style={{ fontSize: 16, fontWeight: 700 }}>Rota</span>
+      </div>
+      {item("c", Library, "Collection", total, inCollection && !filter, () => onCollection(null))}
+      {groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), true))}
+      <div style={{ height: 10 }} />
+      {item("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
+      {missingCount > 0 && item("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
+      <span className="flex-1" />
+      {sync && <span className="truncate" style={{ fontSize: 12, color: T.onSurfaceVariant, padding: "4px 10px" }}>{sync}</span>}
+      {item("s", Settings, "Paramètres", null, view === "settings", onSettings)}
+    </aside>
+  );
+}
+
 // Barre d'onglets flottante, avec le bouton d'ajout à côté
 function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
   return (
@@ -1635,12 +1780,14 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
 }
 
 function IconBtn({ onClick, label, T, children, size = 48 }) {
+  const desktop = useContext(Desktop);
   return (
     <button
       onClick={onClick}
       aria-label={label}
-      className="m3-btn shrink-0 flex items-center justify-center rounded-full"
-      style={{ width: size, height: size, color: T.onSurfaceVariant }}
+      title={desktop ? label : undefined}
+      className="m3-btn shrink-0 flex items-center justify-center"
+      style={{ width: desktop ? 34 : size, height: desktop ? 34 : size, borderRadius: desktop ? 9 : 999, color: T.onSurfaceVariant }}
     >
       {children}
     </button>
@@ -1716,10 +1863,12 @@ export default function App() {
   const [wallpaper, setWallpaper] = useState(null); // palette du téléphone, si elle existe
   const [followWallpaper, setFollowWallpaper] = useState(true);
   const dynamic = !!wallpaper && followWallpaper;
+  const desktop = useDesktopLayout();
+  const [selectedFid, setSelectedFid] = useState(null);
 
   const T = useMemo(
-    () => ({ ...NEUTRAL, ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]), ...(dynamic ? wallpaper : null) }),
-    [accentKey, dynamic, wallpaper]
+    () => ({ ...NEUTRAL, ...(desktop && MAC ? MAC_NEUTRAL : null), ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]), ...(dynamic ? wallpaper : null) }),
+    [accentKey, dynamic, wallpaper, desktop]
   );
 
   // Relit les couleurs à chaque retour dans l'app, au cas où le fond d'écran a changé
@@ -1764,6 +1913,8 @@ export default function App() {
   swipeOpenRef.current = swipeOpenId;
 
   const refs = useMemo(() => ({ item: itemRefs, franchise: franchiseRefs, menuBtn: menuButtonRefs }), []);
+  const detailRef = useRef({});
+  const detailRefs = useMemo(() => ({ ...refs, franchise: detailRef }), [refs]);
 
   useEffect(() => {
     franchisesRef.current = franchises;
@@ -2119,6 +2270,7 @@ export default function App() {
   }, [view]);
 
   function openSettings() {
+    if (view === "settings") return;
     scrollPos.current[view] = window.scrollY;
     setNavDir("forward");
     setView("settings");
@@ -2140,6 +2292,37 @@ export default function App() {
     setView(key);
     store.set("rota-tab", key);
   }
+
+  // --- Raccourcis clavier (⌘ sur Mac, Ctrl ailleurs) ---
+  const keysRef = useRef(null);
+  keysRef.current = (e) => {
+    if (e.key === "Escape") {
+      if (backRef.current && backRef.current()) e.preventDefault();
+      return;
+    }
+    if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
+    const k = e.key.toLowerCase();
+    const modal = sheet || collectionSheet || showMissing || showOptions || confirmDelete || randomPick;
+    const run = {
+      f: () => {
+        const el = document.querySelector("[data-search]");
+        if (el) el.focus(), el.select();
+      },
+      n: () => (view === "home" ? openNewFranchise() : openAddSheet()),
+      1: () => openTab("collection"),
+      2: () => openTab("home"),
+      ",": openSettings,
+    }[k];
+    if (!run || modal) return;
+    e.preventDefault();
+    run();
+  };
+  useEffect(() => {
+    if (!desktop) return;
+    const f = (e) => keysRef.current(e);
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [desktop]);
 
   // --- Collection ---
   function saveCollectionSheet({ id, from, names, console: cons, format, note, cover }) {
@@ -2329,6 +2512,7 @@ export default function App() {
     persist([...franchisesRef.current, f]);
     setSearchQuery("");
     setExpanded((e) => ({ ...e, [f.id]: true }));
+    setSelectedFid(f.id);
     setJustAddedFranchiseId(f.id);
     setTimeout(() => setJustAddedFranchiseId((cur) => (cur === f.id ? null : cur)), 400);
     setTimeout(() => {
@@ -2730,6 +2914,7 @@ export default function App() {
 
   // --- Dé / navigation ---
   function goToItem(fid, gid) {
+    setSelectedFid(fid);
     setRandomPick(null);
     setExpanded((e) => ({ ...e, [fid]: true }));
     const game = franchisesRef.current.find((f) => f.id === fid)?.games.find((g) => g.id === gid);
@@ -2802,6 +2987,11 @@ export default function App() {
     [franchises, collection, links]
   );
   const missingCount = missing.reduce((n, x) => n + x.games.length, 0);
+  const collectionGroups = useMemo(() => {
+    const m = new Map();
+    collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
+    return [...m].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
+  }, [collection]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
 
   const playingItems = useMemo(() => {
@@ -2827,6 +3017,10 @@ export default function App() {
   // --- Actions stables passées aux cartes ---
   const actRef = useRef(null);
   actRef.current = {
+    select: (fid) => {
+      if (Date.now() - justDraggedRef.current < 400) return;
+      setSelectedFid(fid);
+    },
     toggleExpand: (fid) => {
       if (Date.now() - justDraggedRef.current < 400) return;
       setExpanded((e) => ({ ...e, [fid]: !e[fid] }));
@@ -2859,7 +3053,7 @@ export default function App() {
   const editCollectionItem = useMemo(() => (g) => setCollectionSheet({ ...g, key: g.id }), []);
   const act = useMemo(() => new Proxy({}, { get: (_, k) => (...a) => actRef.current[k](...a) }), []);
 
-  function cardProps(f, draggable) {
+  function cardProps(f, draggable, mode) {
     const has = (id) => !!id && f.games.some((g) => g.id === id);
     const flag = (map) => CATEGORIES.map((c) => (map[`${f.id}:${c.key}`] ? "1" : "0")).join("");
     return {
@@ -2887,19 +3081,26 @@ export default function App() {
       compact,
       platforms,
       ownKey: collection.length ? JSON.stringify(f.games.filter((g) => links.games.has(g.id)).map((g) => [g.id, ownLabel(links.games.get(g.id))])) : "",
+      mode,
+      selected: mode === "row" && !!detail && detail.id === f.id,
       act,
-      refs,
+      refs: mode === "detail" ? detailRefs : refs,
     };
   }
+
+  // Grand écran : la licence choisie s'affiche à droite de la liste
+  const pool = [...activeFranchises, ...pausedFranchises];
+  const detail = desktop ? pool.find((f) => f.id === selectedFid) || pool.find((f) => f.games.some((g) => g.status === "playing")) || pool[0] || null : null;
 
   const DiceIcon = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6][diceFace - 1];
   const sheetFranchise = sheet ? franchises.find((f) => f.id === sheet.fid) : null;
   const showCarousel = showCarouselPref && playingItems.length > 0 && !dq.trim();
 
   return (
-    <div className="rota-root min-h-screen w-full" style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: "hidden" }}>
+    <Desktop.Provider value={desktop}>
+    <div className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? "clip" : "hidden", marginLeft: desktop ? SIDEBAR_W : 0 }}>
       <style>{`
-        html, body { background: #000; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+        html, body { background: ${T.surface}; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
         .rota-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
         .rota-root input, .rota-root textarea { -webkit-user-select: text; user-select: text; font-family: inherit; }
         .rota-root button { -webkit-tap-highlight-color: transparent; font-family: inherit; }
@@ -2910,6 +3111,14 @@ export default function App() {
         @media (hover: hover) { .m3-btn:hover::after { opacity: 0.08; } }
         .press { transition: transform 120ms ease; }
         .press:active { transform: scale(0.96); }
+        .side-item:hover:not([aria-current]) { background: rgba(255,255,255,0.06); }
+        .titlebar { -webkit-app-region: drag; app-region: drag; }
+        .titlebar button, .titlebar input, .titlebar > div { -webkit-app-region: no-drag; app-region: no-drag; }
+        .on-hover { opacity: 0; transition: opacity 120ms ease; }
+        .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
+        .desk .tile:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
+        .desk button { cursor: pointer; }
+        .desk button:focus-visible, .desk [role="button"]:focus-visible { outline: 2px solid ${T.primary}; outline-offset: 2px; }
         .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
         .morph:active { transform: scale(0.97); }
         .tile .cover { transition: border-radius 360ms ${SPRING}, transform 360ms ${SPRING}; }
@@ -2955,6 +3164,7 @@ export default function App() {
             onSettings={openSettings}
             grid={collectionGrid}
             finished={links.finished}
+            onAdd={openAddSheet}
             onToggleGrid={() => toggleSetting("rota-collection-grid", !collectionGrid, setCollectionGrid)}
           />
         </div>
@@ -2969,6 +3179,8 @@ export default function App() {
             setQuery={setSearchQuery}
             placeholder="Rechercher"
             searchLabel="Rechercher une licence"
+            onAdd={openNewFranchise}
+            addLabel="Nouvelle licence"
             actions={
               <>
                 <span className="relative flex">
@@ -2979,14 +3191,19 @@ export default function App() {
                     <span style={{ position: "absolute", top: 10, right: 10, width: 8, height: 8, borderRadius: 4, background: T.primary, pointerEvents: "none" }} />
                   )}
                 </span>
-                <IconBtn onClick={openSettings} label="Paramètres" T={T}>
-                  <Settings size={24} />
-                </IconBtn>
+                {!desktop && (
+                  <IconBtn onClick={openSettings} label="Paramètres" T={T}>
+                    <Settings size={24} />
+                  </IconBtn>
+                )}
               </>
             }
           />
 
-          <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: `calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
+          <main
+            className={desktop ? "w-full" : "mx-auto w-full max-w-md px-4"}
+            style={desktop ? { boxSizing: "border-box", padding: "8px 24px 40px" } : { paddingBottom: `calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}
+          >
             {loaded && backupReminder && !syncToken && (franchises.length > 0 || collection.length > 0) && (!lastBackup || daysSince(lastBackup) >= 30) && Date.now() > backupSnooze && (
               <div className="flex items-center gap-3 mt-1" style={{ borderRadius: 24, background: T.surfaceContainer, padding: "10px 6px 10px 18px" }}>
                 <AlertCircle size={20} color={T.primary} className="shrink-0" />
@@ -3005,7 +3222,7 @@ export default function App() {
               </div>
             )}
 
-            {missingCount > 0 && !dq.trim() && (
+            {!desktop && missingCount > 0 && !dq.trim() && (
               <button
                 onClick={() => setShowMissing(true)}
                 className="m3-btn morph w-full flex items-center text-left"
@@ -3027,11 +3244,11 @@ export default function App() {
             {/* En cours : carrousel */}
             {showCarousel && (
               <>
-                <div className="flex items-baseline gap-2 px-1" style={{ marginTop: 24, marginBottom: 12 }}>
-                  <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>En cours</span>
+                <div className="flex items-baseline gap-2 px-1" style={{ marginTop: desktop ? 12 : 24, marginBottom: 12 }}>
+                  <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>En cours</span>
                   <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{playingItems.length}</span>
                 </div>
-                <div className="no-scrollbar flex overflow-x-auto" style={{ gap: 12, margin: "0 -16px", padding: "0 16px", scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}>
+                <div className={desktop ? "grid" : "no-scrollbar flex overflow-x-auto"} style={desktop ? { gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" } : { gap: 12, margin: "0 -16px", padding: "0 16px", scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}>
                   {playingItems.map(({ f, g, follow }) => {
                     const lc = licColor(f, T);
                     const CatIcon = (CATEGORIES.find((c) => c.key === normalizeCategory(g.category)) || CATEGORIES[0]).Icon;
@@ -3043,12 +3260,12 @@ export default function App() {
                         onClick={() => goToItem(f.id, g.id)}
                         className="m3-btn shrink-0 flex flex-col"
                         style={{
-                          width: playingItems.length === 1 ? "100%" : "min(286px, 80vw)",
-                          minHeight: compact ? 128 : 148,
+                          width: desktop ? "auto" : playingItems.length === 1 ? "100%" : "min(286px, 80vw)",
+                          minHeight: desktop ? 116 : compact ? 128 : 148,
                           boxSizing: "border-box",
-                          borderRadius: 28,
+                          borderRadius: desktop ? 18 : 28,
                           background: lc.c2,
-                          padding: 20,
+                          padding: desktop ? 16 : 20,
                           gap: 6,
                           scrollSnapAlign: "start",
                           cursor: "pointer",
@@ -3098,15 +3315,16 @@ export default function App() {
 
             {activeFranchises.length > 0 && (
               <div className="flex items-baseline gap-2 px-1" style={{ marginTop: 28, marginBottom: 12 }}>
-                <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
+                <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
                 <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{activeFranchises.length}</span>
               </div>
             )}
 
-            <div ref={listRef}>
-              <div className="flex flex-col gap-3">
+            <div className={desktop ? "grid items-start" : undefined} style={desktop ? { gridTemplateColumns: "minmax(260px, 340px) minmax(0, 1fr)", gap: 20 } : undefined}>
+            <div ref={listRef} className="min-w-0">
+              <div className="flex flex-col" style={{ gap: desktop ? 6 : 12 }}>
                 {activeFranchises.map((f) => (
-                  <FranchiseCard key={f.id} {...cardProps(f, sortMode === "manual")} />
+                  <FranchiseCard key={f.id} {...cardProps(f, sortMode === "manual", desktop ? "row" : undefined)} />
                 ))}
               </div>
 
@@ -3128,19 +3346,25 @@ export default function App() {
                   <Collapse open={showPaused}>
                     <div className="flex flex-col gap-3 pt-2">
                       {pausedFranchises.map((f) => (
-                        <FranchiseCard key={f.id} {...cardProps(f, false)} />
+                        <FranchiseCard key={f.id} {...cardProps(f, false, desktop ? "row" : undefined)} />
                       ))}
                     </div>
                   </Collapse>
                 </div>
               )}
             </div>
+            {detail && (
+              <div className="no-scrollbar min-w-0" style={{ position: "sticky", top: 72, maxHeight: "calc(100vh - 92px)", overflowY: "auto", borderRadius: 20 }}>
+                <FranchiseCard key={detail.id} {...cardProps(detail, false, "detail")} />
+              </div>
+            )}
+            </div>
           </main>
         </div>
       ) : (
         <div key="settings" style={{ animation: `viewIn 320ms ${EASE}` }}>
           <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
-            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72 }}>
+            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72, display: desktop ? "none" : undefined }}>
               <button
                 onClick={closeSettings}
                 aria-label="Retour"
@@ -3152,7 +3376,7 @@ export default function App() {
               <span style={{ fontSize: 20, fontWeight: 600, opacity: scrolled ? 1 : 0, transition: "opacity 200ms ease" }} aria-hidden="true">Paramètres</span>
             </div>
           </header>
-          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 40, lineHeight: "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
+          <h1 className="mx-auto w-full max-w-md" style={{ margin: desktop ? "28px auto 16px" : "4px auto 20px", padding: "0 20px", fontSize: desktop ? 26 : 40, lineHeight: desktop ? "32px" : "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
 
           <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}>
             {/* Ta progression */}
@@ -3258,15 +3482,17 @@ export default function App() {
 
             <SectionLabel T={T}>Comportement</SectionLabel>
             <SettingsGroup T={T}>
-              <SettingRow
-                T={T}
-                icon={<Vibrate size={20} />}
-                tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
-                title="Vibrations"
-                sub="Au toucher, au glisser et à 100 %"
-                right={<Switch on={hapticsOn} T={T} />}
-                onClick={() => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn)}
-              />
+              {!desktop && (
+                <SettingRow
+                  T={T}
+                  icon={<Vibrate size={20} />}
+                  tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
+                  title="Vibrations"
+                  sub="Au toucher, au glisser et à 100 %"
+                  right={<Switch on={hapticsOn} T={T} />}
+                  onClick={() => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn)}
+                />
+              )}
               <div>
                 <SettingRow
                   T={T}
@@ -3460,6 +3686,7 @@ export default function App() {
                       ["Appui long", "déplacer un élément ou une licence"],
                       ["Toucher le point", "changer le statut"],
                       ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
+                      ...(desktop ? DESKTOP_HELP : []),
                     ].map(([a, b]) => (
                       <span key={a}>
                         <b style={{ color: T.onSurface, fontWeight: 600 }}>{a}</b> : {b}
@@ -3474,7 +3701,7 @@ export default function App() {
                 </span>
                 <span className="flex flex-col flex-1 min-w-0">
                   <span style={{ fontSize: 16, lineHeight: "22px" }}>Rota</span>
-                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.1 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
+                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.2 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
                 </span>
               </div>
             </SettingsGroup>
@@ -3483,7 +3710,26 @@ export default function App() {
       )}
 
       <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
-      {view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : "Nouvelle licence"} T={T} />}
+      {desktop && (
+        <Sidebar
+          T={T}
+          view={view}
+          filter={collectionFilter}
+          groups={collectionGroups}
+          total={collection.length}
+          stats={stats}
+          missingCount={missingCount}
+          onCollection={(name) => {
+            setCollectionFilter(name);
+            openTab("collection");
+          }}
+          onProgress={() => openTab("home")}
+          onMissing={() => setShowMissing(true)}
+          onSettings={openSettings}
+          sync={syncToken ? (syncStatus.error ? "Synchronisation en attente" : syncStatus.busy ? "Synchronisation…" : "Synchronisé") : null}
+        />
+      )}
+      {!desktop && view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : "Nouvelle licence"} T={T} />}
 
       {/* Ajout ou modification d'un jeu de la collection */}
       <Overlay open={!!collectionSheet} onClose={() => setCollectionSheet(null)} T={T} kind="sheet">
@@ -3722,9 +3968,9 @@ export default function App() {
           className="rota-root"
           style={{
             position: "fixed",
-            left: 16,
+            left: desktop ? SIDEBAR_W + 16 : 16,
             right: 16,
-            bottom: `calc(${view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
+            bottom: `calc(${desktop || view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
             zIndex: 85,
             display: "flex",
             justifyContent: "center",
@@ -3861,5 +4107,6 @@ export default function App() {
         )}
       </Overlay>
     </div>
+    </Desktop.Provider>
   );
 }
