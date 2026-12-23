@@ -52,6 +52,8 @@ import {
   ImageOff,
   ImagePlus,
   ShoppingBag,
+  PanelClose,
+  PanelOpen,
 } from "./icons.jsx";
 import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies } from "./links.js";
@@ -80,12 +82,14 @@ function useDesktopLayout() {
   return on;
 }
 const SIDEBAR_W = 232;
+const RAIL_W = 64; // barre repliée : icônes seules
 const CMD = MAC ? "⌘" : "Ctrl ";
 const DESKTOP_HELP = [
   [`${CMD}F`, "rechercher"],
   [`${CMD}N`, "ajouter un jeu ou une licence"],
   [`${CMD}1 et ${CMD}2`, "Collection et Progression"],
   [`${CMD},`, "Paramètres"],
+  [`${CMD}B`, "replier la barre latérale"],
   ["Échap", "fermer ce qui est ouvert"],
 ];
 const EASE = "cubic-bezier(0.2,0,0,1)";
@@ -1569,16 +1573,19 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
   const desktop = useContext(Desktop);
   const width = wide ? "max-w-5xl" : "max-w-md";
   if (desktop) {
+    const rail = desktop === "rail";
     return (
       <header
-        className="sticky top-0 z-30 flex items-center titlebar"
+        className="sticky top-0 z-30 titlebar"
+        style={{ ...frosted(T, scrolled), borderBottom: `1px solid ${scrolled ? T.outlineVariant : "transparent"}` }}
+      >
+      <div
+        className="flex items-center"
         style={{
-          ...frosted(T, scrolled),
           height: 60,
           gap: 8,
-          paddingLeft: 24,
+          paddingLeft: rail ? `max(24px, calc(env(titlebar-area-x, 0px) - ${RAIL_W - 12}px))` : 24,
           paddingRight: "max(20px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))",
-          borderBottom: `1px solid ${scrolled ? T.outlineVariant : "transparent"}`,
         }}
       >
         <h1 className="m-0 truncate" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
@@ -1609,6 +1616,8 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
           <Plus size={18} />
           {addLabel}
         </button>
+      </div>
+      {rail && children && <div style={{ marginLeft: 8 }}>{children}</div>}
       </header>
     );
   }
@@ -1689,37 +1698,59 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
 }
 
 // Barre latérale des grands écrans
-function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync }) {
+function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
   const item = (key, Icon, label, n, on, go, sub) => (
     <button
       key={key}
       onClick={go}
       aria-current={on ? "page" : undefined}
-      className="side-item w-full flex items-center text-left"
-      style={{ height: 34, gap: 10, padding: sub ? "0 10px 0 40px" : "0 10px", borderRadius: 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
+      aria-label={rail ? label : undefined}
+      title={rail ? (n !== null && n !== undefined ? `${label} · ${n}` : label) : undefined}
+      className={`side-item w-full shrink-0 flex items-center text-left ${rail ? "justify-center" : ""}`}
+      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 40px" : "0 10px", borderRadius: rail ? 10 : 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
     >
-      {Icon && <Icon size={20} color={on ? T.onPrimaryContainer : T.primary} />}
-      <span className="flex-1 min-w-0 truncate">{label}</span>
-      {n !== null && n !== undefined && <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+      {Icon && <Icon size={rail ? 22 : 20} color={on ? T.onPrimaryContainer : T.primary} />}
+      {!rail && <span className="flex-1 min-w-0 truncate">{label}</span>}
+      {!rail && n !== null && n !== undefined && <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
     </button>
   );
   const inCollection = view === "collection";
+  const toggle = (
+    <button
+      onClick={onToggle}
+      aria-label={rail ? "Déplier la barre latérale" : "Replier la barre latérale"}
+      aria-expanded={!rail}
+      title={`${rail ? "Déplier" : "Replier"} (${CMD}B)`}
+      className="side-item shrink-0 flex items-center justify-center"
+      style={{ width: rail ? "100%" : 34, height: rail ? 40 : 34, borderRadius: 8, color: T.onSurfaceVariant }}
+    >
+      {rail ? <PanelOpen size={22} /> : <PanelClose size={20} />}
+    </button>
+  );
   return (
     <aside
       className="fixed left-0 top-0 bottom-0 z-40 flex flex-col"
-      style={{ width: SIDEBAR_W, boxSizing: "border-box", padding: "0 10px 12px", gap: 2, background: T.surfaceContainerLow, borderRight: `1px solid ${glass(T.outlineVariant, 0.6)}` }}
+      style={{ width: rail ? RAIL_W : SIDEBAR_W, boxSizing: "border-box", padding: "0 10px 12px", gap: rail ? 4 : 2, overflow: "hidden", transition: `width 240ms ${EASE}`, background: T.surfaceContainerLow, borderRight: `1px solid ${glass(T.outlineVariant, 0.6)}` }}
     >
-      <div className="titlebar flex items-center shrink-0" style={{ height: 60, gap: 10, paddingLeft: "max(10px, env(titlebar-area-x, 0px))" }}>
-        <img src={LOGO_DATA_URI} alt="" width={26} height={26} draggable={false} style={{ borderRadius: 7 }} />
-        <span style={{ fontSize: 16, fontWeight: 700 }}>Rota</span>
+      <div className="titlebar flex items-center shrink-0" style={{ height: rail ? "max(12px, env(titlebar-area-height, 0px))" : 60, gap: 10, paddingLeft: "max(10px, env(titlebar-area-x, 0px))" }}>
+        <img src={LOGO_DATA_URI} alt="" width={26} height={26} draggable={false} style={{ borderRadius: 7, display: rail ? "none" : undefined }} />
+        <span className="flex-1" style={{ fontSize: 16, fontWeight: 700, display: rail ? "none" : undefined }}>Rota</span>
+        {!rail && toggle}
       </div>
+      {rail && (
+        <>
+          <img src={LOGO_DATA_URI} alt="Rota" width={32} height={32} draggable={false} className="shrink-0" style={{ borderRadius: 9, margin: "2px auto 8px", display: "block" }} />
+          {toggle}
+          <div className="shrink-0" style={{ height: 6 }} />
+        </>
+      )}
       {item("c", Library, "Collection", total, inCollection && !filter, () => onCollection(null))}
-      {groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), true))}
+      {!rail && groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), true))}
       <div style={{ height: 10 }} />
       {item("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
       {missingCount > 0 && item("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
       <span className="flex-1" />
-      {sync && <span className="truncate" style={{ fontSize: 12, color: T.onSurfaceVariant, padding: "4px 10px" }}>{sync}</span>}
+      {!rail && sync && <span className="truncate" style={{ fontSize: 12, color: T.onSurfaceVariant, padding: "4px 10px" }}>{sync}</span>}
       {item("s", Settings, "Paramètres", null, view === "settings", onSettings)}
     </aside>
   );
@@ -1865,6 +1896,18 @@ export default function App() {
   const dynamic = !!wallpaper && followWallpaper;
   const desktop = useDesktopLayout();
   const [selectedFid, setSelectedFid] = useState(null);
+  const [rail, setRail] = useState(() => {
+    try {
+      return localStorage.getItem("rota-rail") === "1";
+    } catch (e) {
+      return false;
+    }
+  });
+  const sideW = rail ? RAIL_W : SIDEBAR_W;
+  function toggleRail() {
+    store.set("rota-rail", rail ? "0" : "1");
+    setRail(!rail);
+  }
 
   const T = useMemo(
     () => ({ ...NEUTRAL, ...(desktop && MAC ? MAC_NEUTRAL : null), ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]), ...(dynamic ? wallpaper : null) }),
@@ -2312,6 +2355,7 @@ export default function App() {
       1: () => openTab("collection"),
       2: () => openTab("home"),
       ",": openSettings,
+      b: toggleRail,
     }[k];
     if (!run || modal) return;
     e.preventDefault();
@@ -3097,8 +3141,8 @@ export default function App() {
   const showCarousel = showCarouselPref && playingItems.length > 0 && !dq.trim();
 
   return (
-    <Desktop.Provider value={desktop}>
-    <div className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? "clip" : "hidden", marginLeft: desktop ? SIDEBAR_W : 0 }}>
+    <Desktop.Provider value={desktop && (rail ? "rail" : "full")}>
+    <div className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? "clip" : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop ? `margin-left 240ms ${EASE}` : undefined }}>
       <style>{`
         html, body { background: ${T.surface}; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
         .rota-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
@@ -3113,7 +3157,7 @@ export default function App() {
         .press:active { transform: scale(0.96); }
         .side-item:hover:not([aria-current]) { background: rgba(255,255,255,0.06); }
         .titlebar { -webkit-app-region: drag; app-region: drag; }
-        .titlebar button, .titlebar input, .titlebar > div { -webkit-app-region: no-drag; app-region: no-drag; }
+        .titlebar button, .titlebar input { -webkit-app-region: no-drag; app-region: no-drag; }
         .on-hover { opacity: 0; transition: opacity 120ms ease; }
         .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
         .desk .tile:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
@@ -3701,7 +3745,7 @@ export default function App() {
                 </span>
                 <span className="flex flex-col flex-1 min-w-0">
                   <span style={{ fontSize: 16, lineHeight: "22px" }}>Rota</span>
-                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.2 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
+                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.3 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
                 </span>
               </div>
             </SettingsGroup>
@@ -3713,6 +3757,8 @@ export default function App() {
       {desktop && (
         <Sidebar
           T={T}
+          rail={rail}
+          onToggle={toggleRail}
           view={view}
           filter={collectionFilter}
           groups={collectionGroups}
@@ -3968,7 +4014,7 @@ export default function App() {
           className="rota-root"
           style={{
             position: "fixed",
-            left: desktop ? SIDEBAR_W + 16 : 16,
+            left: desktop ? sideW + 16 : 16,
             right: 16,
             bottom: `calc(${desktop || view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
             zIndex: 85,
