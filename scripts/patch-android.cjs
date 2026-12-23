@@ -72,3 +72,65 @@ for (const file of ["mipmap-anydpi-v26/ic_launcher.xml", "mipmap-anydpi-v26/ic_l
   }
   console.log("✓ AndroidManifest.xml (clavier)");
 }
+
+// 5 : couleurs Material You — module natif qui lit la palette tirée du fond d'écran
+{
+  const { appId } = require("../capacitor.config.json");
+  const dir = path.join(__dirname, "..", "android", "app", "src", "main", "java", ...appId.split("."));
+  fs.writeFileSync(
+    path.join(dir, "RotaColorsPlugin.java"),
+    `package ${appId};
+
+import android.content.res.Resources;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONException;
+
+@CapacitorPlugin(name = "RotaColors")
+public class RotaColorsPlugin extends Plugin {
+
+    @PluginMethod
+    public void get(PluginCall call) {
+        JSObject colors = new JSObject();
+        JSArray names = call.getArray("names", new JSArray());
+        Resources res = getContext().getResources();
+        try {
+            for (int i = 0; i < names.length(); i++) {
+                String name = names.getString(i);
+                int id = res.getIdentifier(name, "color", "android");
+                if (id != 0) colors.put(name, String.format("#%06X", 0xFFFFFF & res.getColor(id, getContext().getTheme())));
+            }
+        } catch (JSONException e) {
+            call.reject("noms de couleurs invalides", e);
+            return;
+        }
+        JSObject result = new JSObject();
+        result.put("colors", colors);
+        call.resolve(result);
+    }
+}
+`
+  );
+  fs.writeFileSync(
+    path.join(dir, "MainActivity.java"),
+    `package ${appId};
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(RotaColorsPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+`
+  );
+  console.log("✓ RotaColorsPlugin.java et MainActivity.java (couleurs du fond d'écran)");
+}

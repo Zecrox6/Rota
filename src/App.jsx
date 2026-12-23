@@ -16,9 +16,6 @@ import {
   ArrowLeft,
   Download,
   Upload,
-  ArrowUpDown,
-  ArrowDownAZ,
-  TrendingUp,
   Dices,
   Dice1,
   Dice2,
@@ -26,7 +23,6 @@ import {
   Dice4,
   Dice5,
   Dice6,
-  CheckCheck,
   Copy,
   Pause,
   Play,
@@ -44,12 +40,32 @@ import {
   Info,
   Eraser,
   ChevronRight,
-} from "lucide-react";
+  Disc3,
+  CloudDownload,
+  Library,
+  ListChecks,
+  RefreshCw,
+  Unplug,
+  KeyRound,
+  LayoutGrid,
+  List,
+  ImageOff,
+  ImagePlus,
+  ShoppingBag,
+} from "./icons.jsx";
+import { systemColors } from "./dynamic.js";
+import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies } from "./links.js";
+import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
+import { useCover, loadCovers, searchCovers, findCover, coverFromFile } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
-const FONT = "'Roboto Flex Variable', 'Roboto Flex', 'Roboto', system-ui, -apple-system, sans-serif";
+const FONT = "'Google Sans Flex Variable', 'Google Sans Flex', 'Google Sans', 'Roboto', system-ui, -apple-system, sans-serif";
 const EASE = "cubic-bezier(0.2,0,0,1)";
+// Ressorts de Material 3 Expressive : léger dépassement avant de se poser
+const SPRING = "cubic-bezier(0.34,1.45,0.64,1)";
+const ROUND = "'ROND' 100"; // terminaisons arrondies pour les titres
+const glass = (hex, a) => `${hex}${Math.round(a * 255).toString(16).padStart(2, "0")}`;
 
 // Tokens neutres (base noire AMOLED)
 const NEUTRAL = {
@@ -279,6 +295,71 @@ function followUpOf(games, currentId) {
   return null;
 }
 
+// --- Collection : les jeux possédés, indépendants des licences suivies ---
+const COLLECTION_CONSOLES = ["PS5", "PS4", "3DS", "DS", "GOG"];
+const FORMATS = ["Physique", "Démat"];
+const NAV_H = 64;
+
+// Les consoles d'une même famille partagent un filtre (PS4 et PS5, DS et 3DS)
+function consoleGroup(c) {
+  if (/^PS[45]/i.test(c)) return "PS4/PS5";
+  if (/^3?DS\b/i.test(c)) return "DS/3DS";
+  return c || "Autre";
+}
+
+// « ff7 », « gta 5 » ou « final fantasy 7 » trouvent tous le bon jeu
+function matchesGame(forms, q) {
+  if (!q.plain) return true;
+  if (q.plain.split(" ").every((w) => forms.plain.includes(w))) return true;
+  if (` ${forms.digits}`.includes(` ${q.digits}`)) return true;
+  const short = q.plain.replace(/ /g, "");
+  return short.length >= 2 && forms.initials.startsWith(short);
+}
+
+function cleanCollection(data) {
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((g) => g && String(g.name || "").trim())
+    .map((g) => ({
+      id: g.id ? String(g.id) : uid(),
+      name: String(g.name).trim(),
+      console: g.console ? String(g.console) : "",
+      format: FORMATS.includes(g.format) ? g.format : "Physique",
+      note: g.note ? String(g.note) : undefined,
+      cover: g.cover ? String(g.cover) : undefined,
+    }));
+}
+
+// Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
+function ownLabel(link) {
+  return link.state === "missing" ? "missing" : link.consoles.slice(0, 2).join(" · ") || "owned";
+}
+
+function collectionKey(g) {
+  return `${searchForms(g.name).digits}|${consoleGroup(g.console)}`;
+}
+
+const mergeSync = createMerger(collectionKey);
+const SYNC_ERRORS = {
+  offline: "Pas de connexion : ça partira au retour du réseau",
+  auth: "Clé refusée ou expirée : déconnecte puis remets une clé",
+  server: "GitHub ne répond pas : nouvel essai automatique",
+  missing: "GitHub ne répond pas : nouvel essai automatique",
+};
+
+// Ajoute les jeux absents et renvoie le nombre d'ajouts
+function mergeCollection(current, incoming) {
+  const seen = new Set(current.map(collectionKey));
+  const added = [];
+  for (const g of incoming) {
+    const k = collectionKey(g);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    added.push({ ...g, id: uid() });
+  }
+  return { list: [...current, ...added], added: added.length };
+}
+
 function fmtMonth(ts) {
   try {
     return new Date(ts).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
@@ -381,7 +462,7 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
     >
       <div
         onClick={onClose}
-        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.64)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
+        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
       />
       <div
         style={{
@@ -395,7 +476,7 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
           paddingBottom: sheet ? "calc(16px + env(safe-area-inset-bottom))" : 0,
           transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : "scale(0.92)",
           opacity: sheet || shown ? 1 : 0,
-          transition: `transform ${sheet ? 300 : 220}ms ${EASE}, opacity 200ms ${EASE}`,
+          transition: `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
         }}
       >
         {sheet && <div style={{ width: 32, height: 4, borderRadius: 2, background: T.outlineVariant, margin: "16px auto 4px" }} />}
@@ -496,17 +577,18 @@ function PlatformChips({ value, onPick, T, selBg, selText, presets }) {
           <button
             key={p}
             onClick={() => onPick(on ? "" : p)}
-            className="m3-btn flex items-center gap-1 rounded-lg px-3"
+            aria-pressed={on}
+            className="m3-btn morph flex items-center gap-1 px-3.5"
             style={{
-              height: 32,
-              fontSize: 13,
-              fontWeight: 500,
-              background: on ? selBg || T.primaryContainer : "transparent",
-              color: on ? selText || T.onPrimaryContainer : T.onSurfaceVariant,
-              border: `1px solid ${on ? "transparent" : T.outlineVariant}`,
+              height: 38,
+              fontSize: 14,
+              fontWeight: 600,
+              borderRadius: on ? 19 : 10,
+              background: on ? selBg || T.primary : T.surfaceContainerHighest,
+              color: on ? selText || T.onPrimary : T.onSurface,
             }}
           >
-            {on && <Check size={14} />}
+            {on && <Check size={18} />}
             {p}
           </button>
         );
@@ -537,7 +619,7 @@ function StatusNode({ status, lc, T }) {
 }
 
 // --- Une étape de la chronologie (jeu, livre ou film) ---
-const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, justAdded, topLine, bottomLine, compact, swipeOpen, act, refs }) {
+const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, justAdded, topLine, bottomLine, compact, swipeOpen, own, act, refs }) {
   const nodeRef = useRef(null);
   const prevStatus = useRef(g.status);
   useEffect(() => {
@@ -648,20 +730,29 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
               {highlightMatch(g.name, query, hl)}
             </span>
             {playing && !compact && <span style={{ fontSize: 12, lineHeight: "16px", color: lc.accent }}>En cours</span>}
+            {own === "missing" && !done && (
+              <span className="flex items-center" style={{ gap: 4, fontSize: 12, lineHeight: "16px", color: lc.accent }}>
+                <ShoppingBag size={14} />À acheter
+              </span>
+            )}
             {!compact && (g.note || (done && g.doneAt)) && (
               <span style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant, overflowWrap: "anywhere" }}>
                 {[done && g.doneAt ? `Terminé en ${fmtMonth(g.doneAt)}` : null, g.note || null].filter(Boolean).join(" · ")}
               </span>
             )}
           </div>
-          {g.platform && (
+          {(own && own !== "missing" && own !== "owned") || g.platform ? (
             <span
-              className="shrink-0 rounded-md px-1.5"
-              style={{ fontSize: 11, lineHeight: "20px", fontWeight: 500, background: playing ? lc.c3 : T.surfaceContainerHighest, color: T.onSurfaceVariant }}
+              className="shrink-0 flex items-center rounded-full px-2"
+              style={{ gap: 3, fontSize: 11, lineHeight: "22px", fontWeight: 600, background: playing ? lc.c3 : T.surfaceContainerHighest, color: playing ? lc.text : T.onSurfaceVariant }}
+              title={own && own !== "missing" ? "Dans ta collection" : undefined}
             >
-              {g.platform}
+              {own && own !== "missing" && <Check size={13} color={T.success} role="img" aria-label="Dans ta collection" />}
+              {own && own !== "missing" && own !== "owned" ? own : g.platform}
             </span>
-          )}
+          ) : own === "owned" ? (
+            <Check size={16} color={T.success} className="shrink-0" role="img" aria-label="Je l'ai" />
+          ) : null}
           {g.link && (
             <button
               data-no-drag
@@ -711,9 +802,11 @@ const FranchiseCard = memo(function FranchiseCard(p) {
     celebrate,
     compact,
     platforms,
+    ownKey,
     act,
     refs,
   } = p;
+  const own = useMemo(() => new Map(ownKey ? JSON.parse(ownKey) : []), [ownKey]);
 
   const lc = useMemo(() => licColor(f, T), [f.color, f.id, T]);
   const total = f.games.length;
@@ -859,6 +952,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
                           bottomLine={bottomLine}
                           compact={compact}
                           swipeOpen={swipeOpenId === g.id}
+                          own={own.get(g.id)}
                           act={act}
                           refs={refs}
                         />
@@ -972,17 +1066,17 @@ const FranchiseCard = memo(function FranchiseCard(p) {
           </div>
 
           {/* Actions de la licence */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center" style={{ gap: 2 }}>
             {[
               { icon: <Pencil size={16} />, label: "Modifier", onClick: () => act.rename(f) },
               { icon: f.paused ? <Play size={16} /> : <Pause size={16} />, label: f.paused ? "Reprendre" : "Pause", onClick: () => act.togglePause(f.id) },
               { icon: <Trash2 size={16} />, label: "Supprimer", onClick: () => act.askDeleteFranchise(f), danger: true },
-            ].map((a) => (
+            ].map((a, i) => (
               <button
                 key={a.label}
                 onClick={a.onClick}
-                className="m3-btn press flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-full"
-                style={{ height: 40, background: lc.c1, color: a.danger ? T.danger : T.onSurfaceVariant, fontSize: 13, fontWeight: 600 }}
+                className="m3-btn morph flex-1 min-w-0 flex items-center justify-center gap-1.5"
+                style={{ height: 44, borderRadius: i === 0 ? "22px 8px 8px 22px" : i === 2 ? "8px 22px 22px 8px" : 8, background: lc.c1, color: a.danger ? T.danger : T.onSurfaceVariant, fontSize: 13, fontWeight: 600 }}
               >
                 {a.icon}
                 <span className="truncate">{a.label}</span>
@@ -1021,9 +1115,15 @@ function Switch({ on, T }) {
           marginTop: on ? -12 : -8,
           borderRadius: 12,
           background: on ? T.onPrimary : T.outline,
-          transition: `all 220ms ${EASE}`,
+          color: T.primary,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          transition: `all 320ms ${SPRING}`,
         }}
-      />
+      >
+        {on && <Check size={16} />}
+      </span>
     </span>
   );
 }
@@ -1080,6 +1180,460 @@ function SectionLabel({ children, T }) {
   return <div style={{ fontSize: 14, fontWeight: 600, color: T.primary, margin: "24px 16px 8px" }}>{children}</div>;
 }
 
+// --- Onglet Collection ---
+// Jaquette au format 3:4. Les boîtes d'un autre format restent entières, sur leur propre image floutée.
+const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28 }) {
+  const known = useCover(cover);
+  const url = src || known;
+  const [fit, setFit] = useState("cover");
+  return (
+    <div className="cover relative overflow-hidden w-full" style={{ aspectRatio: "3 / 4", borderRadius: radius, background: T.surfaceContainerHigh }}>
+      {url ? (
+        <>
+          {fit === "contain" && <img src={url} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(14px) brightness(0.5)", transform: "scale(1.2)" }} />}
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            onLoad={(e) => {
+              const ratio = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight;
+              setFit(ratio > 0.9 || ratio < 0.62 ? "contain" : "cover");
+            }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit }}
+          />
+        </>
+      ) : (
+        <span className="flex items-center justify-center" style={{ position: "absolute", inset: 0, color: T.outlineVariant }}>
+          <Gamepad2 size={icon} />
+        </span>
+      )}
+    </div>
+  );
+});
+
+const CollectionTile = memo(function CollectionTile({ g, done, T, query, onEdit }) {
+  return (
+    <button onClick={() => onEdit(g)} className="tile min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface, contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
+      <span className="relative block w-full">
+        <Cover cover={g.cover} T={T} radius={18} />
+        {done && (
+          <span className="flex items-center justify-center rounded-full" role="img" aria-label="Terminé" style={{ position: "absolute", right: 8, top: 8, width: 26, height: 26, background: T.success, color: T.onSuccess, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}>
+            <Check size={18} />
+          </span>
+        )}
+        {g.console && (
+          <span className="rounded-full px-2" style={{ position: "absolute", left: 8, bottom: 8, fontSize: 11, lineHeight: "20px", fontWeight: 600, background: "rgba(0,0,0,0.72)", color: "#fff" }}>
+            {g.console}
+          </span>
+        )}
+      </span>
+      <span style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 500, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
+        {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
+      </span>
+    </button>
+  );
+});
+
+// Choix de la jaquette dans la feuille de modification
+function CoverPicker({ name, cover, onPick, T }) {
+  const [results, setResults] = useState(null);
+  const [message, setMessage] = useState("");
+  const fileRef = useRef(null);
+  async function search() {
+    setMessage("Recherche…");
+    setResults(null);
+    try {
+      const list = await searchCovers(name);
+      setResults(list);
+      setMessage(list.length ? "" : "Rien trouvé. Essaie avec le nom anglais du jeu.");
+    } catch (e) {
+      setMessage("Pas de connexion pour chercher une jaquette.");
+    }
+  }
+  async function fromFile(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      onPick(await coverFromFile(file));
+      setMessage("");
+    } catch (err) {
+      setMessage("Cette image ne peut pas être lue.");
+    }
+  }
+  const actions = [
+    [<Search size={16} />, "Chercher une jaquette", search],
+    [<ImagePlus size={16} />, "Depuis mes images", () => fileRef.current.click()],
+    cover && cover !== "none" ? [<ImageOff size={16} />, "Enlever", () => onPick("none")] : null,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-4">
+        <div className="shrink-0" style={{ width: 88 }}>
+          <Cover cover={cover} T={T} />
+        </div>
+        <div className="flex flex-col items-start min-w-0" style={{ gap: 2 }}>
+          {actions.map(([icon, label, go]) => (
+            <button key={label} onClick={go} className="m3-btn flex items-center gap-2 rounded-full px-3" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
+              {icon}
+              {label}
+            </button>
+          ))}
+        </div>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={fromFile} />
+      </div>
+      {message && <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{message}</span>}
+      {results && results.length > 0 && (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto" style={{ margin: "0 -24px", padding: "0 24px" }}>
+          {results.map((x) => (
+            <button key={x.ref} onClick={() => onPick(x.ref)} aria-label={`Choisir ${x.title}`} className="press shrink-0 rounded-xl" style={{ width: 76, padding: 3, border: `2px solid ${cover === x.ref ? T.primary : "transparent"}` }}>
+              <Cover src={x.src} T={T} radius={8} icon={20} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CollectionRow = memo(function CollectionRow({ g, done, letter, first, last, T, query, onEdit }) {
+  const Icon = g.format === "Démat" ? CloudDownload : Disc3;
+  return (
+    <div className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0 }}>
+      <span className="shrink-0 flex items-center justify-center" style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
+        {letter}
+      </span>
+      <button
+        onClick={() => onEdit(g)}
+        className="m3-btn flex-1 min-w-0 flex items-center text-left"
+        style={{ minHeight: 72, gap: 14, padding: "8px 14px 8px 10px", background: T.surfaceContainer, color: T.onSurface, borderRadius: `${first ? "24px 24px" : "6px 6px"} ${last ? "24px 24px" : "6px 6px"}` }}
+      >
+        <span className="shrink-0" style={{ width: 42 }}>
+          <Cover cover={g.cover} T={T} radius={10} icon={18} />
+        </span>
+        <span className="flex flex-col flex-1 min-w-0">
+          <span style={{ fontSize: 16, lineHeight: "22px", overflowWrap: "anywhere" }}>
+            {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
+          </span>
+          {g.note && <span style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.note}</span>}
+        </span>
+        {done && <Check size={20} color={T.success} className="shrink-0" role="img" aria-label="Terminé" />}
+        <Icon size={18} color={T.onSurfaceVariant} className="shrink-0" role="img" aria-label={g.format} />
+        {g.console && (
+          <span className="shrink-0 rounded-md px-1.5" style={{ fontSize: 11, lineHeight: "20px", fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurfaceVariant }}>
+            {g.console}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+});
+
+const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpperCase() : "#");
+
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, onEdit, onImport, onSettings, grid, onToggleGrid, finished }) {
+  const dq = useDeferredValue(query);
+  const sorted = useMemo(
+    () =>
+      [...items]
+        .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base", numeric: true }))
+        .map((g) => ({ g, forms: searchForms(g.name), group: consoleGroup(g.console) })),
+    [items]
+  );
+  const found = useMemo(() => {
+    const q = searchForms(dq);
+    return sorted.filter((x) => matchesGame(x.forms, q));
+  }, [sorted, dq]);
+  const groups = useMemo(() => {
+    const count = new Map();
+    sorted.forEach((x) => count.set(x.group, 0));
+    found.forEach((x) => count.set(x.group, count.get(x.group) + 1));
+    const order = ["PS4/PS5", "DS/3DS", "GOG"];
+    const rank = (n) => (order.indexOf(n) + 1 || 99);
+    return [...count].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+  }, [sorted, found]);
+  const active = groups.some(([n]) => n === filter) ? filter : null;
+  const shown = active ? found.filter((x) => x.group === active) : found;
+  let prev = "";
+  return (
+    <div>
+      <ScreenHeader
+        T={T}
+        title="Collection"
+        sub={items.length > 0 ? `${items.length} ${items.length > 1 ? "jeux" : "jeu"}` : null}
+        scrolled={scrolled}
+        query={query}
+        setQuery={setQuery}
+        placeholder="Est-ce que je l'ai ?"
+        searchLabel="Rechercher dans la collection"
+        wide
+        actions={
+          <>
+            {items.length > 0 && (
+              <IconBtn onClick={onToggleGrid} label={grid ? "Afficher en liste" : "Afficher en grille"} T={T}>
+                {grid ? <List size={24} /> : <LayoutGrid size={24} />}
+              </IconBtn>
+            )}
+            <IconBtn onClick={onSettings} label="Paramètres" T={T}>
+              <Settings size={24} />
+            </IconBtn>
+          </>
+        }
+      >
+        {groups.length > 0 && (
+          <div className="no-scrollbar overflow-x-auto" style={{ padding: "0 16px 12px" }}>
+            <ButtonGroup
+              T={T}
+              value={active}
+              onPick={(v) => setFilter(v === active ? null : v)}
+              options={[[null, "Tous", found.length], ...groups.map(([name, n]) => [name, name, n])]}
+            />
+          </div>
+        )}
+      </ScreenHeader>
+
+      <main className="mx-auto w-full max-w-5xl" style={{ padding: `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
+        {loaded && items.length === 0 && (
+          <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
+            <Library size={48} color={T.primary} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>Aucun jeu dans ta collection</span>
+            <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>Ajoute tes jeux avec le bouton +, ou importe un fichier.</span>
+            <button onClick={onImport} className="m3-btn press rounded-full px-6" style={{ height: 48, marginTop: 8, fontSize: 15, fontWeight: 600, background: T.primary, color: T.onPrimary }}>
+              Importer un fichier
+            </button>
+          </div>
+        )}
+        {items.length > 0 && shown.length === 0 && (
+          <p className="text-center" style={{ fontSize: 14, color: T.onSurfaceVariant, padding: "40px 16px" }}>
+            Tu ne l'as pas{active ? ` sur ${active}` : ""}. Appuie sur + pour l'ajouter.
+          </p>
+        )}
+        {grid ? (
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: "16px 10px" }}>
+            {shown.map(({ g }) => (
+              <CollectionTile key={g.id} g={g} done={finished.has(g.id)} T={T} query={dq} onEdit={onEdit} />
+            ))}
+          </div>
+        ) : (
+        <div className="mx-auto max-w-2xl flex flex-col" style={{ gap: 2 }}>
+          {shown.map(({ g, forms }, i) => {
+            const l = letterOf(forms);
+            const first = l !== prev;
+            prev = l;
+            const last = i === shown.length - 1 || letterOf(shown[i + 1].forms) !== l;
+            return <CollectionRow key={g.id} g={g} done={finished.has(g.id)} letter={first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} />;
+          })}
+        </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+// Ajout (un jeu, ou une liste collée) et modification
+function CollectionSheet({ initial, items, consoles, T, onSave, onDelete, onClose }) {
+  const editing = !!initial.id;
+  const [name, setName] = useState(initial.name || "");
+  const [cons, setCons] = useState(initial.console || "");
+  const [format, setFormat] = useState(initial.format || "Physique");
+  const [note, setNote] = useState(initial.note || "");
+  const [cover, setCover] = useState(initial.cover);
+  useEffect(() => {
+    if (cover) loadCovers([cover]);
+  }, [cover]);
+  const names = (editing ? [name] : name.split("\n")).map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+  const wanted = new Set(names.map((n) => searchForms(n).digits));
+  const owned = items.filter((g) => g.id !== initial.id && wanted.has(searchForms(g.name).digits));
+  const pick = (label, options, value, set) => (
+    <>
+      <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>{label}</span>
+      <PlatformChips value={value} onPick={set} T={T} presets={options} />
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-3 px-6 pt-2">
+      <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4 }}>{editing ? "Modifier le jeu" : "Ajouter à la collection"}</span>
+      {editing ? (
+        <>
+          <CoverPicker name={name} cover={cover} onPick={setCover} T={T} />
+          <Field value={name} onChange={setName} placeholder="Nom" T={T} />
+        </>
+      ) : (
+        <textarea
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          rows={3}
+          placeholder={"Nom du jeu\n(ou colle une liste, un jeu par ligne)"}
+          aria-label="Jeux à ajouter"
+          className="rounded-2xl px-4 py-3 outline-none"
+          style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: 16, lineHeight: "24px", resize: "none" }}
+        />
+      )}
+      {owned.length > 0 && (
+        <span className="px-1" style={{ fontSize: 13, lineHeight: "18px", color: "#FFCC80" }}>
+          Déjà dans ta collection : {owned.slice(0, 3).map((g) => `${g.name}${g.console ? ` (${g.console})` : ""}`).join(", ")}
+          {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
+        </span>
+      )}
+      {pick("Console", consoles, cons, setCons)}
+      {pick("Format", FORMATS, format, (v) => v && setFormat(v))}
+      {editing && <Field icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />} value={note} onChange={setNote} placeholder="Note (ex. : prêté à un ami)" T={T} />}
+      <div className="flex items-center gap-2 pt-3">
+        {editing && (
+          <button onClick={() => onDelete(initial)} className="m3-btn rounded-full px-4" style={{ height: 40, marginLeft: -16, fontSize: 14, fontWeight: 600, color: T.danger }}>
+            Supprimer
+          </button>
+        )}
+        <span className="flex-1" />
+        <button onClick={onClose} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
+          Annuler
+        </button>
+        <button
+          onClick={() => onSave({ id: initial.id, from: initial.from, names, console: cons, format, note: note.trim() || undefined, cover })}
+          disabled={!names.length || !cons}
+          className="m3-btn press rounded-full px-6"
+          style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary, opacity: names.length && cons ? 1 : 0.4 }}
+        >
+          {editing ? "Enregistrer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Grand titre qui défile, puis barre de recherche qui reste en haut
+function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, children }) {
+  const width = wide ? "max-w-5xl" : "max-w-md";
+  return (
+    <>
+      <div className={`mx-auto w-full ${width}`} style={{ padding: "calc(20px + env(safe-area-inset-top)) 20px 4px" }}>
+        <h1 className="m-0" style={{ fontSize: 40, lineHeight: "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>{title}</h1>
+        {sub && <span style={{ fontSize: 16, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
+      </div>
+      <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
+        <div className={`mx-auto w-full ${width}`}>
+          <div className="flex items-center pl-4 pr-1" style={{ height: 72 }}>
+            <div className="flex-1 flex items-center gap-3 rounded-full pl-5 min-w-0" style={{ height: 56, paddingRight: 8, background: T.surfaceContainerHigh }}>
+              <Search size={24} color={T.onSurfaceVariant} className="shrink-0" />
+              <input
+                data-fixed-field
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && onEnter && onEnter()}
+                placeholder={placeholder}
+                aria-label={searchLabel}
+                className="flex-1 min-w-0 bg-transparent outline-none"
+                style={{ color: T.onSurface, fontSize: 17 }}
+              />
+              {query && (
+                <button onClick={() => setQuery("")} className="m3-btn shrink-0 rounded-full flex items-center justify-center" style={{ width: 40, height: 40, color: T.onSurfaceVariant }} aria-label="Effacer">
+                  <X size={22} />
+                </button>
+              )}
+            </div>
+            {actions}
+          </div>
+          {children}
+        </div>
+      </header>
+    </>
+  );
+}
+
+const frosted = (T, on) => ({
+  background: on ? glass(T.surface, 0.72) : T.surface,
+  backdropFilter: on ? "blur(24px) saturate(1.4)" : "none",
+  WebkitBackdropFilter: on ? "blur(24px) saturate(1.4)" : "none",
+});
+
+// Groupe de boutons reliés : le bouton choisi devient une pilule
+function ButtonGroup({ options, value, onPick, T, fill }) {
+  return (
+    <div className="flex" style={{ gap: 2, width: fill ? "100%" : "max-content" }}>
+      {options.map(([key, label, n], i) => {
+        const on = key === value;
+        const left = on || i === 0 ? 20 : 8;
+        const right = on || i === options.length - 1 ? 20 : 8;
+        return (
+          <button
+            key={label}
+            onClick={() => onPick(key)}
+            aria-pressed={on}
+            className={`m3-btn morph flex items-center justify-center ${fill ? "flex-1 min-w-0" : "shrink-0"}`}
+            style={{
+              height: 40,
+              gap: 6,
+              padding: fill ? "0 6px" : "0 14px",
+              fontSize: 14,
+              fontWeight: 600,
+              borderRadius: `${left}px ${right}px ${right}px ${left}px`,
+              background: on ? T.primary : T.surfaceContainerHigh,
+              color: on ? T.onPrimary : T.onSurface,
+            }}
+          >
+            {label}
+            {n !== undefined && <span style={{ opacity: 0.7, fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Barre d'onglets flottante, avec le bouton d'ajout à côté
+function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
+  return (
+    <div
+      className="fixed left-0 right-0 bottom-0 z-40 flex justify-center"
+      style={{ gap: 12, padding: "28px 16px calc(12px + env(safe-area-inset-bottom))", pointerEvents: "none", background: "linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0))" }}
+    >
+      <nav
+        className="flex items-center rounded-full"
+        style={{
+          height: NAV_H,
+          padding: 8,
+          gap: 4,
+          pointerEvents: "auto",
+          background: glass(T.surfaceContainerHighest, 0.78),
+          backdropFilter: "blur(24px) saturate(1.5)",
+          WebkitBackdropFilter: "blur(24px) saturate(1.5)",
+          boxShadow: "0 6px 20px rgba(0,0,0,0.45)",
+        }}
+      >
+        {[
+          { key: "collection", label: "Collection", Icon: Library },
+          { key: "home", label: "Progression", Icon: ListChecks },
+        ].map(({ key, label, Icon }) => {
+          const on = tab === key;
+          return (
+            <button
+              key={key}
+              onClick={() => onTab(key)}
+              aria-current={on ? "page" : undefined}
+              className="m3-btn morph flex items-center"
+              style={{ height: 48, gap: 8, padding: "0 16px", borderRadius: on ? 24 : 16, fontSize: 14, fontWeight: 600, background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : T.onSurfaceVariant }}
+            >
+              <Icon size={20} />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+      {onAdd && (
+        <button
+          key={addLabel}
+          onClick={onAdd}
+          aria-label={addLabel}
+          className="m3-btn morph shrink-0 flex items-center justify-center"
+          style={{ width: NAV_H, height: NAV_H, borderRadius: 22, pointerEvents: "auto", background: T.primary, color: T.onPrimary, boxShadow: "0 6px 20px rgba(0,0,0,0.45)", animation: `fabIn 420ms ${SPRING}` }}
+        >
+          <Plus size={28} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function IconBtn({ onClick, label, T, children, size = 48 }) {
   return (
     <button
@@ -1088,28 +1642,6 @@ function IconBtn({ onClick, label, T, children, size = 48 }) {
       className="m3-btn shrink-0 flex items-center justify-center rounded-full"
       style={{ width: size, height: size, color: T.onSurfaceVariant }}
     >
-      {children}
-    </button>
-  );
-}
-
-function Chip({ on, onClick, icon, children, T }) {
-  return (
-    <button
-      onClick={onClick}
-      className="m3-btn shrink-0 flex items-center gap-1.5 rounded-lg"
-      style={{
-        height: 32,
-        padding: "0 10px",
-        fontSize: 13,
-        fontWeight: 500,
-        background: on ? T.primaryContainer : "transparent",
-        color: on ? T.onPrimaryContainer : T.onSurfaceVariant,
-        border: `1px solid ${on ? "transparent" : T.outlineVariant}`,
-        transition: "background-color 200ms ease, color 200ms ease",
-      }}
-    >
-      {icon}
       {children}
     </button>
   );
@@ -1138,7 +1670,20 @@ export default function App() {
   const [editPlatform, setEditPlatform] = useState("");
   const [editColor, setEditColor] = useState(null);
   const [accentKey, setAccentKey] = useState("violet");
-  const [view, setView] = useState("home");
+  const [view, setView] = useState("collection");
+  const [tab, setTab] = useState("collection");
+  const [collection, setCollection] = useState([]);
+  const [collectionLoaded, setCollectionLoaded] = useState(false);
+  const [collectionQuery, setCollectionQuery] = useState("");
+  const [collectionFilter, setCollectionFilter] = useState(null);
+  const [collectionSheet, setCollectionSheet] = useState(null);
+  const [collectionGrid, setCollectionGrid] = useState(true);
+  const [showMissing, setShowMissing] = useState(false);
+  const [series, setSeries] = useState(null); // licence proposée depuis la collection
+  const coverSearch = useRef(false);
+  const [syncToken, setSyncToken] = useState("");
+  const [syncInput, setSyncInput] = useState("");
+  const [syncStatus, setSyncStatus] = useState({ busy: false, error: null, at: null });
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [justAddedGameId, setJustAddedGameId] = useState(null);
   const [justAddedFranchiseId, setJustAddedFranchiseId] = useState(null);
@@ -1153,6 +1698,7 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [editNote, setEditNote] = useState("");
+  const [editOwn, setEditOwn] = useState("auto");
   const [undo, setUndo] = useState(null);
   const [lastBackup, setLastBackup] = useState(null);
   const [backupSnooze, setBackupSnooze] = useState(0);
@@ -1167,7 +1713,31 @@ export default function App() {
   const [swipeOpenId, setSwipeOpenId] = useState(null);
   const [celebrateId, setCelebrateId] = useState(null);
 
-  const T = useMemo(() => ({ ...NEUTRAL, ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]) }), [accentKey]);
+  const [wallpaper, setWallpaper] = useState(null); // palette du téléphone, si elle existe
+  const [followWallpaper, setFollowWallpaper] = useState(true);
+  const dynamic = !!wallpaper && followWallpaper;
+
+  const T = useMemo(
+    () => ({ ...NEUTRAL, ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]), ...(dynamic ? wallpaper : null) }),
+    [accentKey, dynamic, wallpaper]
+  );
+
+  // Relit les couleurs à chaque retour dans l'app, au cas où le fond d'écran a changé
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rota-wallpaper") || "null");
+      if (saved && saved.primary) setWallpaper(saved);
+    } catch (e) {}
+    const read = async () => {
+      const c = await systemColors();
+      setWallpaper((prev) => (JSON.stringify(prev) === JSON.stringify(c) ? prev : c));
+      store.set("rota-wallpaper", JSON.stringify(c));
+    };
+    read();
+    const onVis = () => document.visibilityState === "visible" && read();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   const franchisesRef = useRef(franchises);
   const loadedRef = useRef(false);
@@ -1184,7 +1754,9 @@ export default function App() {
   const hideCompletedRef = useRef(hideCompleted);
   const showAllRef = useRef(showAllCats);
   const visibleActiveRef = useRef(new Set());
-  const homeScrollRef = useRef(0);
+  const scrollPos = useRef({});
+  const collectionRef = useRef([]);
+  const syncRef = useRef({ token: "", state: { gistId: null, base: null }, running: false, again: false, timer: null });
   const swipeOpenRef = useRef(null);
   const swipingRef = useRef(false);
   hideCompletedRef.current = hideCompleted;
@@ -1207,12 +1779,159 @@ export default function App() {
   function scheduleSave() {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(flushSave, 200);
+    queueSync();
   }
   function persist(next) {
     franchisesRef.current = next;
     setFranchises(next);
     scheduleSave();
   }
+
+  function persistCollection(next) {
+    collectionRef.current = next;
+    setCollection(next);
+    store.set("rota-collection", JSON.stringify(next));
+    queueSync();
+  }
+
+  // --- Jaquettes : affiche celles qu'on connaît, cherche celles des nouveaux jeux ---
+  async function findMissingCovers() {
+    if (coverSearch.current) return;
+    coverSearch.current = true;
+    const found = new Map();
+    try {
+      for (const g of collectionRef.current.filter((x) => !x.cover)) {
+        found.set(g.id, [g.name, await findCover(g.name, (t) => searchForms(t).digits.split(" ").filter((w) => !["the", "of", "and", "a"].includes(w)))]);
+      }
+    } catch (e) {} // hors connexion : nouvel essai plus tard
+    coverSearch.current = false;
+    if (!found.size) return;
+    persistCollection(
+      collectionRef.current.map((g) => {
+        const hit = found.get(g.id);
+        return hit && !g.cover && g.name === hit[0] ? { ...g, cover: hit[1] } : g;
+      })
+    );
+  }
+
+  useEffect(() => {
+    if (!collectionLoaded || !collection.length) return;
+    const go = async () => {
+      await loadCovers(collectionRef.current.map((g) => g.cover));
+      findMissingCovers();
+    };
+    const t = setTimeout(go, 150);
+    window.addEventListener("online", go);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("online", go);
+    };
+  }, [collection, collectionLoaded]);
+
+  // --- Synchronisation entre appareils ---
+  function queueSync(delay = 1500) {
+    const s = syncRef.current;
+    if (!s.token) return;
+    clearTimeout(s.timer);
+    s.timer = setTimeout(runSync, delay);
+  }
+
+  async function runSync() {
+    const s = syncRef.current;
+    clearTimeout(s.timer);
+    s.timer = null;
+    if (!s.token || !loadedRef.current) return;
+    if (s.running) {
+      s.again = true;
+      return;
+    }
+    if (dragRef.current) return queueSync();
+    s.running = true;
+    const token = s.token;
+    setSyncStatus((x) => ({ ...x, busy: true }));
+    try {
+      const state = await syncOnce({
+        token,
+        state: s.state,
+        merge: mergeSync,
+        getLocal: () => ({ licences: franchisesRef.current, collection: collectionRef.current }),
+        applyLocal: (d) => {
+          if (s.token !== token) return;
+          franchisesRef.current = d.licences;
+          collectionRef.current = d.collection;
+          setFranchises(d.licences);
+          setCollection(d.collection);
+          setUndo(null); // l'annulation remettrait l'état d'avant la synchro
+          store.set("licences-data", JSON.stringify(d.licences));
+          store.set("rota-collection", JSON.stringify(d.collection));
+        },
+      });
+      if (s.token === token) {
+        s.state = state;
+        store.set("rota-sync-state", JSON.stringify(state));
+        const at = Date.now();
+        store.set("rota-sync-at", String(at));
+        setSyncStatus({ busy: false, error: null, at });
+      }
+    } catch (e) {
+      if (s.token === token) {
+        const kind = (e && e.kind) || "server";
+        setSyncStatus((x) => ({ ...x, busy: false, error: kind === "stale" ? x.error : kind }));
+        if (kind !== "auth") queueSync(kind === "stale" ? 4000 : 30000);
+      }
+    }
+    s.running = false;
+    if (s.again) {
+      s.again = false;
+      queueSync(0);
+    }
+  }
+
+  function connectSync() {
+    const token = syncInput.trim();
+    if (!token) return;
+    syncRef.current.token = token;
+    syncRef.current.state = { gistId: null, base: null };
+    store.set("rota-sync-token", token);
+    store.set("licences-data", JSON.stringify(franchisesRef.current));
+    store.set("rota-collection", JSON.stringify(collectionRef.current));
+    store.set("rota-sync-state", "");
+    setSyncToken(token);
+    setSyncInput("");
+    setSyncStatus({ busy: true, error: null, at: null });
+    runSync();
+  }
+
+  function disconnectSync() {
+    const s = syncRef.current;
+    clearTimeout(s.timer);
+    s.token = "";
+    s.state = { gistId: null, base: null };
+    store.set("rota-sync-token", "");
+    store.set("rota-sync-state", "");
+    setSyncToken("");
+    setSyncStatus({ busy: false, error: null, at: null });
+  }
+
+  const runSyncRef = useRef(null);
+  runSyncRef.current = runSync;
+  useEffect(() => {
+    if (!loaded || !collectionLoaded || !syncToken) return;
+    const go = () => runSyncRef.current();
+    const onVis = () => (document.visibilityState === "visible" || syncRef.current.timer) && go();
+    go();
+    // Pendant que Rota est à l'écran, on regarde régulièrement ce que l'autre appareil a changé
+    const poll = setInterval(() => document.visibilityState === "visible" && go(), 20000);
+    window.addEventListener("online", go);
+    window.addEventListener("focus", go);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener("online", go);
+      window.removeEventListener("focus", go);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [loaded, collectionLoaded, syncToken]);
 
   useEffect(() => {
     const onHide = () => {
@@ -1243,8 +1962,38 @@ export default function App() {
       setLoaded(true);
     })();
     (async () => {
+      let data = [];
+      try {
+        data = JSON.parse(await store.get("rota-collection"));
+      } catch (e) {}
+      if ((await store.get("rota-collection-grid")) === "0") setCollectionGrid(false);
+      const token = await store.get("rota-sync-token");
+      if (token) {
+        const s = syncRef.current;
+        s.token = token;
+        try {
+          const st = JSON.parse(await store.get("rota-sync-state"));
+          // Données locales perdues : sans base, la synchro les récupère au lieu de les croire supprimées
+          const intact = Array.isArray(data) && Array.isArray(JSON.parse(await store.get("licences-data")));
+          if (st && st.gistId) s.state = { ...st, base: intact ? st.base : null };
+        } catch (e) {}
+        const at = Number(await store.get("rota-sync-at"));
+        if (at > 0) setSyncStatus((x) => ({ ...x, at }));
+        setSyncToken(token);
+      }
+      const list = cleanCollection(data);
+      collectionRef.current = list;
+      setCollection(list);
+      setCollectionLoaded(true);
+      if ((await store.get("rota-tab")) === "home") {
+        setTab("home");
+        setView("home");
+      }
+    })();
+    (async () => {
       const v = await store.get("rota-accent");
       if (v && ACCENTS.some((a) => a.key === v)) setAccentKey(v);
+      if ((await store.get("rota-follow-wallpaper")) === "0") setFollowWallpaper(false);
     })();
     (async () => {
       const v = await store.get("rota-compact");
@@ -1318,7 +2067,7 @@ export default function App() {
     let t = null;
     const onFocus = (e) => {
       const el = e.target;
-      if (!el || el.tagName !== "INPUT" || el.type === "file") return;
+      if (!el || el.tagName !== "INPUT" || el.type === "file" || el.hasAttribute("data-fixed-field")) return;
       if (el.closest('[style*="position: fixed"]')) return;
       clearTimeout(t);
       t = setTimeout(() => {
@@ -1348,34 +2097,103 @@ export default function App() {
   // --- Geste retour Android : ferme d'abord ce qui est ouvert, puis revient à l'accueil ---
   const backRef = useRef(null);
   backRef.current = () => {
+    if (collectionSheet) return setCollectionSheet(null), true;
+    if (showMissing) return setShowMissing(false), true;
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
     if (randomPick) return setRandomPick(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (swipeOpenId) return setSwipeOpenId(null), true;
     if (view === "settings") return closeSettings(), true;
+    if (view === "collection") {
+      if (collectionQuery || collectionFilter) return setCollectionQuery(""), setCollectionFilter(null), true;
+      return false;
+    }
     if (searchQuery) return setSearchQuery(""), true;
     return false;
   };
   useEffect(() => onBackButton(() => backRef.current()), []);
 
   useLayoutEffect(() => {
-    window.scrollTo(0, view === "settings" ? 0 : homeScrollRef.current);
+    window.scrollTo(0, view === "settings" ? 0 : scrollPos.current[view] || 0);
   }, [view]);
 
   function openSettings() {
-    homeScrollRef.current = window.scrollY;
+    scrollPos.current[view] = window.scrollY;
     setNavDir("forward");
     setView("settings");
   }
 
   function closeSettings() {
     setNavDir("back");
-    setView("home");
+    setView(tab);
+  }
+
+  function openTab(key) {
+    if (key === view) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    scrollPos.current[view] = window.scrollY;
+    setNavDir("none");
+    setTab(key);
+    setView(key);
+    store.set("rota-tab", key);
+  }
+
+  // --- Collection ---
+  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover }) {
+    const before = collectionRef.current;
+    if (id) {
+      persistCollection(before.map((g) => (g.id === id ? { ...g, name: names[0], console: cons, format, note, cover } : g)));
+    } else {
+      const licencesBefore = franchisesRef.current;
+      const { list, added } = mergeCollection(before, names.map((name) => ({ name, console: cons, format })));
+      if (added) persistCollection(list);
+      setCollectionQuery("");
+      // Marqué « à acheter » à la main, ou nom trop différent pour être reconnu : on le note sur le jeu
+      if (from) {
+        const known = ownedCopies(indexCollection(list), from.licence, from.game).length > 0;
+        setOwn(from.fid, from.gid, known ? undefined : "yes");
+      }
+      offerUndo(added ? () => {
+        persistCollection(before);
+        if (from) persist(licencesBefore);
+      } : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : "Déjà dans ta collection");
+    }
+    setCollectionSheet(null);
+  }
+
+  function setOwn(fid, gid, own) {
+    persist(franchisesRef.current.map((f) => (f.id !== fid ? f : { ...f, games: f.games.map((g) => (g.id === gid ? { ...g, own } : g)) })));
+  }
+
+  // Jeux tout juste achetés : la fiche d'ajout s'ouvre déjà remplie
+  function addMissing(f, g) {
+    const licence = searchForms(f.name);
+    const has = searchForms(g.name).plain.includes(licence.plain);
+    // « DMC5 » dans la licence Devil May Cry s'écrit « Devil May Cry 5 »
+    const short = g.name.match(/^([a-z]{2,5})\s*(\d.*)$/i);
+    const rest = short && short[1].toLowerCase() === licence.initials ? short[2] : g.name;
+    setShowMissing(false);
+    setCollectionSheet({ key: uid(), name: has ? g.name : `${f.name} ${rest}`, console: "", from: { fid: f.id, gid: g.id, licence: f.name, game: g.name } });
+  }
+
+  function openAddSheet() {
+    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "" });
+  }
+
+  function deleteFromCollection(g) {
+    const before = collectionRef.current;
+    persistCollection(before.filter((x) => x.id !== g.id));
+    offerUndo(() => persistCollection(before), `« ${g.name} » supprimé`);
+    setCollectionSheet(null);
   }
 
   function selectAccent(key) {
     setAccentKey(key);
+    setFollowWallpaper(false);
+    store.set("rota-follow-wallpaper", "0");
     store.set("rota-accent", key);
   }
 
@@ -1389,7 +2207,7 @@ export default function App() {
   // --- Export / import ---
   async function handleExport() {
     flushSave();
-    const ok = await exportFile("rota-sauvegarde.json", JSON.stringify(franchisesRef.current, null, 2));
+    const ok = await exportFile("rota-sauvegarde.json", JSON.stringify({ licences: franchisesRef.current, collection: collectionRef.current }, null, 2));
     if (ok) {
       const now = Date.now();
       setLastBackup(now);
@@ -1409,8 +2227,13 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const data = JSON.parse(reader.result);
-        if (!Array.isArray(data)) return;
+        const parsed = JSON.parse(reader.result);
+        // Les sauvegardes d'avant la collection sont une simple liste de licences
+        const data = Array.isArray(parsed) ? parsed : (parsed && parsed.licences) || [];
+        const incoming = Array.isArray(parsed) ? [] : cleanCollection(parsed && parsed.collection);
+        if (!Array.isArray(data)) throw new Error("format inconnu");
+        const beforeCollection = collectionRef.current;
+        const merged = mergeCollection(beforeCollection, incoming);
         const current = franchisesRef.current;
         const existingNames = new Set(current.map((f) => f.name.toLowerCase()));
         const cleaned = data
@@ -1429,13 +2252,25 @@ export default function App() {
                   link: normalizeLink(g && g.link),
                   platform: (g && g.platform) || null,
                   note: g && g.note ? String(g.note) : undefined,
+                  own: g && (g.own === "yes" || g.own === "no") ? g.own : undefined,
                   doneAt: g && g.status === "done" && Number(g.doneAt) > 0 ? Number(g.doneAt) : undefined,
                 }))
               : [],
           }));
-        persist([...current, ...cleaned]);
+        if (cleaned.length) persist([...current, ...cleaned]);
+        if (merged.added) persistCollection(merged.list);
+        const parts = [
+          merged.added ? `${merged.added} ${merged.added > 1 ? "jeux" : "jeu"}` : null,
+          cleaned.length ? `${cleaned.length} ${cleaned.length > 1 ? "licences" : "licence"}` : null,
+        ].filter(Boolean);
+        if (!parts.length) return offerUndo(null, "Rien de nouveau dans ce fichier");
+        offerUndo(() => {
+          persist(current);
+          persistCollection(beforeCollection);
+        }, `Importé : ${parts.join(" et ")}`);
       } catch (err) {
         console.error("Import invalide", err);
+        offerUndo(null, "Ce fichier n'est pas une sauvegarde Rota");
       }
     };
     reader.readAsText(file);
@@ -1443,16 +2278,16 @@ export default function App() {
   }
 
   // --- Barre « Annuler » (comme Gmail) ---
-  function offerUndo(prev, label) {
+  function offerUndo(restore, label) {
     clearTimeout(undoTimer.current);
-    setUndo({ key: uid(), prev, label });
+    setUndo({ key: uid(), restore, label });
     undoTimer.current = setTimeout(() => setUndo(null), 4500);
   }
 
   function doUndo() {
     if (!undo) return;
     clearTimeout(undoTimer.current);
-    persist(undo.prev);
+    undo.restore();
     setUndo(null);
     buzz("light");
   }
@@ -1471,10 +2306,26 @@ export default function App() {
   }
 
   // --- Actions sur les licences ---
-  function addFranchise() {
-    const name = searchQuery.trim();
-    if (!name) return;
-    const f = { id: uid(), name, paused: false, games: [] };
+  function openNewFranchise() {
+    setEditName(searchQuery.trim());
+    setEditColor(null);
+    setSeries(null);
+    setSheet({ type: "new" });
+  }
+
+  function pickSeries(x) {
+    if (series && series.key === x.key) {
+      setSeries(null);
+      setEditName("");
+      return;
+    }
+    setSeries({ key: x.key, games: x.games, off: [] });
+    setEditName(x.name);
+  }
+
+  function addFranchise(name, color, owned = []) {
+    const games = owned.map((g) => ({ id: uid(), name: g.name, status: "todo", category: "jeux", link: null, platform: null }));
+    const f = { id: uid(), name, paused: false, games, color: color || undefined };
     persist([...franchisesRef.current, f]);
     setSearchQuery("");
     setExpanded((e) => ({ ...e, [f.id]: true }));
@@ -1513,6 +2364,7 @@ export default function App() {
     setEditLink(g.link || "");
     setEditPlatform(g.platform || "");
     setEditNote(g.note || "");
+    setEditOwn(g.own || "auto");
     setSheet({ type: "editGame", fid, gid: g.id, category: normalizeCategory(g.category) });
   }
 
@@ -1523,14 +2375,16 @@ export default function App() {
       setSheet(null);
       return;
     }
-    if (sheet.type === "rename") {
+    if (sheet.type === "new") {
+      addFranchise(name, editColor, series ? series.games.filter((g) => !series.off.includes(g.id)) : []);
+    } else if (sheet.type === "rename") {
       persist(franchisesRef.current.map((f) => (f.id === sheet.fid ? { ...f, name, color: editColor || f.color } : f)));
     } else {
       const link = normalizeLink(editLink.trim());
       const platform = editPlatform.trim();
       persist(
         franchisesRef.current.map((f) =>
-          f.id !== sheet.fid ? f : { ...f, games: f.games.map((g) => (g.id === sheet.gid ? { ...g, name, link: link || null, platform: platform || null, note: editNote.trim() || undefined } : g)) }
+          f.id !== sheet.fid ? f : { ...f, games: f.games.map((g) => (g.id === sheet.gid ? { ...g, name, link: link || null, platform: platform || null, note: editNote.trim() || undefined, own: editOwn === "auto" ? undefined : editOwn } : g)) }
         )
       );
     }
@@ -1541,7 +2395,7 @@ export default function App() {
     if (!confirmDelete) return;
     const before = franchisesRef.current;
     offerUndo(
-      before,
+      () => persist(before),
       confirmDelete.type === "all"
         ? "Toutes les licences ont été effacées"
         : confirmDelete.type === "franchise"
@@ -1936,6 +2790,20 @@ export default function App() {
     return { activeFranchises: sorted, pausedFranchises: searched.filter((f) => f.paused), searchedCount: searched.length };
   }, [franchises, dq, sortMode]);
 
+  const links = useMemo(() => linkAll(franchises, collection, (g) => normalizeCategory(g.category) === "jeux"), [franchises, collection]);
+  const missing = useMemo(
+    () =>
+      collection.length
+        ? franchises
+            .filter((f) => !f.paused)
+            .map((f) => ({ f, games: f.games.filter((g) => g.status !== "done" && links.games.get(g.id)?.state === "missing") }))
+            .filter((x) => x.games.length)
+        : [],
+    [franchises, collection, links]
+  );
+  const missingCount = missing.reduce((n, x) => n + x.games.length, 0);
+  const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
+
   const playingItems = useMemo(() => {
     const out = [];
     for (const f of franchises) {
@@ -1988,6 +2856,7 @@ export default function App() {
     togglePause,
     askDeleteFranchise: (f) => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }),
   };
+  const editCollectionItem = useMemo(() => (g) => setCollectionSheet({ ...g, key: g.id }), []);
   const act = useMemo(() => new Proxy({}, { get: (_, k) => (...a) => actRef.current[k](...a) }), []);
 
   function cardProps(f, draggable) {
@@ -2017,6 +2886,7 @@ export default function App() {
       celebrate: celebrateId === f.id,
       compact,
       platforms,
+      ownKey: collection.length ? JSON.stringify(f.games.filter((g) => links.games.has(g.id)).map((g) => [g.id, ownLabel(links.games.get(g.id))])) : "",
       act,
       refs,
     };
@@ -2029,21 +2899,27 @@ export default function App() {
   return (
     <div className="rota-root min-h-screen w-full" style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: "hidden" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap');
         html, body { background: #000; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
         .rota-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
-        .rota-root input { -webkit-user-select: text; user-select: text; font-family: inherit; }
+        .rota-root input, .rota-root textarea { -webkit-user-select: text; user-select: text; font-family: inherit; }
         .rota-root button { -webkit-tap-highlight-color: transparent; font-family: inherit; }
-        input::placeholder { color: ${T.onSurfaceVariant}; opacity: 0.7; }
+        input::placeholder, textarea::placeholder { color: ${T.onSurfaceVariant}; opacity: 0.7; }
         .m3-btn { position: relative; overflow: hidden; isolation: isolate; }
         .m3-btn::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity 200ms ease; pointer-events: none; border-radius: inherit; }
         .m3-btn:active::after { opacity: 0.12; transition-duration: 40ms; }
         @media (hover: hover) { .m3-btn:hover::after { opacity: 0.08; } }
         .press { transition: transform 120ms ease; }
         .press:active { transform: scale(0.96); }
+        .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
+        .morph:active { transform: scale(0.97); }
+        .tile .cover { transition: border-radius 360ms ${SPRING}, transform 360ms ${SPRING}; }
+        .tile:active .cover { border-radius: 32px !important; transform: scale(0.95); }
+        @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
         .swipe-layer { opacity: 0; pointer-events: none; }
         [data-dir="right"] > .swipe-status { opacity: 1; }
         [data-dir="left"] > .swipe-actions { opacity: 1; pointer-events: auto; }
+        .sync-spin { animation: syncSpin 900ms linear infinite; }
+        @keyframes syncSpin { to { transform: rotate(360deg); } }
         .wave-move { animation: waveMove 1.4s linear infinite; }
         @keyframes waveMove { from { background-position-x: 0; } to { background-position-x: 16px; } }
         .node-pulse { animation: nodePulse 2.2s ease-in-out infinite; }
@@ -2063,67 +2939,56 @@ export default function App() {
         @media (prefers-reduced-motion: reduce) { .rota-root *, .rota-root *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
       `}</style>
 
-      {view === "home" ? (
+      {view === "collection" ? (
+        <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
+          <CollectionView
+            items={collection}
+            loaded={collectionLoaded}
+            T={T}
+            scrolled={scrolled}
+            query={collectionQuery}
+            setQuery={setCollectionQuery}
+            filter={collectionFilter}
+            setFilter={setCollectionFilter}
+            onEdit={editCollectionItem}
+            onImport={() => fileInputRef.current && fileInputRef.current.click()}
+            onSettings={openSettings}
+            grid={collectionGrid}
+            finished={links.finished}
+            onToggleGrid={() => toggleSetting("rota-collection-grid", !collectionGrid, setCollectionGrid)}
+          />
+        </div>
+      ) : view === "home" ? (
         <div key="home" style={{ animation: navDir === "back" ? `viewBack 320ms ${EASE}` : "homeIn 240ms ease" }}>
-          <header
-            className="sticky top-0 z-30"
-            style={{ background: scrolled ? T.surfaceContainer : T.surface, transition: "background-color 220ms ease", paddingTop: "env(safe-area-inset-top)" }}
-          >
-            <div className="mx-auto w-full max-w-md flex items-center gap-3 pl-5 pr-1" style={{ height: 64 }}>
-              <span className="flex-1 min-w-0" style={{ fontSize: 24, fontWeight: 650, letterSpacing: "-0.3px" }}>
-                Rota
-              </span>
-              <IconBtn onClick={openSettings} label="Paramètres" T={T}>
-                <Settings size={22} />
-              </IconBtn>
-            </div>
-          </header>
+          <ScreenHeader
+            T={T}
+            title="Progression"
+            sub={stats.totalGames ? `${stats.totalDone} sur ${stats.totalGames} terminés · ${stats.pct} %` : null}
+            scrolled={scrolled}
+            query={searchQuery}
+            setQuery={setSearchQuery}
+            placeholder="Rechercher"
+            searchLabel="Rechercher une licence"
+            actions={
+              <>
+                <span className="relative flex">
+                  <IconBtn onClick={() => setShowOptions(true)} label="Affichage et tri" T={T}>
+                    <SlidersHorizontal size={24} />
+                  </IconBtn>
+                  {(sortMode !== "manual" || hideCompleted || compact) && (
+                    <span style={{ position: "absolute", top: 10, right: 10, width: 8, height: 8, borderRadius: 4, background: T.primary, pointerEvents: "none" }} />
+                  )}
+                </span>
+                <IconBtn onClick={openSettings} label="Paramètres" T={T}>
+                  <Settings size={24} />
+                </IconBtn>
+              </>
+            }
+          />
 
-          <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: "calc(32px + env(safe-area-inset-bottom))" }}>
-            <div className="flex items-center gap-3 rounded-full pl-4 min-w-0 mt-1" style={{ height: 56, paddingRight: 8, background: T.surfaceContainerHigh }}>
-              <Search size={22} color={T.onSurfaceVariant} className="shrink-0" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addFranchise()}
-                placeholder="Rechercher ou ajouter"
-                className="flex-1 min-w-0 bg-transparent outline-none"
-                style={{ color: T.onSurface, fontSize: 16 }}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="m3-btn shrink-0 rounded-full flex items-center justify-center"
-                  style={{ width: 36, height: 36, color: T.onSurfaceVariant }}
-                  aria-label="Effacer"
-                >
-                  <X size={18} />
-                </button>
-              )}
-              <button
-                onClick={() => setShowOptions(true)}
-                className="m3-btn shrink-0 rounded-full flex items-center justify-center"
-                style={{ width: 40, height: 40, color: T.onSurfaceVariant, position: "relative" }}
-                aria-label="Affichage et tri"
-              >
-                <SlidersHorizontal size={20} />
-                {(sortMode !== "manual" || hideCompleted || compact) && (
-                  <span style={{ position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, background: T.primary }} />
-                )}
-              </button>
-              <button
-                onClick={addFranchise}
-                className="m3-btn press shrink-0 rounded-full flex items-center justify-center"
-                style={{ width: 40, height: 40, background: T.primary, color: T.onPrimary }}
-                aria-label="Ajouter la licence"
-              >
-                <Plus size={22} />
-              </button>
-            </div>
-
-
-            {loaded && backupReminder && franchises.length > 0 && (!lastBackup || daysSince(lastBackup) >= 30) && Date.now() > backupSnooze && (
-              <div className="flex items-center gap-3 rounded-2xl mt-3" style={{ background: T.surfaceContainerHigh, padding: "8px 4px 8px 16px" }}>
+          <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: `calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
+            {loaded && backupReminder && !syncToken && (franchises.length > 0 || collection.length > 0) && (!lastBackup || daysSince(lastBackup) >= 30) && Date.now() > backupSnooze && (
+              <div className="flex items-center gap-3 mt-1" style={{ borderRadius: 24, background: T.surfaceContainer, padding: "10px 6px 10px 18px" }}>
                 <AlertCircle size={20} color={T.primary} className="shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
                   <span style={{ fontSize: 14, fontWeight: 600 }}>Pense à sauvegarder</span>
@@ -2140,11 +3005,30 @@ export default function App() {
               </div>
             )}
 
+            {missingCount > 0 && !dq.trim() && (
+              <button
+                onClick={() => setShowMissing(true)}
+                className="m3-btn morph w-full flex items-center text-left"
+                style={{ marginTop: 8, minHeight: 64, gap: 14, padding: "8px 14px 8px 12px", borderRadius: 24, background: T.surfaceContainer, color: T.onSurface }}
+              >
+                <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: T.primaryContainer, color: T.onPrimaryContainer }}>
+                  <ShoppingBag size={22} />
+                </span>
+                <span className="flex flex-col flex-1 min-w-0">
+                  <span style={{ fontSize: 16, fontWeight: 600, lineHeight: "22px" }}>Il me manque</span>
+                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
+                    {missingCount} {missingCount > 1 ? "jeux" : "jeu"} pour finir {missing.length > 1 ? `${missing.length} licences` : missing[0].f.name}
+                  </span>
+                </span>
+                <ChevronRight size={24} color={T.onSurfaceVariant} />
+              </button>
+            )}
+
             {/* En cours : carrousel */}
             {showCarousel && (
               <>
                 <div className="flex items-baseline gap-2 px-1" style={{ marginTop: 24, marginBottom: 12 }}>
-                  <span style={{ fontSize: 22, fontWeight: 650, letterSpacing: "-0.2px" }}>En cours</span>
+                  <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>En cours</span>
                   <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{playingItems.length}</span>
                 </div>
                 <div className="no-scrollbar flex overflow-x-auto" style={{ gap: 12, margin: "0 -16px", padding: "0 16px", scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}>
@@ -2203,7 +3087,7 @@ export default function App() {
               <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
                 <img src={LOGO_DATA_URI} alt="" width={64} height={64} draggable={false} style={{ borderRadius: 18, opacity: 0.9 }} />
                 <span style={{ fontSize: 18, fontWeight: 600 }}>Aucune licence pour l'instant</span>
-                <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>Tape le nom d'une licence dans la barre en haut, puis appuie sur +.</span>
+                <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>Appuie sur + pour créer ta première licence.</span>
               </div>
             )}
             {loaded && franchises.length > 0 && searchedCount === 0 && (
@@ -2214,12 +3098,8 @@ export default function App() {
 
             {activeFranchises.length > 0 && (
               <div className="flex items-baseline gap-2 px-1" style={{ marginTop: 28, marginBottom: 12 }}>
-                <span style={{ fontSize: 22, fontWeight: 650, letterSpacing: "-0.2px" }}>Tes licences</span>
+                <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
                 <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{activeFranchises.length}</span>
-                <span className="flex-1" />
-                <span style={{ fontSize: 13, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>
-                  {stats.totalDone}/{stats.totalGames} · <span style={{ color: T.primary, fontWeight: 600 }}>{stats.pct} %</span>
-                </span>
               </div>
             )}
 
@@ -2259,25 +3139,28 @@ export default function App() {
         </div>
       ) : (
         <div key="settings" style={{ animation: `viewIn 320ms ${EASE}` }}>
-          <header
-            className="sticky top-0 z-30"
-            style={{ background: scrolled ? T.surfaceContainer : T.surface, transition: "background-color 220ms ease", paddingTop: "env(safe-area-inset-top)" }}
-          >
-            <div className="mx-auto w-full max-w-md flex items-center gap-1 px-1" style={{ height: 64 }}>
-              <IconBtn onClick={closeSettings} label="Retour" T={T}>
-                <ArrowLeft size={22} color={T.onSurface} />
-              </IconBtn>
-              <span style={{ fontSize: 22, fontWeight: 500 }}>Paramètres</span>
+          <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
+            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72 }}>
+              <button
+                onClick={closeSettings}
+                aria-label="Retour"
+                className="m3-btn morph shrink-0 flex items-center justify-center"
+                style={{ width: 44, height: 44, borderRadius: 22, background: T.surfaceContainerHigh, color: T.onSurface }}
+              >
+                <ArrowLeft size={24} />
+              </button>
+              <span style={{ fontSize: 20, fontWeight: 600, opacity: scrolled ? 1 : 0, transition: "opacity 200ms ease" }} aria-hidden="true">Paramètres</span>
             </div>
           </header>
+          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 40, lineHeight: "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
 
           <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}>
-            {/* Ta collection */}
+            {/* Ta progression */}
             <div className="rounded-3xl p-5 mt-1 flex flex-col gap-4" style={{ background: T.primaryContainer, color: T.onPrimaryContainer }}>
               <div className="flex items-center gap-3">
                 <img src={LOGO_DATA_URI} alt="" width={40} height={40} draggable={false} style={{ borderRadius: 12, display: "block" }} />
                 <div className="flex flex-col min-w-0">
-                  <span style={{ fontSize: 20, fontWeight: 650 }}>Ta collection</span>
+                  <span style={{ fontSize: 20, fontWeight: 650 }}>Ta progression</span>
                   <span style={{ fontSize: 13, opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
                 </div>
               </div>
@@ -2315,12 +3198,12 @@ export default function App() {
                   </span>
                   <span className="flex flex-col min-w-0">
                     <span style={{ fontSize: 16, lineHeight: "22px" }}>Couleur de l'app</span>
-                    <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Chaque licence garde sa propre couleur</span>
+                    <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}</span>
                   </span>
                 </div>
                 <div className="grid" style={{ gridTemplateColumns: "repeat(8, minmax(0, 1fr))", justifyItems: "center" }}>
                   {ACCENTS.map((a) => {
-                    const on = accentKey === a.key;
+                    const on = !dynamic && accentKey === a.key;
                     return (
                       <button
                         key={a.key}
@@ -2342,6 +3225,17 @@ export default function App() {
                   })}
                 </div>
               </div>
+              {wallpaper && (
+                <SettingRow
+                  T={T}
+                  icon={<Sparkles size={20} />}
+                  tint={{ bg: T.primaryContainer, fg: T.onPrimaryContainer }}
+                  title="Couleurs du fond d'écran"
+                  sub="Material You, comme les applis Google"
+                  right={<Switch on={followWallpaper} T={T} />}
+                  onClick={() => toggleSetting("rota-follow-wallpaper", !followWallpaper, setFollowWallpaper)}
+                />
+              )}
               <SettingRow
                 T={T}
                 icon={<LayoutList size={20} />}
@@ -2438,6 +3332,72 @@ export default function App() {
               </div>
             </SettingsGroup>
 
+            <SectionLabel T={T}>Synchronisation</SectionLabel>
+            <SettingsGroup T={T}>
+              {syncToken ? (
+                <SettingRow
+                  T={T}
+                  icon={<RefreshCw size={20} className={syncStatus.busy ? "sync-spin" : undefined} />}
+                  tint={{ bg: LIC_COLORS[3].c3, fg: LIC_COLORS[3].text }}
+                  title={syncStatus.error ? "Synchronisation en attente" : "Synchronisation active"}
+                  sub={
+                    syncStatus.error
+                      ? SYNC_ERRORS[syncStatus.error]
+                      : syncStatus.at
+                      ? `À jour ${new Date(syncStatus.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · toucher pour actualiser`
+                      : "Première synchronisation…"
+                  }
+                  onClick={runSync}
+                />
+              ) : (
+                <div className="flex flex-col gap-3" style={{ padding: 16 }}>
+                  <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>
+                    Garde les mêmes données sur ton téléphone et ton PC, avec ton compte GitHub. À faire une fois sur chaque appareil.
+                  </span>
+                  <button
+                    onClick={() => openLink(TOKEN_URL)}
+                    className="m3-btn press flex items-center justify-center gap-2 rounded-full"
+                    style={{ height: 48, fontSize: 15, fontWeight: 600, background: T.primaryContainer, color: T.onPrimaryContainer }}
+                  >
+                    <ExternalLink size={18} />
+                    1. Créer une clé sur GitHub
+                  </button>
+                  <div className="flex items-center gap-2 rounded-full pl-4 min-w-0" style={{ height: 52, paddingRight: 6, background: T.surfaceContainerHighest }}>
+                    <KeyRound size={18} color={T.onSurfaceVariant} className="shrink-0" />
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={syncInput}
+                      onChange={(e) => setSyncInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && connectSync()}
+                      placeholder="2. Colle la clé ici"
+                      aria-label="Clé GitHub"
+                      className="flex-1 min-w-0 bg-transparent outline-none"
+                      style={{ color: T.onSurface, fontSize: 15 }}
+                    />
+                    <button
+                      onClick={connectSync}
+                      disabled={!syncInput.trim()}
+                      className="m3-btn press shrink-0 rounded-full px-4"
+                      style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary, opacity: syncInput.trim() ? 1 : 0.4 }}
+                    >
+                      Activer
+                    </button>
+                  </div>
+                </div>
+              )}
+              {syncToken && (
+                <SettingRow
+                  T={T}
+                  icon={<Unplug size={20} />}
+                  tint={{ bg: LIC_COLORS[3].c3, fg: LIC_COLORS[3].text }}
+                  title="Déconnecter cet appareil"
+                  sub="Tes données restent ici, elles ne sont juste plus synchronisées"
+                  onClick={disconnectSync}
+                />
+              )}
+            </SettingsGroup>
+
             <SectionLabel T={T}>Données</SectionLabel>
             <SettingsGroup T={T}>
               <SettingRow
@@ -2453,7 +3413,7 @@ export default function App() {
                 icon={<Upload size={20} />}
                 tint={{ bg: LIC_COLORS[5].c3, fg: LIC_COLORS[5].text }}
                 title="Importer une sauvegarde"
-                sub="Ajoute les licences absentes, n'écrase rien"
+                sub="Ajoute ce qui manque, n'écrase rien"
                 onClick={() => fileInputRef.current && fileInputRef.current.click()}
               />
               <SettingRow
@@ -2475,7 +3435,6 @@ export default function App() {
                 onClick={() => setConfirmDelete({ type: "all", label: "" })}
               />
             </SettingsGroup>
-            <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
 
             <SectionLabel T={T}>Aide</SectionLabel>
             <SettingsGroup T={T}>
@@ -2515,13 +3474,73 @@ export default function App() {
                 </span>
                 <span className="flex flex-col flex-1 min-w-0">
                   <span style={{ fontSize: 16, lineHeight: "22px" }}>Rota</span>
-                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 2.0 · tes données restent sur ce téléphone</span>
+                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.1 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
                 </span>
               </div>
             </SettingsGroup>
           </main>
         </div>
       )}
+
+      <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
+      {view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : "Nouvelle licence"} T={T} />}
+
+      {/* Ajout ou modification d'un jeu de la collection */}
+      <Overlay open={!!collectionSheet} onClose={() => setCollectionSheet(null)} T={T} kind="sheet">
+        {collectionSheet && (
+          <CollectionSheet
+            key={collectionSheet.key}
+            initial={collectionSheet}
+            items={collection}
+            consoles={[...new Set([...COLLECTION_CONSOLES, ...collection.map((g) => g.console)])].filter(Boolean)}
+            T={T}
+            onSave={saveCollectionSheet}
+            onDelete={deleteFromCollection}
+            onClose={() => setCollectionSheet(null)}
+          />
+        )}
+      </Overlay>
+
+      {/* Jeux des licences qui ne sont pas dans la collection */}
+      <Overlay open={showMissing} onClose={() => setShowMissing(false)} T={T} kind="sheet">
+        <div className="flex flex-col px-4 pt-2">
+          <span className="px-2" style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND }}>Il me manque</span>
+          <span className="px-2" style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, margin: "4px 0 8px" }}>
+            {missingCount ? "Les jeux de tes licences qui ne sont pas dans ta collection. Les licences en pause n'y sont pas." : "Tu as tous les jeux de tes licences."}
+          </span>
+          {missing.map(({ f, games }) => (
+            <div key={f.id} className="flex flex-col" style={{ gap: 2, marginTop: 12 }}>
+              <span className="px-2" style={{ fontSize: 14, fontWeight: 600, color: licColor(f, T).accent, marginBottom: 6 }}>{f.name}</span>
+              {games.map((g, i) => (
+                <div
+                  key={g.id}
+                  className="flex items-center min-w-0"
+                  style={{
+                    minHeight: 56,
+                    gap: 4,
+                    padding: "6px 6px 6px 16px",
+                    background: T.surfaceContainerHigh,
+                    borderRadius: `${i === 0 ? "20px 20px" : "6px 6px"} ${i === games.length - 1 ? "20px 20px" : "6px 6px"}`,
+                  }}
+                >
+                  <span className="flex-1 min-w-0" style={{ fontSize: 15, lineHeight: "20px", overflowWrap: "anywhere" }}>{g.name}</span>
+                  <button onClick={() => setOwn(f.id, g.id, "yes")} className="m3-btn shrink-0 rounded-full px-3" style={{ height: 40, fontSize: 13, fontWeight: 600, color: T.primary }}>
+                    Je l'ai ailleurs
+                  </button>
+                  <button
+                    onClick={() => addMissing(f, g)}
+                    aria-label={`Ajouter ${g.name} à la collection`}
+                    className="m3-btn morph shrink-0 flex items-center justify-center"
+                    style={{ width: 44, height: 44, borderRadius: 16, background: T.primaryContainer, color: T.onPrimaryContainer }}
+                  >
+                    <Plus size={22} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Overlay>
 
       {/* Fantôme du glisser-déposer */}
       {ghost &&
@@ -2567,10 +3586,56 @@ export default function App() {
       <Overlay open={!!sheet} onClose={() => setSheet(null)} T={T} kind="sheet">
         {sheet && (
           <div className="flex flex-col gap-3 px-6 pt-2">
-            <span style={{ fontSize: 22, fontWeight: 500, marginBottom: 4 }}>{sheet.type === "rename" ? "Modifier la licence" : "Modifier"}</span>
+            <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4 }}>{sheet.type === "new" ? "Nouvelle licence" : sheet.type === "rename" ? "Modifier la licence" : "Modifier"}</span>
             {sheet.type === "editGame" && sheetFranchise && <span style={{ fontSize: 14, color: T.onSurfaceVariant, marginTop: -8 }}>{sheetFranchise.name}</span>}
-            <Field value={editName} onChange={setEditName} placeholder="Nom" T={T} autoFocus={sheet.type === "editGame"} onEnter={commitSheet} />
-            {sheet.type === "rename" && (
+            <Field value={editName} onChange={setEditName} placeholder={sheet.type === "new" ? "Nom (ex. : Devil May Cry)" : "Nom"} T={T} autoFocus={sheet.type === "editGame"} onEnter={commitSheet} />
+            {sheet.type === "new" && suggestions.length > 0 && (
+              <>
+                <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>Depuis ta collection</span>
+                <div className="no-scrollbar flex overflow-x-auto" style={{ gap: 6, margin: "0 -24px", padding: "0 24px" }}>
+                  {suggestions.map((x) => {
+                    const on = !!series && series.key === x.key;
+                    return (
+                      <button
+                        key={x.key}
+                        onClick={() => pickSeries(x)}
+                        aria-pressed={on}
+                        className="m3-btn morph shrink-0 flex items-center"
+                        style={{ height: 40, gap: 6, padding: "0 14px", fontSize: 14, fontWeight: 600, borderRadius: on ? 20 : 12, background: on ? T.primary : T.surfaceContainerHighest, color: on ? T.onPrimary : T.onSurface }}
+                      >
+                        {x.name}
+                        <span style={{ opacity: 0.7, fontWeight: 500 }}>{x.games.length}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {series && (
+                  <div className="flex flex-col" style={{ gap: 2 }}>
+                    {series.games.map((g, i) => {
+                      const on = !series.off.includes(g.id);
+                      return (
+                        <button
+                          key={g.id}
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => setSeries((x) => ({ ...x, off: on ? [...x.off, g.id] : x.off.filter((id) => id !== g.id) }))}
+                          className="m3-btn flex items-center text-left min-w-0"
+                          style={{ minHeight: 48, gap: 12, padding: "6px 14px", background: T.surfaceContainerHigh, borderRadius: `${i === 0 ? "20px 20px" : "6px 6px"} ${i === series.games.length - 1 ? "20px 20px" : "6px 6px"}` }}
+                        >
+                          <span className="shrink-0 flex items-center justify-center" style={{ width: 22, height: 22, borderRadius: 7, background: on ? T.primary : "transparent", color: T.onPrimary, border: `2px solid ${on ? T.primary : T.outline}`, boxSizing: "border-box" }}>
+                            {on && <Check size={18} />}
+                          </span>
+                          <span className="flex-1 min-w-0" style={{ fontSize: 15, lineHeight: "20px", color: on ? T.onSurface : T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.name}</span>
+                          <span className="shrink-0" style={{ fontSize: 12, color: T.onSurfaceVariant }}>{g.console}</span>
+                        </button>
+                      );
+                    })}
+                    <span className="px-1" style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant, marginTop: 6 }}>Une fois la licence créée, reste appuyé sur un jeu pour le mettre dans le bon ordre.</span>
+                  </div>
+                )}
+              </>
+            )}
+            {(sheet.type === "rename" || (sheet.type === "new" && !series)) && (
               <>
                 <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 8 }}>Couleur de la licence</span>
                 <div className="grid gap-y-3" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", justifyItems: "center" }}>
@@ -2628,6 +3693,8 @@ export default function App() {
                       onEnter={commitSheet}
                     />
                     <PlatformChips value={editPlatform} onPick={setEditPlatform} T={T} presets={platforms} />
+                    <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>Est-ce que je l'ai ?</span>
+                    <ButtonGroup fill T={T} value={editOwn} onPick={setEditOwn} options={[["auto", "Auto"], ["yes", "Je l'ai"], ["no", "À acheter"]]} />
                   </>
                 )}
               </>
@@ -2641,7 +3708,7 @@ export default function App() {
                 className="m3-btn press rounded-full px-6"
                 style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary }}
               >
-                Enregistrer
+                {sheet.type === "new" ? "Créer" : "Enregistrer"}
               </button>
             </div>
           </div>
@@ -2657,7 +3724,7 @@ export default function App() {
             position: "fixed",
             left: 16,
             right: 16,
-            bottom: "calc(16px + env(safe-area-inset-bottom))",
+            bottom: `calc(${view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
             zIndex: 85,
             display: "flex",
             justifyContent: "center",
@@ -2684,9 +3751,11 @@ export default function App() {
             <span className="flex-1 min-w-0 truncate" style={{ fontSize: 14, lineHeight: "20px" }}>
               {undo.label}
             </span>
-            <button onClick={doUndo} className="m3-btn shrink-0 rounded-full" style={{ height: 40, padding: "0 12px", fontSize: 14, fontWeight: 700, color: T.primary }}>
-              Annuler
-            </button>
+            {undo.restore && (
+              <button onClick={doUndo} className="m3-btn shrink-0 rounded-full" style={{ height: 40, padding: "0 12px", fontSize: 14, fontWeight: 700, color: T.primary }}>
+                Annuler
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -2694,34 +3763,10 @@ export default function App() {
       {/* Affichage et tri */}
       <Overlay open={showOptions} onClose={() => setShowOptions(false)} T={T} kind="sheet">
         <div className="flex flex-col px-6 pt-2">
-          <span style={{ fontSize: 22, fontWeight: 500, marginBottom: 16 }}>Affichage</span>
+          <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 16 }}>Affichage</span>
           <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginBottom: 8 }}>Trier les licences</span>
-          <div className="flex rounded-full overflow-hidden" style={{ height: 40, border: `1px solid ${T.outlineVariant}`, marginBottom: 12 }}>
-            {[
-              { key: "manual", icon: <ArrowUpDown size={16} /> },
-              { key: "alpha", icon: <ArrowDownAZ size={16} /> },
-              { key: "completion", icon: <TrendingUp size={16} /> },
-            ].map((o, idx) => {
-              const on = sortMode === o.key;
-              return (
-                <button
-                  key={o.key}
-                  onClick={() => setSortMode(o.key)}
-                  className="m3-btn flex-1 min-w-0 flex items-center justify-center gap-1.5"
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    background: on ? T.primaryContainer : "transparent",
-                    color: on ? T.onPrimaryContainer : T.onSurfaceVariant,
-                    borderLeft: idx === 0 ? "none" : `1px solid ${T.outlineVariant}`,
-                    transition: "background-color 200ms ease, color 200ms ease",
-                  }}
-                >
-                  {on ? <Check size={16} /> : o.icon}
-                  {SORT_LABELS[o.key]}
-                </button>
-              );
-            })}
+          <div style={{ marginBottom: 12 }}>
+            <ButtonGroup fill T={T} value={sortMode} onPick={setSortMode} options={["manual", "alpha", "completion"].map((k) => [k, SORT_LABELS[k]])} />
           </div>
           {[
             { label: "Masquer les terminés", sub: "Cache les éléments déjà finis", on: hideCompleted, onClick: () => setHideCompleted((h) => !h) },
@@ -2758,7 +3803,7 @@ export default function App() {
             </span>
             <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>
               {confirmDelete.type === "all"
-                ? "Toutes tes licences et leur contenu seront supprimés. Exporte une sauvegarde avant si tu veux pouvoir les récupérer."
+                ? `Toutes tes licences et leur contenu seront supprimés${syncToken ? ", sur tous tes appareils synchronisés" : ""}. Exporte une sauvegarde avant si tu veux pouvoir les récupérer.`
                 : `« ${confirmDelete.label} » sera supprimé${confirmDelete.type === "franchise" ? "e avec tout son contenu" : ""}. Cette action est irréversible.`}
             </span>
             <div className="flex items-center justify-end gap-2 pt-2">
