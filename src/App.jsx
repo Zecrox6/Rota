@@ -352,7 +352,7 @@ function followUpOf(games, currentId) {
 }
 
 // --- Collection : les jeux possédés, indépendants des licences suivies ---
-const COLLECTION_CONSOLES = ["PS5", "PS4", "3DS", "DS", "GOG"];
+const COLLECTION_CONSOLES = ["PS5", "PS4", "Switch 2", "Switch", "3DS", "DS", "Xbox", "GOG"];
 const FORMATS = ["Physique", "Démat"];
 const NAV_H = 64;
 
@@ -360,7 +360,25 @@ const NAV_H = 64;
 function consoleGroup(c) {
   if (/^PS[45]/i.test(c)) return "PS4/PS5";
   if (/^3?DS\b/i.test(c)) return "DS/3DS";
+  if (/^(nintendo )?switch/i.test(c)) return "Switch";
+  if (/^xbox/i.test(c)) return "Xbox";
   return c || "Autre";
+}
+
+// Une couleur par console, la même partout : [fond, texte lisible dessus]
+const DARK = "#1B1B1F";
+const CONSOLE_COLORS = [
+  [/^(ps[1-5p]?|playstation|ps ?vita)\b/i, "#1F69E0", "#fff"],
+  [/^(nintendo )?switch/i, "#D92B34", "#fff"],
+  [/^xbox/i, "#107C10", "#fff"],
+  [/^gog\b/i, "#8A3FD1", "#fff"],
+  [/^ds ?\/ ?3ds/i, "linear-gradient(105deg, #FFD23F 50%, #3DD6D0 50%)", DARK], // les deux à la fois
+  [/^(nintendo )?3ds/i, "#3DD6D0", DARK],
+  [/^(nintendo )?ds/i, "#FFD23F", DARK],
+];
+function consoleColor(name) {
+  const hit = CONSOLE_COLORS.find(([re]) => re.test(name || ""));
+  return hit && { bg: hit[1], fg: hit[2] };
 }
 
 // « ff7 », « gta 5 » ou « final fantasy 7 » trouvent tous le bon jeu
@@ -394,11 +412,13 @@ const BUY = "À acheter";
 const BUY_BG = "#FFB1C8";
 const BUY_FG = "#5E1133";
 const lower = (format) => format.toLowerCase();
+// Un filtre porte la couleur de sa console, ou le rose des jeux à acheter
+const filterColor = (name) => (name === BUY ? { bg: BUY_BG, fg: BUY_FG } : consoleColor(name) || (name ? { bg: "#8E8B94", fg: DARK } : null));
 const inFilter = (g, filter) => !filter || (filter === BUY ? !!g.want : consoleGroup(g.console) === filter);
 
 // Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
 function ownLabel(link) {
-  return link.state === "missing" ? "missing" : link.consoles.slice(0, 2).join(" · ") || "owned";
+  return link.state === "missing" ? "missing" : link.consoles.join(" · ") || "owned";
 }
 
 function collectionKey(g) {
@@ -808,29 +828,35 @@ function ContextMenu({ menu, onClose, T }) {
   );
 }
 
+function ConsoleDot({ color, size = 8 }) {
+  return <span aria-hidden="true" className="shrink-0" style={{ width: size, height: size, borderRadius: size / 2, background: color }} />;
+}
+
 function PlatformChips({ value, onPick, T, selBg, selText, presets }) {
   const desktop = useContext(Desktop);
   return (
     <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
       {(presets || PLATFORM_PRESETS).map((p) => {
         const on = value === p;
+        const color = consoleColor(p);
         return (
           <button
             key={p}
             onClick={() => onPick(on ? "" : p)}
             aria-pressed={on}
-            className="m3-btn morph flex items-center gap-1"
+            className="m3-btn morph flex items-center gap-1.5"
             style={{
               height: desktop ? 28 : 38,
               padding: desktop ? "0 11px" : "0 14px",
               fontSize: desktop ? 13 : 14,
               fontWeight: desktop ? 500 : 600,
               borderRadius: desktop ? SHAPE.mac : 19,
-              background: on ? selBg || T.primary : T.surfaceContainerHighest,
-              color: on ? selText || T.onPrimary : T.onSurface,
+              background: on ? (color ? color.bg : selBg || T.primary) : T.surfaceContainerHighest,
+              color: on ? (color ? color.fg : selText || T.onPrimary) : T.onSurface,
             }}
           >
             {on && !desktop && <Check size={18} />}
+            {!on && color && <ConsoleDot color={color.bg} />}
             {p}
           </button>
         );
@@ -999,16 +1025,19 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
           )}
           {(() => {
             const have = own && own !== "missing";
-            const tag = have && own !== "owned" ? own : g.platform;
-            if (!have && !tag) return null;
+            const all = have && own !== "owned" ? own : g.platform;
+            if (!have && !all) return null;
+            const [first, ...others] = (all || "").split(" · ");
+            const tag = others.length ? `${first} +${others.length}` : first;
+            const color = consoleColor(first);
             return (
               <span
                 className="shrink-0 flex items-center rounded-full"
-                style={{ width: 84, height: 24, padding: "0 8px 0 6px", boxSizing: "border-box", gap: 4, fontSize: 11, fontWeight: 600, background: !tag ? "transparent" : playing ? lc.c3 : T.surfaceContainerHighest, color: playing ? lc.text : T.onSurfaceVariant }}
-                title={have ? `Dans ta collection${tag ? ` · ${tag}` : ""}` : tag}
+                style={{ width: 84, height: 24, padding: "0 8px 0 6px", boxSizing: "border-box", gap: 4, fontSize: 11, fontWeight: 600, background: !tag ? "transparent" : color ? color.bg : playing ? lc.c3 : T.surfaceContainerHighest, color: color ? color.fg : playing ? lc.text : T.onSurfaceVariant }}
+                title={have ? `Dans ta collection${all ? ` · ${all}` : ""}` : all}
               >
                 <span className="shrink-0 flex" style={{ width: 14 }}>
-                  {have && <Check size={14} color={T.success} role="img" aria-label="Dans ta collection" />}
+                  {have && <Check size={14} color={color ? color.fg : T.success} role="img" aria-label="Dans ta collection" />}
                 </span>
                 <span className="flex-1 min-w-0 truncate">{tag}</span>
               </span>
@@ -1594,7 +1623,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
             </span>
           )}
           {g.console && (
-            <span className="rounded-full px-2.5 truncate" title={g.console} style={{ position: "absolute", left: 8, bottom: 8, maxWidth: "calc(100% - 44px)", boxSizing: "border-box", fontSize: 11, lineHeight: "24px", fontWeight: 600, background: "rgba(0,0,0,0.72)", color: "#fff" }}>
+            <span className="rounded-full px-2.5 truncate" title={g.console} style={{ position: "absolute", left: 8, bottom: 8, maxWidth: "calc(100% - 44px)", boxSizing: "border-box", fontSize: 11, lineHeight: "24px", fontWeight: 600, background: (consoleColor(g.console) || { bg: "rgba(0,0,0,0.72)" }).bg, color: (consoleColor(g.console) || { fg: "#fff" }).fg, boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>
               {g.console}
             </span>
           )}
@@ -1710,7 +1739,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
           <FormatBadge format={g.want || g.format} T={T} />
         )}
         {/* Largeur fixe, même sans console : les logos restent en colonne d'une ligne à l'autre */}
-        <span className="shrink-0 rounded-full px-1.5 text-center truncate" title={g.console || undefined} style={{ width: 62, boxSizing: "border-box", fontSize: 11, lineHeight: "24px", fontWeight: 500, background: g.console ? T.surfaceContainerHighest : "transparent", color: T.onSurfaceVariant }}>
+        <span className="shrink-0 rounded-full px-1.5 text-center truncate" title={g.console || undefined} style={{ width: 62, boxSizing: "border-box", fontSize: 11, lineHeight: "24px", fontWeight: 600, background: !g.console ? "transparent" : (consoleColor(g.console) || { bg: T.surfaceContainerHighest }).bg, color: (consoleColor(g.console) || { fg: T.onSurfaceVariant }).fg }}>
           {g.console}
         </span>
       </button>
@@ -1720,7 +1749,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
   );
 });
 
-const groupRank = (n) => ["PS4/PS5", "DS/3DS", "GOG"].indexOf(n) + 1 || 99;
+const groupRank = (n) => ["PS4/PS5", "Switch", "DS/3DS", "Xbox", "GOG"].indexOf(n) + 1 || 99;
 const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpperCase() : "#");
 
 // Téléphone : les trois statuts (compteur et filtre à la fois), et le tirage au sort
@@ -1814,7 +1843,7 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   const playing = statuses.get(game.id) === "playing";
   const filterRow = groups.length > 1 && (
     <div className="no-scrollbar overflow-x-auto" style={desktop ? undefined : { margin: "0 -24px", padding: "0 24px" }}>
-      <ButtonGroup T={T} value={group} onPick={pickGroup} options={[[null, "Tous", desktop ? undefined : pool.length], ...groups.map(([name, n]) => [name, name, desktop ? undefined : n])]} />
+      <ButtonGroup T={T} value={group} onPick={pickGroup} options={[[null, "Tous", desktop ? undefined : pool.length], ...groups.map(([name, n]) => [name, name, desktop ? undefined : n, filterColor(name)])]} />
     </div>
   );
   const cover = (
@@ -1822,7 +1851,13 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
       <Cover key={game.id} cover={game.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={48} />
     </div>
   );
-  const facts = [game.console, game.format].filter(Boolean).join(" · ");
+  const tint = consoleColor(game.console);
+  const facts = (
+    <span className="inline-flex items-center" style={{ gap: 8 }}>
+      {game.console && <span className="rounded-full" style={{ padding: "0 9px", fontSize: 12, lineHeight: "22px", fontWeight: 600, background: tint ? tint.bg : T.surfaceContainerHighest, color: tint ? tint.fg : T.onSurface }}>{game.console}</span>}
+      {game.format}
+    </span>
+  );
   const state = playing && <span style={{ color: PLAYING, fontWeight: 600 }}>Déjà en cours</span>;
   const go = playing ? onClose : () => onPlay(game);
   if (desktop) {
@@ -1955,7 +1990,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
               T={T}
               value={active}
               onPick={(v) => setFilter(v === active ? null : v)}
-              options={[[null, "Tous", groups.reduce((t, [, n]) => t + n, 0)], ...(hasBuy ? [[BUY, BUY, buyCount]] : []), ...groups.map(([name, n]) => [name, name, n])]}
+              options={[[null, "Tous", groups.reduce((t, [, n]) => t + n, 0)], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
             />
             {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
           </div>
@@ -2211,7 +2246,7 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
   if (desktop) {
     return (
       <div className="flex" style={{ gap: 2, padding: 2, borderRadius: 8, background: "rgba(0,0,0,0.24)", width: fill ? "100%" : "max-content", boxSizing: "border-box" }}>
-        {options.map(([key, label, n]) => {
+        {options.map(([key, label, n, color]) => {
           const on = key === value;
           return (
             <button
@@ -2221,6 +2256,7 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
               className={`side-item flex items-center justify-center ${fill ? "flex-1 min-w-0" : "shrink-0"}`}
               style={{ height: 26, gap: 5, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: on ? 600 : 500, color: T.onSurface, background: on ? T.outlineVariant : undefined, boxShadow: on ? "0 1px 3px rgba(0,0,0,0.3)" : "none" }}
             >
+              {color && <ConsoleDot color={color.bg} />}
               {label}
               {n !== undefined && <span style={{ opacity: 0.6, fontWeight: 400, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
             </button>
@@ -2231,7 +2267,7 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
   }
   return (
     <div className="flex" style={{ gap: 6, width: fill ? "100%" : "max-content" }}>
-      {options.map(([key, label, n]) => {
+      {options.map(([key, label, n, color]) => {
         const on = key === value;
         return (
           <button
@@ -2246,10 +2282,11 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
               fontSize: 14,
               fontWeight: 600,
               borderRadius: 20,
-              background: on ? T.primary : T.surfaceContainerHigh,
-              color: on ? T.onPrimary : T.onSurface,
+              background: on ? (color ? color.bg : T.primary) : T.surfaceContainerHigh,
+              color: on ? (color ? color.fg : T.onPrimary) : T.onSurface,
             }}
           >
+            {!on && color && <ConsoleDot color={color.bg} />}
             {label}
             {n !== undefined && <span style={{ opacity: 0.7, fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
           </button>
@@ -2269,10 +2306,11 @@ function Sidebar({ T, view, filter, status, statusCounts, onStatus, onPick, grou
       aria-label={rail ? label : undefined}
       title={rail ? (n !== null && n !== undefined ? `${label} · ${n}` : label) : undefined}
       className={`side-item w-full shrink-0 flex items-center text-left ${rail ? "justify-center" : ""}`}
-      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 40px" : "0 10px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
+      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 15px" : "0 10px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
     >
       {Icon && <Icon size={rail ? 22 : 20} color={on ? T.onPrimaryContainer : T.primary} />}
-      {!rail && <span className="flex-1 min-w-0 truncate">{label}</span>}
+      {sub && <ConsoleDot color={sub.bg} size={10} />}
+      {!rail && <span className="flex-1 min-w-0 truncate" style={sub ? { paddingLeft: 5 } : undefined}>{label}</span>}
       {!rail && n !== null && n !== undefined && <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
     </button>
   );
@@ -2307,7 +2345,7 @@ function Sidebar({ T, view, filter, status, statusCounts, onStatus, onPick, grou
         </>
       )}
       {item("c", Library, "Collection", total, inCollection && !filter && !status, () => onCollection(null))}
-      {!rail && groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), true))}
+      {!rail && groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), filterColor(name)))}
       {!rail && total > 0 && <div style={{ height: 6 }} />}
       {!rail && total > 0 && statusCounts.map(([st, n]) => {
         const on = inCollection && status === st;
@@ -3960,6 +3998,7 @@ export default function App() {
                           className="flex items-center gap-1"
                           style={{ borderRadius: desktop ? SHAPE.mac : 18, height: desktop ? 28 : 36, padding: desktop ? "0 2px 0 9px" : "0 4px 0 12px", fontSize: desktop ? 12 : 13, fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurface }}
                         >
+                          {consoleColor(pl) && <span style={{ marginRight: 4, display: "flex" }}><ConsoleDot color={consoleColor(pl).bg} /></span>}
                           {pl}
                           <button
                             onClick={() => savePlatforms(platforms.filter((x) => x !== pl))}
@@ -4624,7 +4663,7 @@ export default function App() {
                 icon={<Info size={20} />}
                 tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.10 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.11 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4854,7 +4893,9 @@ export default function App() {
                             {on && <Check size={desktop ? 14 : 18} />}
                           </span>
                           <span className="flex-1 min-w-0" style={{ fontSize: desktop ? 13 : 15, lineHeight: "20px", color: on ? T.onSurface : T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.name}</span>
-                          <span className="shrink-0" style={{ fontSize: 12, color: T.onSurfaceVariant }}>{g.console}</span>
+                          {g.console && (
+                            <span className="shrink-0 rounded-full text-center truncate" style={{ width: 62, boxSizing: "border-box", padding: "0 6px", fontSize: 11, lineHeight: "22px", fontWeight: 600, background: (consoleColor(g.console) || { bg: T.surfaceContainerHighest }).bg, color: (consoleColor(g.console) || { fg: T.onSurfaceVariant }).fg }}>{g.console}</span>
+                          )}
                         </button>
                       );
                     })}
