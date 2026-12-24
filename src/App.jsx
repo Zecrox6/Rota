@@ -97,7 +97,9 @@ const DESKTOP_HELP = [
   ["↑ ↓", "Passer d'une licence à l'autre"],
   ["Échap", "Fermer ce qui est ouvert"],
   ["Clic droit", "Actions sur un jeu ou une licence"],
-  ["Glisser", "Changer l'ordre des jeux et des licences"],
+  ["Glisser", "Changer l'ordre dans tes licences"],
+  ["→", "Autre jeu dans « Je joue à quoi ? »"],
+  [`${CMD}${MAC ? "↩" : "Entrée"}`, "Valider une liste de jeux collée"],
 ];
 const EASE = "cubic-bezier(0.2,0,0,1)";
 // Ressorts de Material 3 Expressive : léger dépassement avant de se poser
@@ -1402,7 +1404,7 @@ function SettingsGroup({ children, T }) {
   const items = Children.toArray(children).filter(Boolean);
   if (desktop) {
     return (
-      <div className="flex flex-col overflow-hidden" style={{ gap: 1, borderRadius: SHAPE.macCard, background: glass(T.outlineVariant, 0.55), boxShadow: `0 0 0 1px ${glass(T.outlineVariant, 0.55)}` }}>
+      <div className="flex flex-col overflow-hidden" style={{ gap: 1, borderRadius: SHAPE.macCard, background: glass(T.outlineVariant, 0.55), border: `1px solid ${glass(T.outlineVariant, 0.55)}` }}>
         {items.map((child, i) => (
           <div key={i} style={{ background: T.surfaceContainer }}>{child}</div>
         ))}
@@ -1438,14 +1440,14 @@ function SettingRow({ icon, tint, title, sub, right, onClick, danger, T }) {
     <Tag
       onClick={onClick}
       className={`${onClick ? "m3-btn" : ""} w-full flex items-center text-left`}
-      style={{ minHeight: desktop ? 50 : 72, gap: desktop ? 12 : 16, padding: desktop ? "7px 14px" : "8px 16px", color: danger ? T.danger : T.onSurface }}
+      style={{ minHeight: desktop ? 50 : 72, gap: desktop ? 12 : 16, padding: desktop ? "7px 20px" : "8px 16px", color: danger ? T.danger : T.onSurface }}
     >
       <span className="setting-icon shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: tint.bg, color: tint.fg }}>
         {icon}
       </span>
       <span className="flex flex-col flex-1 min-w-0">
         <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", fontWeight: desktop ? 500 : 400 }}>{title}</span>
-        {sub && <span style={{ fontSize: desktop ? 12 : 13, lineHeight: desktop ? "16px" : "18px", color: T.onSurfaceVariant }}>{sub}</span>}
+        {sub && <span className={desktop ? "truncate" : undefined} title={desktop && typeof sub === "string" ? sub : undefined} style={{ fontSize: desktop ? 12 : 13, lineHeight: desktop ? "16px" : "18px", color: T.onSurfaceVariant }}>{sub}</span>}
       </span>
       {right}
     </Tag>
@@ -1453,11 +1455,11 @@ function SettingRow({ icon, tint, title, sub, right, onClick, danger, T }) {
 }
 
 // Section de Paramètres ; sur grand écran, la recherche masque celles qui ne correspondent pas
-function SettingsSection({ title, words = "", query, children, T }) {
+function SettingsSection({ title, words = "", query, children, T, place }) {
   const q = searchForms(query || "").plain;
   if (q && !q.split(" ").every((w) => searchForms(`${title} ${words}`).plain.includes(w))) return null;
   return (
-    <section>
+    <section className="min-w-0" style={place}>
       <SectionLabel T={T}>{title}</SectionLabel>
       <SettingsGroup T={T}>{children}</SettingsGroup>
     </section>
@@ -1466,7 +1468,7 @@ function SettingsSection({ title, words = "", query, children, T }) {
 
 function SectionLabel({ children, T }) {
   const desktop = useContext(Desktop);
-  return <div style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, color: desktop ? T.onSurface : T.primary, margin: desktop ? "22px 4px 8px" : "24px 16px 8px" }}>{children}</div>;
+  return <div style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, color: desktop ? T.onSurface : T.primary, margin: desktop ? "24px 0 8px" : "24px 16px 8px" }}>{children}</div>;
 }
 
 // --- Onglet Collection ---
@@ -1666,7 +1668,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
   const desktop = useContext(Desktop);
   return (
     <div className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0 }}>
-      <span className="shrink-0 flex items-center justify-center" style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
+      <span className={`shrink-0 flex items-center ${desktop ? "" : "justify-center"}`} style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
         {letter}
       </span>
       <div className="flex-1 min-w-0 flex items-center" style={{ background: T.surfaceContainer, paddingRight: desktop ? 6 : 4, borderRadius: groupShape(desktop, first, last) }}>
@@ -1947,7 +1949,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       </ScreenHeader>
       {!desktop && items.length > 0 && <StatusTiles T={T} counts={statusCounts} value={status} onPick={pickStatus} onRandom={onPick} />}
 
-      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? `12px 24px 40px ${grid ? 24 : 8}px` : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
+      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -2096,10 +2098,10 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
           height: 60,
           gap: 8,
           paddingLeft: rail ? `max(24px, calc(env(titlebar-area-x, 0px) - ${RAIL_W - 12}px))` : 24,
-          paddingRight: "max(20px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))",
+          paddingRight: "max(24px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))",
         }}
       >
-        <h1 className="m-0 truncate" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
+        <h1 className="m-0 shrink-0" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
         {sub && <span className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
         <span className="flex-1" />
         <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: SHAPE.mac, background: T.surfaceContainerHigh }}>
@@ -3856,6 +3858,72 @@ export default function App() {
   const sheetFranchise = sheet ? franchises.find((f) => f.id === sheet.fid) : null;
   const showCarousel = showCarouselPref && playingItems.length > 0 && !dq.trim();
 
+  const platformsRow = (
+              <div>
+                <SettingRow
+                  T={T}
+                  icon={<Gamepad2 size={20} />}
+                  tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
+                  title="Plateformes proposées"
+                  sub={platforms.length ? platforms.join(", ") : "Aucune"}
+                  right={
+                    <span style={{ color: T.onSurfaceVariant, transform: openSetting === "platforms" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex" }}>
+                      <ChevronRight size={20} />
+                    </span>
+                  }
+                  onClick={() => setOpenSetting((o) => (o === "platforms" ? null : "platforms"))}
+                />
+                <Collapse open={openSetting === "platforms"} ms={240}>
+                  <div className="flex flex-col gap-3" style={{ padding: desktop ? "2px 20px 14px 60px" : "0 16px 16px 72px" }}>
+                    <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
+                      {platforms.map((pl) => (
+                        <span
+                          key={pl}
+                          className="flex items-center gap-1"
+                          style={{ borderRadius: desktop ? SHAPE.mac : 18, height: desktop ? 28 : 36, padding: desktop ? "0 2px 0 9px" : "0 4px 0 12px", fontSize: desktop ? 12 : 13, fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurface }}
+                        >
+                          {pl}
+                          <button
+                            onClick={() => savePlatforms(platforms.filter((x) => x !== pl))}
+                            aria-label={`Retirer ${pl}`}
+                            className="m3-btn rounded-full flex items-center justify-center"
+                            style={{ width: 24, height: 24, color: T.onSurfaceVariant }}
+                          >
+                            <X size={14} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="field flex items-center gap-1 min-w-0" style={{ height: desktop ? 32 : 44, padding: desktop ? "0 3px 0 10px" : "0 4px 0 16px", borderRadius: desktop ? SHAPE.mac : 22, background: T.surfaceContainerHighest }}>
+                      <input
+                        value={newPlatformInput}
+                        onChange={(e) => setNewPlatformInput(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && addPlatform()}
+                        placeholder="Ajouter (ex. : 3DS, PS Vita)"
+                        className="flex-1 min-w-0 bg-transparent outline-none"
+                        style={{ color: T.onSurface, fontSize: desktop ? 13 : 14 }}
+                      />
+                      <button
+                        onClick={addPlatform}
+                        aria-label="Ajouter la plateforme"
+                        className="m3-btn press shrink-0 flex items-center justify-center"
+                        style={{ width: desktop ? 26 : 36, height: desktop ? 26 : 36, borderRadius: desktop ? 5 : 18, background: T.primary, color: T.onPrimary }}
+                      >
+                        <Plus size={18} />
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => savePlatforms(PLATFORM_PRESETS)}
+                      className="m3-btn self-start rounded-full px-3"
+                      style={{ height: 32, fontSize: 13, fontWeight: 600, color: T.primary }}
+                    >
+                      Rétablir la liste de départ
+                    </button>
+                  </div>
+                </Collapse>
+              </div>
+  );
+
   return (
     <Desktop.Provider value={desktop && (rail ? "rail" : "full")}>
     <div className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? "clip" : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop ? `margin-left 240ms ${EASE}` : undefined }}>
@@ -4020,7 +4088,7 @@ export default function App() {
             {/* En cours : carrousel */}
             {showCarousel && (
               <>
-                <div className="flex items-baseline gap-2 px-1" style={{ marginTop: desktop ? 12 : 24, marginBottom: 12 }}>
+                <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: desktop ? 12 : 24, marginBottom: 12 }}>
                   <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>En cours</span>
                   <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{playingItems.length}</span>
                 </div>
@@ -4090,7 +4158,7 @@ export default function App() {
             )}
 
             {activeFranchises.length > 0 && (
-              <div className="flex items-baseline gap-2 px-1" style={{ marginTop: 28, marginBottom: 12 }}>
+              <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: 28, marginBottom: 12 }}>
                 <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
                 <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{activeFranchises.length}</span>
               </div>
@@ -4143,7 +4211,7 @@ export default function App() {
             <ScreenHeader
               T={T}
               title="Paramètres"
-              sub={syncToken ? "Synchronisé avec tes autres appareils" : "Sur cet appareil"}
+              sub={syncToken ? "Synchronisé" : null}
               scrolled={scrolled}
               query={settingsQuery}
               setQuery={setSettingsQuery}
@@ -4174,15 +4242,34 @@ export default function App() {
 
           <main
             className={desktop ? "w-full grid items-start" : "mx-auto w-full max-w-md px-4"}
-            style={desktop ? { boxSizing: "border-box", padding: "4px 24px 40px", gap: "0 24px", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))" } : { paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}
+            style={desktop ? { boxSizing: "border-box", padding: "4px 24px 40px", gap: "0 24px", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" } : { paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}
           >
-            <div className="min-w-0">
+            {/* Mac : une grille. Bandeau, puis deux cartes de quatre lignes côte à côte, puis les cartes larges */}
             {/* Ta progression */}
-            <div className={desktop ? "p-4 flex flex-col gap-3" : "p-5 mt-1 flex flex-col gap-4"} style={{ background: T.primaryContainer, color: T.onPrimaryContainer, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, marginTop: desktop ? 8 : undefined, display: settingsQuery.trim() ? "none" : undefined }}>
+            {desktop ? (
+              !settingsQuery.trim() && (
+                <div className="flex items-center min-w-0" style={{ gridColumn: "1 / -1", gap: 20, marginTop: 8, padding: "14px 20px", background: T.primaryContainer, color: T.onPrimaryContainer, borderRadius: SHAPE.macCard }}>
+                  <img src={LOGO_DATA_URI} alt="" width={36} height={36} draggable={false} className="shrink-0" style={{ borderRadius: SHAPE.mac, display: "block" }} />
+                  <div className="shrink-0 flex flex-col" style={{ width: 150 }}>
+                    <span style={{ fontSize: 15, lineHeight: "20px", fontWeight: 650 }}>Ta progression</span>
+                    <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
+                  </div>
+                  <div className="flex-1 min-w-0 grid" style={{ gridTemplateColumns: `repeat(${3 + catStats.length}, minmax(max-content, 1fr))`, gap: 12 }}>
+                    {[["Licences", franchises.length], ["Éléments", stats.totalGames], ["Terminés", `${stats.pct} %`], ...catStats.map((c) => [c.label, `${c.done}/${c.total}`])].map(([label, value]) => (
+                      <div key={label} className="flex flex-col min-w-0">
+                        <span style={{ fontSize: 16, lineHeight: "20px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
+                        <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            ) : (
+            <div className={"p-5 mt-1 flex flex-col gap-4"} style={{ background: T.primaryContainer, color: T.onPrimaryContainer, borderRadius: SHAPE.card }}>
               <div className="flex items-center gap-3">
-                <img src={LOGO_DATA_URI} alt="" width={desktop ? 34 : 40} height={desktop ? 34 : 40} draggable={false} style={{ borderRadius: desktop ? SHAPE.mac : 12, display: "block" }} />
+                <img src={LOGO_DATA_URI} alt="" width={40} height={40} draggable={false} style={{ borderRadius: 12, display: "block" }} />
                 <div className="flex flex-col min-w-0">
-                  <span style={{ fontSize: desktop ? 15 : 20, fontWeight: 650 }}>Ta progression</span>
+                  <span style={{ fontSize: 20, fontWeight: 650 }}>Ta progression</span>
                   <span style={{ fontSize: 13, opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
                 </div>
               </div>
@@ -4192,8 +4279,8 @@ export default function App() {
                   ["Éléments", stats.totalGames],
                   ["Terminés", `${stats.pct} %`],
                 ].map(([label, value]) => (
-                  <div key={label} className="flex flex-col min-w-0" style={{ background: "rgba(0,0,0,0.22)", padding: desktop ? "8px 12px" : "10px 12px", borderRadius: desktop ? SHAPE.mac : SHAPE.row }}>
-                    <span style={{ fontSize: desktop ? 18 : 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
+                  <div key={label} className="flex flex-col min-w-0" style={{ background: "rgba(0,0,0,0.22)", padding: "10px 12px", borderRadius: SHAPE.row }}>
+                    <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
                     <span style={{ fontSize: 12, opacity: 0.85 }}>{label}</span>
                   </div>
                 ))}
@@ -4210,8 +4297,9 @@ export default function App() {
                 })}
               </div>
             </div>
+            )}
 
-            <SettingsSection T={T} title="Apparence" words="couleur mode compact en cours carrousel fond d'écran" query={settingsQuery}>
+            <SettingsSection T={T} title={desktop ? "Général" : "Apparence"} place={desktop ? { order: 1 } : undefined} words={`apparence couleur mode compact en cours carrousel fond d'écran ${desktop ? "comportement plateformes proposées consoles" : ""}`} query={settingsQuery}>
               {(() => {
                 const swatches = (
                 <span className={desktop ? "shrink-0 flex" : "grid"} style={desktop ? { gap: 9 } : { gridTemplateColumns: "repeat(8, minmax(0, 1fr))", justifyItems: "center" }}>
@@ -4245,8 +4333,8 @@ export default function App() {
                     icon={<Palette size={20} />}
                     tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                     title="Couleur de l'app"
-                    sub={dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}
-                    right={desktop ? swatches : null}
+                    sub="Hors licences"
+                    right={swatches}
                   />
                 ) : (
                   <div>
@@ -4291,10 +4379,11 @@ export default function App() {
                 right={<Switch on={showCarouselPref} T={T} />}
                 onClick={() => toggleSetting("rota-carousel", !showCarouselPref, setShowCarouselPref)}
               />
+              {desktop && platformsRow}
             </SettingsSection>
 
-            <SettingsSection T={T} title="Comportement" words="plateformes proposées vibrations consoles" query={settingsQuery}>
-              {!desktop && (
+            {!desktop && <SettingsSection T={T} title="Comportement" words="plateformes proposées vibrations consoles" query={settingsQuery}>
+              {(
                 <SettingRow
                   T={T}
                   icon={<Vibrate size={20} />}
@@ -4305,74 +4394,10 @@ export default function App() {
                   onClick={() => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn)}
                 />
               )}
-              <div>
-                <SettingRow
-                  T={T}
-                  icon={<Gamepad2 size={20} />}
-                  tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
-                  title="Plateformes proposées"
-                  sub={platforms.length ? platforms.join(", ") : "Aucune"}
-                  right={
-                    <span style={{ color: T.onSurfaceVariant, transform: openSetting === "platforms" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex" }}>
-                      <ChevronRight size={20} />
-                    </span>
-                  }
-                  onClick={() => setOpenSetting((o) => (o === "platforms" ? null : "platforms"))}
-                />
-                <Collapse open={openSetting === "platforms"} ms={240}>
-                  <div className="flex flex-col gap-3" style={{ padding: desktop ? "2px 14px 14px 54px" : "0 16px 16px 72px" }}>
-                    <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
-                      {platforms.map((pl) => (
-                        <span
-                          key={pl}
-                          className="flex items-center gap-1"
-                          style={{ borderRadius: desktop ? SHAPE.mac : 18, height: desktop ? 28 : 36, padding: desktop ? "0 2px 0 9px" : "0 4px 0 12px", fontSize: desktop ? 12 : 13, fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurface }}
-                        >
-                          {pl}
-                          <button
-                            onClick={() => savePlatforms(platforms.filter((x) => x !== pl))}
-                            aria-label={`Retirer ${pl}`}
-                            className="m3-btn rounded-full flex items-center justify-center"
-                            style={{ width: 24, height: 24, color: T.onSurfaceVariant }}
-                          >
-                            <X size={14} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    <div className="field flex items-center gap-1 min-w-0" style={{ height: desktop ? 32 : 44, padding: desktop ? "0 3px 0 10px" : "0 4px 0 16px", borderRadius: desktop ? SHAPE.mac : 22, background: T.surfaceContainerHighest }}>
-                      <input
-                        value={newPlatformInput}
-                        onChange={(e) => setNewPlatformInput(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && addPlatform()}
-                        placeholder="Ajouter (ex. : 3DS, PS Vita)"
-                        className="flex-1 min-w-0 bg-transparent outline-none"
-                        style={{ color: T.onSurface, fontSize: desktop ? 13 : 14 }}
-                      />
-                      <button
-                        onClick={addPlatform}
-                        aria-label="Ajouter la plateforme"
-                        className="m3-btn press shrink-0 flex items-center justify-center"
-                        style={{ width: desktop ? 26 : 36, height: desktop ? 26 : 36, borderRadius: desktop ? 5 : 18, background: T.primary, color: T.onPrimary }}
-                      >
-                        <Plus size={18} />
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => savePlatforms(PLATFORM_PRESETS)}
-                      className="m3-btn self-start rounded-full px-3"
-                      style={{ height: 32, fontSize: 13, fontWeight: 600, color: T.primary }}
-                    >
-                      Rétablir la liste de départ
-                    </button>
-                  </div>
-                </Collapse>
-              </div>
-            </SettingsSection>
+              {platformsRow}
+            </SettingsSection>}
 
-            </div>
-            <div className="min-w-0">
-            <SettingsSection T={T} title="Synchronisation" words="synchro github clé appareil téléphone mac" query={settingsQuery}>
+            <SettingsSection T={T} title="Synchronisation" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="synchro github clé appareil téléphone mac" query={settingsQuery}>
               {syncToken ? (
                 <SettingRow
                   T={T}
@@ -4389,7 +4414,7 @@ export default function App() {
                   onClick={runSync}
                 />
               ) : (
-                <div className="flex flex-col gap-3" style={{ padding: desktop ? 14 : 16 }}>
+                <div className="flex flex-col gap-3" style={{ padding: desktop ? "14px 20px" : 16 }}>
                   <span style={{ fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant }}>
                     Garde les mêmes données sur ton téléphone et ton {MAC ? "Mac" : "ordinateur"}, avec ton compte GitHub. À faire une fois sur chaque appareil.
                   </span>
@@ -4437,7 +4462,7 @@ export default function App() {
               )}
             </SettingsSection>
 
-            <SettingsSection T={T} title="Données" words="exporter importer sauvegarde rappel effacer supprimer" query={settingsQuery}>
+            <SettingsSection T={T} title="Données" place={desktop ? { order: 2 } : undefined} words="exporter importer sauvegarde rappel effacer supprimer" query={settingsQuery}>
               <SettingRow
                 T={T}
                 icon={<Download size={20} />}
@@ -4474,13 +4499,13 @@ export default function App() {
               />
             </SettingsSection>
 
-            <SettingsSection T={T} title="Aide" words="raccourcis clavier gestes souris version rota" query={settingsQuery}>
+            <SettingsSection T={T} title={desktop ? "Raccourcis" : "Aide"} place={desktop ? { order: 4, gridColumn: "1 / -1" } : undefined} words="aide raccourcis clavier gestes souris version rota" query={settingsQuery}>
               {desktop ? (
-                <div className="grid" style={{ padding: "12px 14px", gap: "7px 20px", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))" }}>
+                <div className="grid" style={{ padding: "14px 20px", gap: "8px 24px", gridTemplateColumns: "repeat(auto-fill, minmax(max(270px, 30%), 1fr))" }}>
                   {DESKTOP_HELP.map(([keys, label]) => (
-                    <span key={keys} className="flex items-center min-w-0" style={{ gap: 10, fontSize: 12, lineHeight: "16px" }}>
-                      <kbd className="shrink-0 text-center" style={{ minWidth: 34, padding: "2px 7px", borderRadius: 5, fontFamily: FONT, fontSize: 12, fontWeight: 600, background: T.surfaceContainerHighest, color: T.onSurface }}>{keys}</kbd>
-                      <span style={{ color: T.onSurfaceVariant }}>{label}</span>
+                    <span key={keys} className="flex items-center min-w-0" style={{ gap: 12, height: 22, fontSize: 12, lineHeight: "16px" }}>
+                      <kbd className="shrink-0 text-center" style={{ width: 66, boxSizing: "border-box", padding: "3px 0", borderRadius: 6, fontFamily: FONT, fontSize: 12, fontWeight: 600, background: T.surfaceContainerHighest, color: T.onSurface }}>{keys}</kbd>
+                      <span className="truncate" title={label} style={{ color: T.onSurfaceVariant }}>{label}</span>
                     </span>
                   ))}
                 </div>
@@ -4521,10 +4546,9 @@ export default function App() {
                 icon={<Info size={20} />}
                 tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.6 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
-            </div>
           </main>
         </div>
       )}
