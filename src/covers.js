@@ -39,13 +39,19 @@ function db() {
   return dbPromise;
 }
 
+// Le stockage peut être bloqué ou plein : les jaquettes doivent s'afficher quand même
 async function cached(ref) {
   const d = await db();
   if (!d) return null;
   return new Promise((resolve) => {
-    const req = d.transaction("img").objectStore("img").get(ref);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => resolve(null);
+    setTimeout(() => resolve(null), 3000);
+    try {
+      const req = d.transaction("img").objectStore("img").get(ref);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
   });
 }
 
@@ -57,43 +63,88 @@ async function keep(ref, blob) {
   } catch (e) {}
 }
 
-async function pages(params) {
-  const res = await fetch(API + params);
-  if (!res.ok) throw new Error("wikipedia");
-  return (await res.json()).query || {};
-}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function download(ref, src) {
-  try {
-    const res = await fetch(src);
-    if (!res.ok) return;
-    const blob = await res.blob();
-    keep(ref, blob);
-    publish(ref, URL.createObjectURL(blob));
-  } catch (e) {
-    publish(ref, src); // affichable en ligne, même si l'image n'a pas pu être gardée
+// Wikipédia limite le nombre de demandes à la fois : quand il dit stop, tout le monde attend puis reprend
+let pauseUntil = 0;
+async function get(url) {
+  for (let turn = 0; ; turn++) {
+    while (pauseUntil > Date.now()) await wait(pauseUntil - Date.now());
+    let res = null;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+    } catch (e) {
+      if (turn >= 1) throw e;
+    }
+    if (res && res.ok) return res;
+    if (res && res.status !== 429 && res.status < 500) throw new Error(`refus ${res.status}`);
+    if (turn >= 3) throw new Error("wikipedia");
+    const asked = res ? Number(res.headers.get("retry-after")) * 1000 : 0;
+    pauseUntil = Math.max(pauseUntil, Date.now() + Math.min(30000, asked || 1500 * 2 ** turn));
   }
 }
 
+async function pages(params) {
+  const data = await (await get(API + params)).json();
+  if (data.error) throw new Error(data.error.code);
+  return data.query || {};
+}
+
+async function download(ref, src) {
+  const blob = await (await get(src)).blob();
+  if (!/^image\//.test(blob.type)) throw new Error("pas une image");
+  keep(ref, blob);
+  publish(ref, URL.createObjectURL(blob));
+}
+
+// --- Avancement, affiché sous le titre de la collection ---
+let progress = null; // { done, total } pendant un chargement
+const setProgress = (p) => {
+  progress = p;
+  watchers.forEach((f) => f());
+};
+export function useCoverProgress() {
+  return useSyncExternalStore(
+    (f) => {
+      watchers.add(f);
+      return () => watchers.delete(f);
+    },
+    () => progress
+  );
+}
+
+const noImage = new Set(); // pages sans image : inutile de redemander avant la prochaine ouverture
 let loading = false;
 let queued = null; // demande arrivée pendant un chargement
+let retryTimer = null;
+let retries = 0;
 export async function loadCovers(refs) {
   if (loading) {
     queued = [...(queued || []), ...refs];
     return;
   }
   loading = true;
+  clearTimeout(retryTimer);
+  const wanted = [...new Set(refs)].filter((r) => r && r.startsWith("wiki:") && !urls.has(r) && !noImage.has(r));
+  const missing = [];
+  let failed = 0;
   try {
-    const wanted = [...new Set(refs)].filter((r) => r && r.startsWith("wiki:") && !urls.has(r));
-    const missing = [];
     for (const ref of wanted) {
       const blob = await cached(ref);
       if (blob) publish(ref, URL.createObjectURL(blob));
       else missing.push(ref);
     }
+    if (missing.length > 3) setProgress({ done: 0, total: missing.length });
+    let done = 0;
     for (let i = 0; i < missing.length; i += 40) {
       const part = missing.slice(i, i + 40);
-      const q = await pages(`&titles=${encodeURIComponent(part.map((r) => r.slice(5)).join("|"))}`);
+      let q;
+      try {
+        q = await pages(`&titles=${encodeURIComponent(part.map((r) => r.slice(5)).join("|"))}`);
+      } catch (e) {
+        failed += part.length; // ce paquet échoue, les suivants continuent
+        continue;
+      }
       const moved = new Map([...(q.normalized || []), ...(q.redirects || [])].map((m) => [m.from, m.to]));
       const byTitle = new Map((q.pages || []).map((p) => [p.title, p.thumbnail && p.thumbnail.source]));
       const jobs = part.map((ref) => {
@@ -102,20 +153,34 @@ export async function loadCovers(refs) {
         return [ref, byTitle.get(t)];
       });
       const next = async () => {
-        for (let job = jobs.shift(); job; job = jobs.shift()) if (job[1]) await download(job[0], job[1]);
+        for (let job = jobs.shift(); job; job = jobs.shift()) {
+          const [ref, src] = job;
+          if (!src) noImage.add(ref);
+          else {
+            try {
+              await download(ref, src);
+            } catch (e) {
+              failed++;
+            }
+          }
+          done++;
+          if (progress) setProgress({ done, total: missing.length });
+        }
       };
-      await Promise.all([next(), next(), next(), next()]);
+      await Promise.all([next(), next(), next()]);
     }
-  } catch (e) {
-    // hors connexion : nouvel essai au retour du réseau
   } finally {
     loading = false;
+    if (progress) setProgress(null);
   }
   if (queued) {
-    const more = queued;
+    const more = [...queued, ...refs];
     queued = null;
-    await loadCovers(more);
+    return loadCovers(more);
   }
+  // Ce qui a échoué est redemandé tout seul, de moins en moins souvent
+  if (failed) retryTimer = setTimeout(() => loadCovers(refs), Math.min(300000, 10000 * 2 ** retries++));
+  else retries = 0;
 }
 
 // --- Recherche ---

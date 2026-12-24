@@ -3,7 +3,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // Version web : garde tous les fichiers de l'app sur l'appareil pour qu'elle s'ouvre hors connexion.
-// Une nouvelle version se télécharge en arrière-plan et s'applique à la prochaine ouverture.
+// Une nouvelle version se télécharge en arrière-plan puis prend la main tout de suite (voir main.jsx).
 function offline() {
   return {
     name: "rota-offline",
@@ -20,7 +20,7 @@ function offline() {
         source: `const CACHE = "rota-app-${version}";
 const FILES = ${JSON.stringify(list)};
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()))
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
