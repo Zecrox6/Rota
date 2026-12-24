@@ -56,7 +56,7 @@ import {
   PanelOpen,
 } from "./icons.jsx";
 import { systemColors } from "./dynamic.js";
-import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies } from "./links.js";
+import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
 import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
@@ -376,16 +376,16 @@ function cleanCollection(data) {
   if (!Array.isArray(data)) return [];
   return data
     .filter((g) => g && String(g.name || "").trim())
-    .map((g) => ({
+    .map(({ buy, buyFrom, ...g }) => ({
       ...g, // garde les champs ajoutés par une version plus récente sur un autre appareil
       id: g.id ? String(g.id) : uid(),
       name: String(g.name).trim(),
       console: g.console ? String(g.console) : "",
-      format: FORMATS.includes(g.format) ? g.format : "Physique",
+      format: buy && buyFrom === "Physique" ? "Physique" : FORMATS.includes(g.format) ? g.format : "Physique",
       note: g.note ? String(g.note) : undefined,
       cover: g.cover ? String(g.cover) : undefined,
       status: ORDER.includes(g.status) ? g.status : undefined,
-      buy: g.buy === true && g.format === "Démat" ? true : undefined, // possédé en démat, à prendre en physique
+      want: FORMATS.includes(g.want) ? g.want : buy === true ? "Physique" : undefined, // format à acheter ; avant la 3.10, « buy » voulait dire en physique
     }));
 }
 
@@ -393,7 +393,8 @@ function cleanCollection(data) {
 const BUY = "À acheter";
 const BUY_BG = "#FFB1C8";
 const BUY_FG = "#5E1133";
-const inFilter = (g, filter) => !filter || (filter === BUY ? !!g.buy : consoleGroup(g.console) === filter);
+const lower = (format) => format.toLowerCase();
+const inFilter = (g, filter) => !filter || (filter === BUY ? !!g.want : consoleGroup(g.console) === filter);
 
 // Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
 function ownLabel(link) {
@@ -404,7 +405,10 @@ function collectionKey(g) {
   return `${searchForms(g.name).digits}|${consoleGroup(g.console)}`;
 }
 
-const mergeSync = createMerger(collectionKey);
+const merger = createMerger(collectionKey);
+// L'autre appareil peut avoir une version plus ancienne : ses données passent par le même nettoyage
+const tidy = (d) => ({ ...d, collection: cleanCollection(d.collection) });
+const mergeSync = (base, local, remote) => merger(tidy(base), local, tidy(remote));
 const SYNC_ERRORS = {
   offline: "Pas de connexion : ça partira au retour du réseau",
   auth: "Clé refusée ou expirée : déconnecte puis remets une clé",
@@ -412,30 +416,23 @@ const SYNC_ERRORS = {
   missing: "GitHub ne répond pas : nouvel essai automatique",
 };
 
-// Marque « à acheter » en retenant le format d'avant, pour le retrouver si on change d'avis
-const markBuy = (g, buy, format) => ({
-  ...g,
-  format: buy ? "Démat" : format,
-  buy: buy || undefined,
-  buyFrom: buy ? (g.buy ? g.buyFrom : g.format === "Physique" ? "Physique" : undefined) : undefined,
-});
-
 // « none » : enlevée exprès. « ? » : cherchée sans succès, on réessaie à la prochaine ouverture
 const noCover = (c) => !c || c === "none" || c === "?";
 
 // Ajoute les jeux absents et renvoie le nombre d'ajouts
-function mergeCollection(current, incoming) {
+// « byHand » : ajouté à la main, donc un jeu à acheter qu'on ajoute est un jeu acheté
+function mergeCollection(current, incoming, byHand) {
   const seen = new Set(current.map(collectionKey));
   const added = [];
   const covers = new Map(); // jaquettes du fichier pour des jeux déjà là qui n'en ont pas
-  const toBuy = new Set();
-  const nowPhysical = new Set();
+  const toBuy = new Map();
+  const owned = new Map();
   for (const g of incoming) {
     const k = collectionKey(g);
     if (seen.has(k)) {
       if (!noCover(g.cover)) covers.set(k, g.cover);
-      if (g.buy) toBuy.add(k);
-      else if (g.format === "Physique") nowPhysical.add(k);
+      if (g.want) toBuy.set(k, g.want);
+      else owned.set(k, g.format);
       continue;
     }
     seen.add(k);
@@ -452,12 +449,12 @@ function mergeCollection(current, incoming) {
       fixed++;
       next = { ...next, cover };
     }
-    if (g.buy && nowPhysical.has(k)) {
+    if (g.want && owned.get(k) === g.want && (byHand || !notOwned(g))) {
       bought++;
-      next = markBuy(next, false, "Physique");
-    } else if (!g.buy && g.format === "Démat" && toBuy.has(k)) {
+      next = { ...next, format: g.want, want: undefined };
+    } else if (!g.want && toBuy.has(k) && toBuy.get(k) !== g.format) {
       marked++;
-      next = { ...next, buy: true };
+      next = { ...next, want: toBuy.get(k) };
     }
     return next;
   });
@@ -1572,10 +1569,10 @@ function FormatBadge({ format, T, onCover }) {
   );
 }
 
-// Sac rose : à acheter en physique
-function BuyBadge() {
+// Sac rose : à acheter. Le logo d'à côté donne le format à acheter
+function BuyBadge({ want }) {
   return (
-    <span role="img" aria-label="À acheter" title="À acheter en physique" className="flex items-center justify-center" style={{ width: 24, height: 24, borderRadius: 12, background: BUY_BG, color: BUY_FG, boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>
+    <span role="img" aria-label="À acheter" title={`À acheter en ${lower(want)}`} className="flex items-center justify-center" style={{ width: 24, height: 24, borderRadius: 12, background: BUY_BG, color: BUY_FG, boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>
       <ShoppingBag size={15} />
     </span>
   );
@@ -1589,11 +1586,11 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
         <span className="relative block w-full">
           <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
           <span style={{ position: "absolute", right: 8, top: 8 }}>
-            <FormatBadge format={g.format} T={T} onCover />
+            <FormatBadge format={g.want || g.format} T={T} onCover />
           </span>
-          {g.buy && (
+          {g.want && (
             <span style={{ position: "absolute", left: 8, top: 8 }}>
-              <BuyBadge />
+              <BuyBadge want={g.want} />
             </span>
           )}
           {g.console && (
@@ -1697,7 +1694,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
           <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", overflowWrap: "anywhere" }}>
             {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
           </span>
-          {g.buy && (
+          {g.want && (
             <span className="flex items-center" style={{ gap: 4, fontSize: 12, lineHeight: "16px", color: BUY_BG }}>
               <ShoppingBag size={14} />À acheter
             </span>
@@ -1706,11 +1703,11 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
         </span>
         {desktop ? (
           <span className="shrink-0 flex items-center" style={{ width: 96, gap: 8, fontSize: 12, color: T.onSurfaceVariant }}>
-            <FormatBadge format={g.format} T={T} />
-            {g.format}
+            <FormatBadge format={g.want || g.format} T={T} />
+            {g.want || g.format}
           </span>
         ) : (
-          <FormatBadge format={g.format} T={T} />
+          <FormatBadge format={g.want || g.format} T={T} />
         )}
         {/* Largeur fixe, même sans console : les logos restent en colonne d'une ligne à l'autre */}
         <span className="shrink-0 rounded-full px-1.5 text-center truncate" title={g.console || undefined} style={{ width: 62, boxSizing: "border-box", fontSize: 11, lineHeight: "24px", fontWeight: 500, background: g.console ? T.surfaceContainerHighest : "transparent", color: T.onSurfaceVariant }}>
@@ -1909,8 +1906,8 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
     found.forEach((x) => (!status || statusOf(x) === status) && count.set(x.group, count.get(x.group) + 1));
     return [...count].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
   }, [sorted, found, status, statuses]);
-  const hasBuy = items.some((g) => g.buy);
-  const buyCount = found.filter((x) => x.g.buy && (!status || statusOf(x) === status)).length;
+  const hasBuy = items.some((g) => g.want);
+  const buyCount = found.filter((x) => x.g.want && (!status || statusOf(x) === status)).length;
   const active = (filter === BUY && hasBuy) || groups.some(([n]) => n === filter) ? filter : null;
   const inGroup = active ? found.filter((x) => inFilter(x.g, active)) : found;
   const shown = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
@@ -2016,10 +2013,10 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
   const editing = !!initial.id;
   const [name, setName] = useState(initial.name || "");
   const [cons, setCons] = useState(initial.console || "");
-  const [format, setFormat] = useState(initial.format || "Physique");
+  const [format, setFormat] = useState(initial.want || initial.format || "Physique");
   const [note, setNote] = useState(initial.note || "");
   const [status, setGameStatus] = useState(savedStatus || "todo");
-  const [buy, setBuy] = useState(!!initial.buy);
+  const [buy, setBuy] = useState(!!initial.want);
   const [cover, setCover] = useState(initial.cover);
   useEffect(() => {
     if (cover) loadCovers([cover]);
@@ -2034,26 +2031,25 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
     </>
   );
   const ready = names.length > 0 && !!cons;
-  // « À acheter » veut dire : pas encore en physique. Les deux réglages se suivent
-  const pickFormat = (v) => {
-    setFormat(v);
-    if (v === "Physique") setBuy(false);
-  };
+  // Le format choisi est celui qu'on a, ou celui à acheter quand l'interrupteur est activé
+  const has = editing && !notOwned(initial) ? initial.format : null;
   const toggleBuy = () => {
-    if (!buy) setFormat("Démat");
-    else setFormat(initial.buyFrom || initial.format || "Physique");
+    if (buy && has) setFormat(has);
     setBuy(!buy);
   };
   const buyRow = (
-    <button onClick={toggleBuy} role="switch" aria-checked={buy} className="m3-btn flex items-center text-left" style={{ gap: 12, minHeight: desktop ? 34 : 52, padding: "0 4px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, color: T.onSurface }}>
+    <button onClick={toggleBuy} role="switch" aria-checked={buy} aria-label="À acheter" className="m3-btn flex items-center text-left" style={{ gap: 12, minHeight: desktop ? 34 : 52, padding: "0 4px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, color: T.onSurface }}>
       <ShoppingBag size={desktop ? 18 : 22} color={buy ? BUY_BG : T.onSurfaceVariant} />
-      <span className="flex-1" style={{ fontSize: desktop ? 13 : 16 }}>À acheter en physique</span>
+      <span className="flex-1" style={{ fontSize: desktop ? 13 : 16 }}>
+        À acheter
+        {buy && has && has !== format && <span style={{ color: T.onSurfaceVariant }}> · tu l'as déjà en {lower(has)}</span>}
+      </span>
       <Switch on={buy} T={T} />
     </button>
   );
   const pasted = !editing && /^\s*\{[\s\S]*\}\s*$/.test(name); // une sauvegarde collée telle quelle
-  const save = () => (pasted ? onImport(new Blob([name])) : ready && onSave({ id: initial.id, from: initial.from, names, console: cons, format, note: note.trim() || undefined, cover, status, buy: (format === "Démat" && buy) || undefined }));
-  const bought = () => ready && onSave({ id: initial.id, names, console: cons, format: "Physique", note: note.trim() || undefined, cover, status, bought: true });
+  const save = () => (pasted ? onImport(new Blob([name])) : ready && onSave({ id: initial.id, from: initial.from, names, console: cons, note: note.trim() || undefined, cover, status, ...(buy ? { format: has || format, want: format } : { format, want: undefined }) }));
+  const bought = () => ready && onSave({ id: initial.id, names, console: cons, format, note: note.trim() || undefined, cover, status, bought: true });
   return (
     <div className="flex flex-col gap-3 px-6 pt-2">
       <SheetTitle>{editing ? "Modifier le jeu" : "Ajouter à la collection"}</SheetTitle>
@@ -2079,16 +2075,15 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
       )}
       {owned.length > 0 && (
         <span className="px-1" style={{ fontSize: 13, lineHeight: "18px", color: "#FFCC80" }}>
-          Déjà dans ta collection : {owned.slice(0, 3).map((g) => `${g.name}${g.console ? ` (${g.console})` : ""}`).join(", ")}
+          Déjà dans ta collection : {owned.slice(0, 3).map((g) => `${g.name}${g.console || notOwned(g) ? ` (${[g.console, notOwned(g) && "à acheter"].filter(Boolean).join(", ")})` : ""}`).join(", ")}
           {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
         </span>
       )}
       {editing && <ButtonGroup options={ORDER.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} fill />}
-      {editing && buyRow}
       {pick("Console", consoles, cons, setCons)}
-      {pick("Format", FORMATS, format, (v) => v && pickFormat(v))}
-      {!editing && buyRow}
-      {editing && initial.buy && format === "Démat" && buy && (
+      {buyRow}
+      {pick(buy ? "Format à acheter" : "Format", FORMATS, format, (v) => v && setFormat(v))}
+      {editing && initial.want && buy && (
         <Btn T={T} kind="tonal" onClick={bought} icon={<Check size={desktop ? 16 : 20} />} style={desktop ? { alignSelf: "flex-start" } : { width: "100%" }}>
           C'est acheté
         </Btn>
@@ -2987,10 +2982,11 @@ export default function App() {
       { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }) },
     ]);
   }
-  function setToBuy(g, buy) {
+  function setToBuy(g, want) {
     const before = collectionRef.current;
-    persistCollection(before.map((c) => (c.id === g.id ? markBuy(c, buy, c.buyFrom || c.format) : c)));
-    offerUndo(() => persistCollection(before), buy ? `« ${g.name} » : à acheter en physique` : `« ${g.name} » n'est plus à acheter`);
+    // Changer le format d'un jeu qu'on n'a pas encore : les deux formats restent les mêmes
+    persistCollection(before.map((c) => (c.id === g.id ? { ...c, want, format: want && notOwned(c) ? want : c.format } : c)));
+    offerUndo(() => persistCollection(before), want ? `« ${g.name} » : à acheter en ${lower(want)}` : `« ${g.name} » n'est plus à acheter`);
   }
   const tileMenuRef = useRef(null);
   tileMenuRef.current = (e, g) => {
@@ -2999,9 +2995,9 @@ export default function App() {
       ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: links.statuses.get(g.id) === st, go: () => setOwnedStatus(g.id, st) })),
       "-",
       { label: "Modifier…", go: () => setCollectionSheet({ ...g, key: g.id }) },
-      ...FORMATS.map((x) => ({ label: x, on: g.format === x, go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? markBuy(c, x === "Démat" && c.buy, x) : c))) })),
-"-",
-      { label: BUY, on: !!g.buy, go: () => setToBuy(g, !g.buy) },
+      ...FORMATS.map((x) => ({ label: x, on: g.format === x && !notOwned(g), go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? { ...c, format: x, want: c.want === x ? undefined : c.want } : c))) })),
+      "-",
+      ...FORMATS.map((x) => ({ label: `À acheter en ${lower(x)}`, on: g.want === x, go: () => setToBuy(g, g.want === x ? undefined : x) })),
       "-",
       { label: "Copier le nom", go: () => navigator.clipboard && navigator.clipboard.writeText(g.name).catch(() => {}) },
       "-",
@@ -3120,15 +3116,15 @@ export default function App() {
   }, [desktop]);
 
   // --- Collection ---
-  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, buy, bought }) {
+  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, want, bought }) {
     const before = collectionRef.current;
     if (id) {
-      persistCollection(before.map((g) => (g.id === id ? { ...markBuy(g, buy, format), name: names[0], console: cons, note, cover } : g)));
+      persistCollection(before.map((g) => (g.id === id ? { ...g, name: names[0], console: cons, format, note, cover, want } : g)));
       setOwnedStatus(id, status);
-      if (bought) offerUndo(() => persistCollection(before), `« ${names[0]} » : acheté en physique`);
+      if (bought) offerUndo(() => persistCollection(before), `« ${names[0]} » : acheté en ${lower(format)}`);
     } else {
       const licencesBefore = franchisesRef.current;
-      const { list, added, bought: switched, marked } = mergeCollection(before, names.map((name) => ({ name, console: cons, format, buy })));
+      const { list, added, bought: switched, marked } = mergeCollection(before, names.map((name) => ({ name, console: cons, format, want })), true);
       if (added || switched || marked) persistCollection(list);
       setCollectionQuery("");
       // Marqué « à acheter » à la main, ou nom trop différent pour être reconnu : on le note sur le jeu
@@ -3139,7 +3135,7 @@ export default function App() {
       offerUndo(added || switched || marked ? () => {
         persistCollection(before);
         if (from) persist(licencesBefore);
-      } : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : switched ? "Passé en physique" : marked ? "Marqué à acheter" : "Déjà dans ta collection");
+      } : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : switched ? "C'est noté : acheté" : marked ? "Marqué à acheter" : "Déjà dans ta collection");
     }
     setCollectionSheet(null);
   }
@@ -3160,7 +3156,7 @@ export default function App() {
   }
 
   function openAddSheet() {
-    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "", ...(collectionFilter === BUY ? { buy: true, format: "Démat" } : {}) });
+    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "", ...(collectionFilter === BUY ? { want: "Physique" } : {}) });
   }
 
   function deleteFromCollection(g) {
@@ -3263,7 +3259,7 @@ export default function App() {
         const parts = [
           merged.added ? `${merged.added} ${merged.added > 1 ? "jeux" : "jeu"}` : null,
           merged.marked ? `${merged.marked} à acheter` : null,
-          merged.bought ? `${merged.bought} ${merged.bought > 1 ? "passés" : "passé"} en physique` : null,
+          merged.bought ? `${merged.bought} ${merged.bought > 1 ? "achetés" : "acheté"}` : null,
           fixed ? `${fixed} ${fixed > 1 ? "jaquettes" : "jaquette"}` : null,
           cleaned.length ? `${cleaned.length} ${cleaned.length > 1 ? "licences" : "licence"}` : null,
         ].filter(Boolean);
@@ -3831,7 +3827,7 @@ export default function App() {
   const collectionGroups = useMemo(() => {
     const m = new Map();
     collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
-    const buy = collection.filter((g) => g.buy).length;
+    const buy = collection.filter((g) => g.want).length;
     return [...m].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0])).concat(buy ? [[BUY, buy]] : []);
   }, [collection]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
@@ -4628,7 +4624,7 @@ export default function App() {
                 icon={<Info size={20} />}
                 tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.9 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.10 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4694,7 +4690,7 @@ export default function App() {
       <Overlay open={playPicker} onClose={() => setPlayPicker(false)} T={T} kind="sheet">
         {playPicker && (
           <PlayPicker
-            items={collection}
+            items={collection.filter((g) => !notOwned(g))}
             statuses={links.statuses}
             startGroup={collectionFilter}
             T={T}
@@ -4721,7 +4717,7 @@ export default function App() {
           <span className="px-2" style={{ fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant, margin: "4px 0 8px" }}>
             {missingCount ? "Les jeux de tes licences qui ne sont pas dans ta collection. Les licences en pause n'y sont pas." : "Tu as tous les jeux de tes licences."}
           </span>
-          {collection.some((g) => g.buy) && (
+          {collection.some((g) => g.want) && (
             <button
               onClick={() => {
                 setShowMissing(false);
@@ -4734,8 +4730,8 @@ export default function App() {
               style={{ gap: 12, minHeight: desktop ? 40 : 56, padding: desktop ? "0 10px" : "0 16px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, fontSize: desktop ? 13 : 15 }}
             >
               <ShoppingBag size={20} color={BUY_BG} />
-              <span className="flex-1">Déjà en démat, à prendre en physique</span>
-              <span style={{ color: T.onSurfaceVariant }}>{collection.filter((g) => g.buy).length}</span>
+              <span className="flex-1">Mes jeux à acheter</span>
+              <span style={{ color: T.onSurfaceVariant }}>{collection.filter((g) => g.want).length}</span>
               <ChevronRight size={18} color={T.onSurfaceVariant} />
             </button>
           )}

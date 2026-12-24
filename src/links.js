@@ -95,6 +95,9 @@ export function ownedCopies(index, licence, name) {
     .map((x) => x.g);
 }
 
+// want : format à acheter. S'il est le même que celui du jeu, c'est qu'on ne l'a pas encore du tout
+export const notOwned = (g) => !!g.want && g.want === g.format;
+
 // games : pour chaque jeu des licences, { state: "owned", consoles } ou { state: "missing" }
 // linked : pour chaque jeu de la collection, les jeux de licences qui lui correspondent
 // statuses : statut de chaque jeu de la collection (todo, playing, done)
@@ -107,8 +110,9 @@ export function linkAll(franchises, collection, isGame) {
       if (!isGame(g)) continue;
       const copies = ownedCopies(index, f.name, g.name);
       copies.forEach((c) => linked.set(c.id, [...(linked.get(c.id) || []), { fid: f.id, gid: g.id, status: g.status || "todo" }]));
+      const mine = copies.filter((c) => !notOwned(c));
       if (g.own === "no") games.set(g.id, { state: "missing" });
-      else if (copies.length) games.set(g.id, { state: "owned", consoles: [...new Set(copies.map((c) => c.console).filter(Boolean))] });
+      else if (mine.length) games.set(g.id, { state: "owned", consoles: [...new Set(mine.map((c) => c.console).filter(Boolean))] });
       else if (g.own === "yes") games.set(g.id, { state: "owned", consoles: [] });
       else games.set(g.id, { state: "missing" });
     }
