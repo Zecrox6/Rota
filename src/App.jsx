@@ -412,6 +412,14 @@ const SYNC_ERRORS = {
   missing: "GitHub ne répond pas : nouvel essai automatique",
 };
 
+// Marque « à acheter » en retenant le format d'avant, pour le retrouver si on change d'avis
+const markBuy = (g, buy, format) => ({
+  ...g,
+  format: buy ? "Démat" : format,
+  buy: buy || undefined,
+  buyFrom: buy ? (g.buy ? g.buyFrom : g.format === "Physique" ? "Physique" : undefined) : undefined,
+});
+
 // « none » : enlevée exprès. « ? » : cherchée sans succès, on réessaie à la prochaine ouverture
 const noCover = (c) => !c || c === "none" || c === "?";
 
@@ -446,7 +454,7 @@ function mergeCollection(current, incoming) {
     }
     if (g.buy && nowPhysical.has(k)) {
       bought++;
-      next = { ...next, format: "Physique", buy: undefined };
+      next = markBuy(next, false, "Physique");
     } else if (!g.buy && g.format === "Démat" && toBuy.has(k)) {
       marked++;
       next = { ...next, buy: true };
@@ -2026,6 +2034,23 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
     </>
   );
   const ready = names.length > 0 && !!cons;
+  // « À acheter » veut dire : pas encore en physique. Les deux réglages se suivent
+  const pickFormat = (v) => {
+    setFormat(v);
+    if (v === "Physique") setBuy(false);
+  };
+  const toggleBuy = () => {
+    if (!buy) setFormat("Démat");
+    else setFormat(initial.buyFrom || initial.format || "Physique");
+    setBuy(!buy);
+  };
+  const buyRow = (
+    <button onClick={toggleBuy} role="switch" aria-checked={buy} className="m3-btn flex items-center text-left" style={{ gap: 12, minHeight: desktop ? 34 : 52, padding: "0 4px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, color: T.onSurface }}>
+      <ShoppingBag size={desktop ? 18 : 22} color={buy ? BUY_BG : T.onSurfaceVariant} />
+      <span className="flex-1" style={{ fontSize: desktop ? 13 : 16 }}>À acheter en physique</span>
+      <Switch on={buy} T={T} />
+    </button>
+  );
   const pasted = !editing && /^\s*\{[\s\S]*\}\s*$/.test(name); // une sauvegarde collée telle quelle
   const save = () => (pasted ? onImport(new Blob([name])) : ready && onSave({ id: initial.id, from: initial.from, names, console: cons, format, note: note.trim() || undefined, cover, status, buy: (format === "Démat" && buy) || undefined }));
   const bought = () => ready && onSave({ id: initial.id, names, console: cons, format: "Physique", note: note.trim() || undefined, cover, status, bought: true });
@@ -2059,15 +2084,10 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
         </span>
       )}
       {editing && <ButtonGroup options={ORDER.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} fill />}
+      {editing && buyRow}
       {pick("Console", consoles, cons, setCons)}
-      {pick("Format", FORMATS, format, (v) => v && setFormat(v))}
-      {format === "Démat" && (
-        <button onClick={() => setBuy((b) => !b)} role="switch" aria-checked={buy} className="m3-btn flex items-center text-left" style={{ gap: 12, minHeight: desktop ? 34 : 52, padding: "0 4px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, color: T.onSurface }}>
-          <ShoppingBag size={desktop ? 18 : 22} color={buy ? BUY_BG : T.onSurfaceVariant} />
-          <span className="flex-1" style={{ fontSize: desktop ? 13 : 16 }}>À acheter en physique</span>
-          <Switch on={buy} T={T} />
-        </button>
-      )}
+      {pick("Format", FORMATS, format, (v) => v && pickFormat(v))}
+      {!editing && buyRow}
       {editing && initial.buy && format === "Démat" && buy && (
         <Btn T={T} kind="tonal" onClick={bought} icon={<Check size={desktop ? 16 : 20} />} style={desktop ? { alignSelf: "flex-start" } : { width: "100%" }}>
           C'est acheté
@@ -2967,6 +2987,11 @@ export default function App() {
       { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }) },
     ]);
   }
+  function setToBuy(g, buy) {
+    const before = collectionRef.current;
+    persistCollection(before.map((c) => (c.id === g.id ? markBuy(c, buy, c.buyFrom || c.format) : c)));
+    offerUndo(() => persistCollection(before), buy ? `« ${g.name} » : à acheter en physique` : `« ${g.name} » n'est plus à acheter`);
+  }
   const tileMenuRef = useRef(null);
   tileMenuRef.current = (e, g) => {
     if (!desktop) return;
@@ -2974,8 +2999,9 @@ export default function App() {
       ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: links.statuses.get(g.id) === st, go: () => setOwnedStatus(g.id, st) })),
       "-",
       { label: "Modifier…", go: () => setCollectionSheet({ ...g, key: g.id }) },
-      ...FORMATS.map((x) => ({ label: x, on: g.format === x, go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? { ...c, format: x, buy: x === "Démat" ? c.buy : undefined } : c))) })),
-      ...(g.format === "Démat" ? [{ label: BUY, on: !!g.buy, go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? { ...c, buy: g.buy ? undefined : true } : c))) }] : []),
+      ...FORMATS.map((x) => ({ label: x, on: g.format === x, go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? markBuy(c, x === "Démat" && c.buy, x) : c))) })),
+"-",
+      { label: BUY, on: !!g.buy, go: () => setToBuy(g, !g.buy) },
       "-",
       { label: "Copier le nom", go: () => navigator.clipboard && navigator.clipboard.writeText(g.name).catch(() => {}) },
       "-",
@@ -3097,7 +3123,7 @@ export default function App() {
   function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, buy, bought }) {
     const before = collectionRef.current;
     if (id) {
-      persistCollection(before.map((g) => (g.id === id ? { ...g, name: names[0], console: cons, format, note, cover, buy } : g)));
+      persistCollection(before.map((g) => (g.id === id ? { ...markBuy(g, buy, format), name: names[0], console: cons, note, cover } : g)));
       setOwnedStatus(id, status);
       if (bought) offerUndo(() => persistCollection(before), `« ${names[0]} » : acheté en physique`);
     } else {
@@ -3134,7 +3160,7 @@ export default function App() {
   }
 
   function openAddSheet() {
-    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "" });
+    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "", ...(collectionFilter === BUY ? { buy: true, format: "Démat" } : {}) });
   }
 
   function deleteFromCollection(g) {
@@ -4602,7 +4628,7 @@ export default function App() {
                 icon={<Info size={20} />}
                 tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.8 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.9 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
