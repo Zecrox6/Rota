@@ -58,7 +58,7 @@ import {
 import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
-import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile } from "./covers.js";
+import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -412,6 +412,9 @@ const SYNC_ERRORS = {
   missing: "GitHub ne répond pas : nouvel essai automatique",
 };
 
+// « none » : enlevée exprès. « ? » : cherchée sans succès, on réessaie à la prochaine ouverture
+const noCover = (c) => !c || c === "none" || c === "?";
+
 // Ajoute les jeux absents et renvoie le nombre d'ajouts
 function mergeCollection(current, incoming) {
   const seen = new Set(current.map(collectionKey));
@@ -422,7 +425,7 @@ function mergeCollection(current, incoming) {
   for (const g of incoming) {
     const k = collectionKey(g);
     if (seen.has(k)) {
-      if (g.cover && g.cover !== "none") covers.set(k, g.cover);
+      if (!noCover(g.cover)) covers.set(k, g.cover);
       if (g.buy) toBuy.add(k);
       else if (g.format === "Physique") nowPhysical.add(k);
       continue;
@@ -436,8 +439,8 @@ function mergeCollection(current, incoming) {
   const kept = current.map((g) => {
     const k = collectionKey(g);
     let next = g;
-    const cover = (!g.cover || g.cover === "none") && covers.get(k);
-    if (cover) {
+    const cover = (noCover(g.cover) || coverFailed(g.cover)) && covers.get(k);
+    if (cover && cover !== g.cover) {
       fixed++;
       next = { ...next, cover };
     }
@@ -1486,6 +1489,7 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28 }) {
             src={url}
             alt=""
             draggable={false}
+            onError={() => !src && coverBroken(cover)}
             onLoad={(e) => {
               const ratio = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight;
               setFit(ratio > 0.9 || ratio < 0.62 ? "contain" : "cover");
@@ -1632,7 +1636,7 @@ function CoverPicker({ name, cover, onPick, T }) {
   const actions = [
     [<Search size={16} />, "Chercher une jaquette", search],
     [<ImagePlus size={16} />, "Depuis mes images", () => fileRef.current.click()],
-    cover && cover !== "none" ? [<ImageOff size={16} />, "Enlever", () => onPick("none")] : null,
+    !noCover(cover) ? [<ImageOff size={16} />, "Enlever", () => onPick("none")] : null,
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
@@ -1922,6 +1926,11 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         addLabel="Ajouter"
         actions={
           <>
+            {desktop && (
+              <IconBtn onClick={onImport} label="Importer des fichiers" T={T}>
+                <Upload size={24} />
+              </IconBtn>
+            )}
             {items.length > 0 && (
               <IconBtn onClick={onToggleGrid} label={grid ? "Afficher en liste" : "Afficher en grille"} T={T}>
                 {grid ? <List size={24} /> : <LayoutGrid size={24} />}
@@ -2069,6 +2078,11 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
         {editing && (
           <Btn T={T} kind="danger" onClick={() => onDelete(initial)} style={desktop ? undefined : { marginLeft: -16 }}>
             Supprimer
+          </Btn>
+        )}
+        {!editing && !pasted && (desktop || !names.length) && (
+          <Btn T={T} onClick={() => onImport()} icon={<Upload size={desktop ? 16 : 20} />} style={desktop ? undefined : { marginLeft: -19 }}>
+            Importer
           </Btn>
         )}
         <span className="flex-1" />
@@ -2406,6 +2420,7 @@ export default function App() {
   const [showMissing, setShowMissing] = useState(false);
   const [series, setSeries] = useState(null); // licence proposée depuis la collection
   const coverSearch = useRef(false);
+  const coverSearched = useRef(new Set()); // noms déjà cherchés depuis l'ouverture
   const [syncToken, setSyncToken] = useState("");
   const [syncInput, setSyncInput] = useState("");
   const [syncStatus, setSyncStatus] = useState({ busy: false, error: null, at: null });
@@ -2538,21 +2553,39 @@ export default function App() {
   // --- Jaquettes : affiche celles qu'on connaît, cherche celles des nouveaux jeux ---
   async function findMissingCovers() {
     if (coverSearch.current) return;
+    const todo = collectionRef.current.filter((g) => (!g.cover || g.cover === "?") && !coverSearched.current.has(g.name));
+    if (!todo.length) return;
     coverSearch.current = true;
-    const found = new Map();
-    try {
-      for (const g of collectionRef.current.filter((x) => !x.cover)) {
-        found.set(g.id, [g.name, await findCover(g.name, (t) => searchForms(t).digits.split(" ").filter((w) => !["the", "of", "and", "a"].includes(w)))]);
-      }
-    } catch (e) {} // hors connexion : nouvel essai plus tard
-    coverSearch.current = false;
-    if (!found.size) return;
-    persistCollection(
-      collectionRef.current.map((g) => {
+    let found = new Map();
+    // Enregistre au fur et à mesure : fermer l'app en route ne perd rien
+    const flush = () => {
+      const list = collectionRef.current;
+      const next = list.map((g) => {
         const hit = found.get(g.id);
-        return hit && !g.cover && g.name === hit[0] ? { ...g, cover: hit[1] } : g;
-      })
-    );
+        return hit && (!g.cover || g.cover === "?") && g.name === hit[0] && g.cover !== hit[1] ? { ...g, cover: hit[1] } : g;
+      });
+      found = new Map();
+      if (next.some((g, i) => g !== list[i])) persistCollection(next);
+    };
+    const words = (t) => searchForms(t).digits.split(" ").filter((w) => !["the", "of", "and", "a"].includes(w));
+    let misses = 0;
+    let done = 0;
+    for (const g of todo) {
+      if (todo.length > 3) setSearching({ done, total: todo.length });
+      try {
+        found.set(g.id, [g.name, (await findCover(g.name, words)) || "?"]);
+        coverSearched.current.add(g.name);
+        misses = 0;
+      } catch (e) {
+        if (navigator.onLine === false || ++misses >= 3) break; // hors connexion : nouvel essai plus tard
+      }
+      done++;
+      if (found.size >= 10) flush();
+    }
+    setSearching(null);
+    coverSearch.current = false;
+    flush();
+    if (misses) setTimeout(findMissingCovers, 60000);
   }
 
   useEffect(() => {
@@ -2725,7 +2758,15 @@ export default function App() {
         if (at > 0) setSyncStatus((x) => ({ ...x, at }));
         setSyncToken(token);
       }
-      const list = cleanCollection(data);
+      let list = cleanCollection(data);
+      // Avant la 3.8, une recherche ratée comptait comme « sans jaquette » pour toujours : on les recherche une fois
+      if (list.length && (await store.get("rota-covers-again")) !== "1") {
+        if (list.some((g) => g.cover === "none")) {
+          list = list.map((g) => (g.cover === "none" ? { ...g, cover: "?" } : g));
+          store.set("rota-collection", JSON.stringify(list));
+        }
+        store.set("rota-covers-again", "1");
+      }
       collectionRef.current = list;
       setCollection(list);
       setCollectionLoaded(true);
@@ -2979,7 +3020,7 @@ export default function App() {
 
   // Déposer une sauvegarde dans la fenêtre l'importe
   const dropRef = useRef(null);
-  dropRef.current = importFile;
+  dropRef.current = importFiles;
   useEffect(() => {
     if (!desktop) return;
     const files = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
@@ -2993,7 +3034,7 @@ export default function App() {
       if (!files(e)) return;
       e.preventDefault();
       setDropping(false);
-      dropRef.current(e.dataTransfer.files[0]);
+      dropRef.current([...e.dataTransfer.files]);
     };
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", leave);
@@ -3135,22 +3176,39 @@ export default function App() {
   }
 
   function handleImportFile(e) {
-    importFile(e.target.files && e.target.files[0]);
+    importFiles([...(e.target.files || [])]);
     e.target.value = "";
   }
 
-  function importFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+  // Un ou plusieurs fichiers à la fois, réunis en un seul import
+  async function importFiles(files) {
+    if (!files.length) return;
+    const data = [];
+    const incoming = [];
+    const images = {};
+    let bad = 0;
+    for (const file of files) {
       try {
-        const parsed = JSON.parse(reader.result);
+        const parsed = JSON.parse(await new Response(file).text());
         // Les sauvegardes d'avant la collection sont une simple liste de licences
-        const data = Array.isArray(parsed) ? parsed : (parsed && parsed.licences) || [];
-        const incoming = Array.isArray(parsed) ? [] : cleanCollection(parsed && parsed.collection);
-        if (!Array.isArray(data)) throw new Error("format inconnu");
+        const licences = Array.isArray(parsed) ? parsed : (parsed && parsed.licences) || [];
+        if (!Array.isArray(licences) || !parsed || typeof parsed !== "object") throw new Error("format inconnu");
+        data.push(...licences);
+        if (!Array.isArray(parsed)) {
+          incoming.push(...cleanCollection(parsed.collection));
+          Object.assign(images, parsed.images);
+        }
+      } catch (err) {
+        console.error("Import invalide", err);
+        bad++;
+      }
+    }
+    if (bad === files.length) return offerUndo(null, bad > 1 ? "Ces fichiers ne sont pas des sauvegardes Rota" : "Ce fichier n'est pas une sauvegarde Rota");
+    const pictures = addCovers(images);
+    {
         const beforeCollection = collectionRef.current;
         const merged = mergeCollection(beforeCollection, incoming);
+        const fixed = beforeCollection.filter((g, i) => merged.list[i].cover !== g.cover || pictures.has(g.cover)).length;
         const current = franchisesRef.current;
         const existingNames = new Set(current.map((f) => f.name.toLowerCase()));
         const cleaned = data
@@ -3180,20 +3238,18 @@ export default function App() {
           merged.added ? `${merged.added} ${merged.added > 1 ? "jeux" : "jeu"}` : null,
           merged.marked ? `${merged.marked} à acheter` : null,
           merged.bought ? `${merged.bought} ${merged.bought > 1 ? "passés" : "passé"} en physique` : null,
-          merged.fixed ? `${merged.fixed} ${merged.fixed > 1 ? "jaquettes" : "jaquette"}` : null,
+          fixed ? `${fixed} ${fixed > 1 ? "jaquettes" : "jaquette"}` : null,
           cleaned.length ? `${cleaned.length} ${cleaned.length > 1 ? "licences" : "licence"}` : null,
         ].filter(Boolean);
-        if (!parts.length) return offerUndo(null, "Rien de nouveau dans ce fichier");
+        if (!parts.length) {
+          loadCovers(collectionRef.current.map((g) => g.cover)); // réimporter relance au moins les jaquettes ratées
+          return offerUndo(null, files.length > 1 ? "Rien de nouveau dans ces fichiers" : "Rien de nouveau dans ce fichier");
+        }
         offerUndo(() => {
           persist(current);
           persistCollection(beforeCollection);
-        }, `Importé : ${parts.join(" et ")}`);
-      } catch (err) {
-        console.error("Import invalide", err);
-        offerUndo(null, "Ce fichier n'est pas une sauvegarde Rota");
-      }
-    };
-    reader.readAsText(file);
+        }, `Importé : ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0]}${bad ? ` (${bad} ${bad > 1 ? "fichiers illisibles" : "fichier illisible"})` : ""}`);
+    }
   }
 
   // --- Barre « Annuler » (comme Gmail) ---
@@ -4546,14 +4602,15 @@ export default function App() {
                 icon={<Info size={20} />}
                 tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.8 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
         </div>
       )}
 
-      <input ref={fileInputRef} type="file" accept="application/json,.json" className="hidden" onChange={handleImportFile} />
+      {/* Sur Android, un .json téléchargé est souvent mal reconnu et resterait grisé : pas de filtre */}
+      <input ref={fileInputRef} type="file" multiple accept={desktop ? "application/json,.json" : undefined} className="hidden" onChange={handleImportFile} />
       {desktop && (
         <Sidebar
           T={T}
@@ -4598,7 +4655,8 @@ export default function App() {
             onSave={saveCollectionSheet}
             onImport={(file) => {
               setCollectionSheet(null);
-              importFile(file);
+              if (file) importFiles([file]);
+              else fileInputRef.current && fileInputRef.current.click();
             }}
             onDelete={deleteFromCollection}
             onClose={() => setCollectionSheet(null)}

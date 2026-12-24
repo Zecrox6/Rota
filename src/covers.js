@@ -31,6 +31,7 @@ function db() {
         req.onupgradeneeded = () => req.result.createObjectStore("img");
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
+        setTimeout(() => resolve(null), 4000); // stockage qui ne répond pas : on s'en passe
       } catch (e) {
         resolve(null);
       }
@@ -40,17 +41,21 @@ function db() {
 }
 
 // Le stockage peut être bloqué ou plein : les jaquettes doivent s'afficher quand même
-async function cached(ref) {
+async function eachCached(refs, found) {
   const d = await db();
-  if (!d) return null;
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(null), 3000);
+  if (!d || !refs.length) return;
+  await new Promise((resolve) => {
+    setTimeout(resolve, 6000);
     try {
-      const req = d.transaction("img").objectStore("img").get(ref);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => resolve(null);
+      const tx = d.transaction("img");
+      tx.oncomplete = tx.onerror = tx.onabort = resolve;
+      const box = tx.objectStore("img");
+      for (const ref of refs) {
+        const req = box.get(ref);
+        req.onsuccess = () => req.result && req.result.size && found(ref, req.result);
+      }
     } catch (e) {
-      resolve(null);
+      resolve();
     }
   });
 }
@@ -59,7 +64,9 @@ async function keep(ref, blob) {
   const d = await db();
   if (!d) return;
   try {
-    d.transaction("img", "readwrite").objectStore("img").put(blob, ref);
+    const box = d.transaction("img", "readwrite").objectStore("img");
+    if (blob) box.put(blob, ref);
+    else box.delete(ref);
   } catch (e) {}
 }
 
@@ -74,7 +81,8 @@ async function get(url) {
     try {
       res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
     } catch (e) {
-      if (turn >= 1) throw e;
+      // Un « trop de demandes » sur une image arrive souvent sous cette forme, sans code lisible
+      if (navigator.onLine === false) throw e;
     }
     if (res && res.ok) return res;
     if (res && res.status !== 429 && res.status < 500) throw new Error(`refus ${res.status}`);
@@ -97,10 +105,49 @@ async function download(ref, src) {
   publish(ref, URL.createObjectURL(blob));
 }
 
+// Image illisible à l'affichage : on l'oublie et on la redemande, deux fois au plus
+const broken = new Map();
+export function coverBroken(ref) {
+  if (!ref || !urls.has(ref)) return;
+  const n = (broken.get(ref) || 0) + 1;
+  broken.set(ref, n);
+  urls.delete(ref);
+  keep(ref, null);
+  failed.add(ref);
+  watchers.forEach((f) => f());
+  if (n < 3) setTimeout(() => loadCovers([ref]), 8000 * n);
+}
+
+// Vrai si on sait que cette jaquette ne s'affiche pas (et pas juste qu'elle charge encore)
+export const coverFailed = (ref) => !!ref && !urls.has(ref) && (noImage.has(ref) || failed.has(ref));
+
+// Images livrées avec un fichier importé : affichées tout de suite, sans passer par Wikipédia
+export function addCovers(images) {
+  const added = new Set();
+  for (const [ref, data] of Object.entries(images && typeof images === "object" ? images : {})) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(data));
+    if (!m || !ref.startsWith("wiki:") || urls.has(ref)) continue;
+    try {
+      const blob = new Blob([Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))], { type: m[1] });
+      keep(ref, blob);
+      failed.delete(ref);
+      urls.set(ref, URL.createObjectURL(blob));
+      added.add(ref);
+    } catch (e) {}
+  }
+  if (added.size) watchers.forEach((f) => f());
+  return added;
+}
+
 // --- Avancement, affiché sous le titre de la collection ---
 let progress = null; // { done, total } pendant un chargement
+let searching = null; // pareil, pendant la recherche des jeux sans jaquette
 const setProgress = (p) => {
   progress = p;
+  watchers.forEach((f) => f());
+};
+export const setSearching = (p) => {
+  searching = p;
   watchers.forEach((f) => f());
 };
 export function useCoverProgress() {
@@ -109,10 +156,11 @@ export function useCoverProgress() {
       watchers.add(f);
       return () => watchers.delete(f);
     },
-    () => progress
+    () => progress || searching
   );
 }
 
+const failed = new Set(); // téléchargements ratés, à retenter
 const noImage = new Set(); // pages sans image : inutile de redemander avant la prochaine ouverture
 let loading = false;
 let queued = null; // demande arrivée pendant un chargement
@@ -125,24 +173,21 @@ export async function loadCovers(refs) {
   }
   loading = true;
   clearTimeout(retryTimer);
-  const wanted = [...new Set(refs)].filter((r) => r && r.startsWith("wiki:") && !urls.has(r) && !noImage.has(r));
-  const missing = [];
-  let failed = 0;
+  // Les ratés d'avant repartent avec chaque nouvelle demande
+  const wanted = [...new Set([...refs, ...failed])].filter((r) => r && r.startsWith("wiki:") && !urls.has(r) && !noImage.has(r));
   try {
-    for (const ref of wanted) {
-      const blob = await cached(ref);
-      if (blob) publish(ref, URL.createObjectURL(blob));
-      else missing.push(ref);
-    }
+    await eachCached(wanted, (ref, blob) => publish(ref, URL.createObjectURL(blob)));
+    const missing = wanted.filter((r) => !urls.has(r));
     if (missing.length > 3) setProgress({ done: 0, total: missing.length });
     let done = 0;
+    let streak = 0; // échecs d'affilée : au-delà de 6, Wikipédia est injoignable, inutile d'insister
     for (let i = 0; i < missing.length; i += 40) {
       const part = missing.slice(i, i + 40);
       let q;
       try {
         q = await pages(`&titles=${encodeURIComponent(part.map((r) => r.slice(5)).join("|"))}`);
       } catch (e) {
-        failed += part.length; // ce paquet échoue, les suivants continuent
+        part.forEach((r) => failed.add(r)); // ce paquet échoue, les suivants continuent
         continue;
       }
       const moved = new Map([...(q.normalized || []), ...(q.redirects || [])].map((m) => [m.from, m.to]));
@@ -156,11 +201,17 @@ export async function loadCovers(refs) {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
           const [ref, src] = job;
           if (!src) noImage.add(ref);
-          else {
+          else if (!urls.has(ref)) {
             try {
+              if (streak >= 6) throw new Error("injoignable");
               await download(ref, src);
+              failed.delete(ref);
+              streak = 0;
             } catch (e) {
-              failed++;
+              streak++;
+              failed.add(ref);
+              // Dernière chance : le navigateur l'affiche directement, sans la garder
+              if (navigator.onLine !== false && !broken.has(ref)) publish(ref, src);
             }
           }
           done++;
@@ -174,12 +225,13 @@ export async function loadCovers(refs) {
     if (progress) setProgress(null);
   }
   if (queued) {
-    const more = [...queued, ...refs];
+    const more = queued;
     queued = null;
     return loadCovers(more);
   }
   // Ce qui a échoué est redemandé tout seul, de moins en moins souvent
-  if (failed) retryTimer = setTimeout(() => loadCovers(refs), Math.min(300000, 10000 * 2 ** retries++));
+  const left = [...failed].filter((r) => !urls.has(r));
+  if (left.length) retryTimer = setTimeout(() => loadCovers(left), Math.min(300000, 10000 * 2 ** retries++));
   else retries = 0;
 }
 
@@ -204,7 +256,7 @@ export async function findCover(name, words) {
     const score = common / Math.max(want.length, got.length);
     if (score >= 0.6 && (!best || score > best.score)) best = { ref: r.ref, score };
   }
-  return best ? best.ref : "none";
+  return best ? best.ref : null;
 }
 
 // Image de l'appareil, réduite pour rester légère à synchroniser
