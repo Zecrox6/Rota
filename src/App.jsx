@@ -55,6 +55,7 @@ import {
   PanelClose,
   PanelOpen,
 } from "./icons.jsx";
+import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
@@ -137,18 +138,6 @@ const MAC_NEUTRAL = {
   outline: "#77777F",
   outlineVariant: "#46464C",
 };
-
-// Couleur d'accent de l'app (paramètres)
-const ACCENTS = [
-  { key: "violet", label: "Violet", primary: "#D0BCFF", onPrimary: "#381E72", primaryContainer: "#4F378B", onPrimaryContainer: "#EADDFF" },
-  { key: "bleu", label: "Bleu", primary: "#A9C7FF", onPrimary: "#00315C", primaryContainer: "#1D4E8F", onPrimaryContainer: "#D6E3FF" },
-  { key: "turquoise", label: "Turquoise", primary: "#7DDBD3", onPrimary: "#003733", primaryContainer: "#1E4F4A", onPrimaryContainer: "#9EEFE6" },
-  { key: "vert", label: "Vert", primary: "#8FD99F", onPrimary: "#00390F", primaryContainer: "#1E5128", onPrimaryContainer: "#ADEBB3" },
-  { key: "ambre", label: "Ambre", primary: "#FFD873", onPrimary: "#402D00", primaryContainer: "#5C4200", onPrimaryContainer: "#FFE08A" },
-  { key: "corail", label: "Corail", primary: "#FFB4A8", onPrimary: "#5C0F00", primaryContainer: "#7D2C1B", onPrimaryContainer: "#FFDAD3" },
-  { key: "rose", label: "Rose", primary: "#FFAEDA", onPrimary: "#5C0038", primaryContainer: "#7D2959", onPrimaryContainer: "#FFD8EA" },
-  { key: "gris", label: "Gris", primary: "#E2E2E2", onPrimary: "#2E2E2E", primaryContainer: "#4A4A4A", onPrimaryContainer: "#F2F2F2" },
-];
 
 // Couleurs propres à chaque licence (teintes sombres pour rester AMOLED)
 const LIC_COLORS = [
@@ -2031,6 +2020,85 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   );
 }
 
+// Palette de 21 couleurs, trois rangées de sept : la même pour l'app et pour les supports
+function ColorGrid({ T, label, colors, value, onPick }) {
+  const desktop = useContext(Desktop);
+  const dot = desktop ? 28 : 40;
+  return (
+    <div role="radiogroup" aria-label={label} className="grid" style={{ gridTemplateColumns: `repeat(7, ${desktop ? `${dot}px` : "1fr"})`, gap: 8, justifyItems: "center", justifyContent: desktop ? "start" : undefined }}>
+      {colors.map(([key, color, name]) => {
+        const picked = key === value;
+        return (
+          <button
+            key={key}
+            role="radio"
+            aria-checked={picked}
+            aria-label={name}
+            title={desktop && !name.includes("#") ? name : undefined}
+            onClick={() => {
+              buzz("light");
+              onPick(key);
+            }}
+            className="m3-btn flex items-center justify-center"
+            style={{ width: "100%", maxWidth: dot, aspectRatio: "1", borderRadius: dot / 2, background: color, boxShadow: picked ? `0 0 0 2px ${desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh}, 0 0 0 4px ${T.onSurface}` : "none" }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// Sur ordinateur, le sélecteur du système donne accès à toutes les couleurs
+function OtherColor({ T, label, value, onPick }) {
+  return (
+    <label className="m3-btn flex items-center" style={{ position: "relative", gap: 8, height: 28, padding: "0 11px", borderRadius: SHAPE.mac, fontSize: 13, fontWeight: 500, background: T.surfaceContainerHigh, color: T.onSurface }}>
+      <Palette size={16} />
+      Autre couleur…
+      <input type="color" value={value} onChange={(e) => onPick(e.target.value)} aria-label={label} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "inherit" }} />
+    </label>
+  );
+}
+
+// Couleur de l'app. wallpaper : le téléphone fournit les couleurs de son fond d'écran
+function AccentSheet({ T, value, wallpaper, dynamic, onWallpaper, onPick, onClose }) {
+  const desktop = useContext(Desktop);
+  const now = accentOf(value);
+  const card = { background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, overflow: "hidden" };
+  return (
+    <div className="flex flex-col px-6 pt-2" style={{ gap: desktop ? 12 : 14 }}>
+      <SheetTitle style={{ marginBottom: 0 }}>Couleur de l'app</SheetTitle>
+      <div className="flex flex-col" style={{ gap: desktop ? 1 : 2 }}>
+        {wallpaper && (
+          <button onClick={onWallpaper} role="switch" aria-checked={dynamic} aria-label="Couleurs du fond d'écran" className="m3-btn w-full flex items-center text-left" style={{ ...card, minHeight: 64, gap: 12, padding: "8px 16px", borderRadius: groupShape(desktop, true, false) }}>
+            <span className="flex-1 min-w-0 flex flex-col">
+              <span style={{ fontSize: 16, lineHeight: "22px" }}>Couleurs du fond d'écran</span>
+              <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Comme les applis Google</span>
+            </span>
+            <Switch on={dynamic} T={T} />
+          </button>
+        )}
+        <div className="flex flex-col" style={{ ...card, gap: 12, padding: desktop ? "12px 12px 14px" : "14px 16px 18px", borderRadius: groupShape(desktop, !wallpaper, true) }}>
+          <div className="flex items-center" style={{ gap: 10, minHeight: desktop ? 24 : 30 }}>
+            <span className="rounded-full truncate" aria-live="polite" style={{ padding: desktop ? "0 10px" : "0 12px", fontSize: desktop ? 12 : 14, lineHeight: desktop ? "24px" : "30px", fontWeight: 600, background: T.primary, color: T.onPrimary }}>{dynamic ? "Fond d'écran" : now.label}</span>
+            <span className="flex-1 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>Les licences gardent la leur</span>
+          </div>
+          <ColorGrid T={T} label="Couleur de l'app" colors={ACCENTS.map((a) => [a.key, a.primary, a.label])} value={dynamic ? null : value} onPick={onPick} />
+          {desktop && (
+            <div className="flex items-center" style={{ minHeight: 28 }}>
+              <OtherColor T={T} label="Autre couleur pour l'app" value={(value.startsWith("#") ? value : now.primary).toLowerCase()} onPick={onPick} />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 pt-1">
+        <Btn T={T} onClick={() => onPick(START_ACCENT)} style={desktop ? undefined : { marginLeft: -16 }}>Couleur de départ</Btn>
+        <span className="flex-1" />
+        <Btn T={T} kind="primary" onClick={onClose}>Terminé</Btn>
+      </div>
+    </div>
+  );
+}
+
 // Liste des supports. Appuyer sur l'un d'eux ouvre sa palette
 function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClose }) {
   const desktop = useContext(Desktop);
@@ -2062,7 +2130,6 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
     const el = open && listRef.current && listRef.current.querySelector(`[data-support="${CSS.escape(open)}"]`);
     if (el) setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 260);
   }, [open]);
-  const dot = desktop ? 28 : 40;
   return (
     <div className="flex flex-col px-6 pt-2" style={{ gap: desktop ? 12 : 14 }}>
       <SheetTitle style={{ marginBottom: 0 }}>Supports et couleurs</SheetTitle>
@@ -2114,32 +2181,10 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
               </div>
               <Collapse open={on} ms={240}>
                 <div className="flex flex-col" style={{ gap: 12, padding: desktop ? "6px 12px 14px" : "6px 16px 18px" }}>
-                  <div role="radiogroup" aria-label={`Couleur de ${x.name}`} className="grid" style={{ gridTemplateColumns: `repeat(7, ${desktop ? `${dot}px` : "1fr"})`, gap: 8, justifyItems: "center", justifyContent: desktop ? "start" : undefined }}>
-                    {PALETTE.map((c) => {
-                      const picked = c.toLowerCase() === x.color.toLowerCase();
-                      return (
-                        <button
-                          key={c}
-                          role="radio"
-                          aria-checked={picked}
-                          aria-label={`Couleur ${c}`}
-                          onClick={() => {
-                            buzz("light");
-                            onSave(withColor(x.id, c));
-                          }}
-                          className="m3-btn flex items-center justify-center"
-                          style={{ width: "100%", maxWidth: dot, aspectRatio: "1", borderRadius: dot / 2, background: c, boxShadow: picked ? `0 0 0 2px ${desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh}, 0 0 0 4px ${T.onSurface}` : "none" }}
-                        />
-                      );
-                    })}
-                  </div>
+                  <ColorGrid T={T} label={`Couleur de ${x.name}`} colors={PALETTE.map((c) => [c, c, `Couleur ${c}`])} value={PALETTE.find((c) => c.toLowerCase() === x.color.toLowerCase())} onPick={(c) => onSave(withColor(x.id, c))} />
                   {(desktop || n === 0) && <div className="flex items-center" style={{ gap: 8, minHeight: desktop ? 28 : 40 }}>
                     {desktop && (
-                      <label className="m3-btn flex items-center" style={{ position: "relative", gap: 8, height: 28, padding: "0 11px", borderRadius: SHAPE.mac, fontSize: 13, fontWeight: 500, background: T.surfaceContainerHigh, color: T.onSurface }}>
-                        <Palette size={16} />
-                        Autre couleur…
-                        <input type="color" value={x.color} onChange={(e) => onSave(withColor(x.id, e.target.value))} aria-label={`Autre couleur pour ${x.name}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "inherit" }} />
-                      </label>
+                      <OtherColor T={T} label={`Autre couleur pour ${x.name}`} value={x.color} onPick={(c) => onSave(withColor(x.id, c))} />
                     )}
                     <span className="flex-1" />
                     {n === 0 && (
@@ -2581,7 +2626,7 @@ export default function App() {
   const [editLink, setEditLink] = useState("");
   const [editPlatform, setEditPlatform] = useState("");
   const [editColor, setEditColor] = useState(null);
-  const [accentKey, setAccentKey] = useState("violet");
+  const [accentKey, setAccentKey] = useState(START_ACCENT);
   const [view, setView] = useState("collection");
   const [tab, setTab] = useState("collection");
   const [collection, setCollection] = useState([]);
@@ -2623,6 +2668,7 @@ export default function App() {
   const [backupReminder, setBackupReminder] = useState(true);
   const supports = useSupports();
   const [showSupports, setShowSupports] = useState(false);
+  const [showAccent, setShowAccent] = useState(false);
   const [openSetting, setOpenSetting] = useState(null);
   const [navDir, setNavDir] = useState("none");
   const [swipeOpenId, setSwipeOpenId] = useState(null);
@@ -2647,7 +2693,7 @@ export default function App() {
   }
 
   const T = useMemo(
-    () => ({ ...NEUTRAL, ...(desktop && MAC ? MAC_NEUTRAL : null), ...(ACCENTS.find((a) => a.key === accentKey) || ACCENTS[0]), ...(dynamic ? wallpaper : null) }),
+    () => ({ ...NEUTRAL, ...(desktop && MAC ? MAC_NEUTRAL : null), ...accentOf(accentKey), ...(dynamic ? wallpaper : null) }),
     [accentKey, dynamic, wallpaper, desktop]
   );
 
@@ -2964,7 +3010,7 @@ export default function App() {
     })();
     (async () => {
       const v = await store.get("rota-accent");
-      if (v && ACCENTS.some((a) => a.key === v)) setAccentKey(v);
+      if (isAccent(v)) setAccentKey(v);
       if ((await store.get("rota-follow-wallpaper")) === "0") setFollowWallpaper(false);
     })();
     (async () => {
@@ -3065,6 +3111,7 @@ export default function App() {
     if (playPicker) return setPlayPicker(false), true;
     if (showMissing) return setShowMissing(false), true;
     if (showSupports) return setShowSupports(false), true;
+    if (showAccent) return setShowAccent(false), true;
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
     if (randomPick) return setRandomPick(null), true;
@@ -3257,7 +3304,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
+    const modal = showSupports || showAccent || sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -4521,64 +4568,19 @@ export default function App() {
             )}
 
             <SettingsSection T={T} title={desktop ? "Général" : "Apparence"} place={desktop ? { order: 1 } : undefined} words={`apparence couleur mode compact en cours carrousel fond d'écran ${desktop ? "comportement supports couleurs plateformes consoles" : ""}`} query={settingsQuery}>
-              {(() => {
-                const swatches = (
-                <span className={desktop ? "shrink-0 flex" : "grid"} style={desktop ? { gap: 9 } : { gridTemplateColumns: "repeat(8, minmax(0, 1fr))", justifyItems: "center" }}>
-                  {ACCENTS.map((a) => {
-                    const on = !dynamic && accentKey === a.key;
-                    return (
-                      <button
-                        key={a.key}
-                        onClick={() => selectAccent(a.key)}
-                        aria-label={a.label}
-                        title={desktop ? a.label : undefined}
-                        className="press flex items-center justify-center rounded-full"
-                        style={{
-                          width: desktop ? 20 : 34,
-                          height: desktop ? 20 : 34,
-                          background: a.primary,
-                          color: a.onPrimary,
-                          boxShadow: on ? `0 0 0 ${desktop ? 2 : 3}px ${T.surfaceContainer}, 0 0 0 ${desktop ? 4 : 5}px ${a.primary}` : "none",
-                          transition: "box-shadow 200ms ease",
-                        }}
-                      >
-                        {on && !desktop && <Check size={16} strokeWidth={2.8} />}
-                      </button>
-                    );
-                  })}
-                </span>
-                );
-                return desktop ? (
-                  <SettingRow
-                    T={T}
-                    icon={<Palette size={20} />}
-                    title="Couleur de l'app"
-                    sub="Hors licences"
-                    right={swatches}
-                  />
-                ) : (
-                  <div>
-                  <SettingRow
-                    T={T}
-                    icon={<Palette size={20} />}
-                    title="Couleur de l'app"
-                    sub={dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}
-                    right={null}
-                  />
-                  <div style={{ padding: "4px 16px 16px" }}>{swatches}</div>
-                  </div>
-                );
-              })()}
-              {wallpaper && (
-                <SettingRow
-                  T={T}
-                  icon={<Sparkles size={20} />}
-                  title="Couleurs du fond d'écran"
-                  sub="Material You, comme les applis Google"
-                  right={<Switch on={followWallpaper} T={T} />}
-                  onClick={() => toggleSetting("rota-follow-wallpaper", !followWallpaper, setFollowWallpaper)}
-                />
-              )}
+              <SettingRow
+                T={T}
+                icon={<Palette size={20} />}
+                title="Couleur de l'app"
+                sub={dynamic ? "Suit ton fond d'écran" : accentOf(accentKey).label}
+                right={
+                  <span className="flex items-center" style={{ gap: desktop ? 6 : 8, color: T.onSurfaceVariant, marginRight: -6 }}>
+                    <ConsoleDot color={T.primary} size={desktop ? 18 : 24} />
+                    <ChevronRight size={20} />
+                  </span>
+                }
+                onClick={() => setShowAccent(true)}
+              />
               <SettingRow
                 T={T}
                 icon={<LayoutList size={20} />}
@@ -4753,7 +4755,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 3.13 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.14 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4812,6 +4814,21 @@ export default function App() {
             }}
             onDelete={deleteFromCollection}
             onClose={() => setCollectionSheet(null)}
+          />
+        )}
+      </Overlay>
+
+      {/* Couleur de l'app */}
+      <Overlay open={showAccent} onClose={() => setShowAccent(false)} T={T} kind="sheet">
+        {showAccent && (
+          <AccentSheet
+            T={T}
+            value={accentKey}
+            wallpaper={!!wallpaper}
+            dynamic={dynamic}
+            onWallpaper={() => toggleSetting("rota-follow-wallpaper", !followWallpaper, setFollowWallpaper)}
+            onPick={selectAccent}
+            onClose={() => setShowAccent(false)}
           />
         )}
       </Overlay>
