@@ -53,7 +53,8 @@ export const withColor = (id, color) => list.map((s) => (s.id === id ? { ...s, c
 export const withoutSupport = (id) => list.filter((s) => s.id !== id);
 export const withStartColors = () => {
   const first = starting();
-  return [...first.map((s) => ({ ...s, ...findSupport(s.name), color: s.color })), ...list.filter((s) => !first.some((x) => x.id === s.id))];
+  // L'ordre choisi reste ; un support de départ retiré revient à la fin
+  return [...list.map((s) => ({ ...s, color: (first.find((x) => x.id === s.id) || s).color })), ...first.filter((s) => !findSupport(s.name))];
 };
 
 // --- Menu de Collection : barre latérale sur ordinateur, filtres sur téléphone ---
@@ -71,6 +72,36 @@ export function menuFamilies(counts, familyOf) {
   return [...all]
     .filter(([family]) => choice(family, familyOf) !== false && (all.get(family) > 0 || counts.has(family) || choice(family, familyOf)))
     .sort((a, b) => supportRank(a[0]) - supportRank(b[0]) || a[0].localeCompare(b[0]));
+}
+
+// --- Ordre : une famille (PS4 et PS5) reste toujours groupée ---
+// Place un support à la position `to` ; le reste de sa famille le suit
+export function withMoved(id, to, familyOf) {
+  const from = list.findIndex((s) => s.id === id);
+  if (from < 0) return list;
+  const me = list[from];
+  const mine = familyOf(me.name);
+  const others = list.filter((s) => s.id !== id);
+  const family = (i) => others[i] && familyOf(others[i].name);
+  let at = to;
+  // Lâché au milieu d'une autre famille : on la dépasse, dans le sens du geste
+  while (family(at) && family(at) !== mine && family(at - 1) === family(at)) at += to < from ? -1 : 1;
+  const next = [...others.slice(0, at), me, ...others.slice(at)];
+  const kin = next.filter((s) => familyOf(s.name) === mine);
+  const first = next.indexOf(kin[0]);
+  if (kin.every((s, i) => next[first + i] === s)) return next;
+  const rest = (part) => part.filter((s) => familyOf(s.name) !== mine);
+  return [...rest(others.slice(0, at)), ...list.filter((s) => familyOf(s.name) === mine), ...rest(others.slice(at))];
+}
+// Déplace toute une famille. order : les familles du menu dans le nouvel ordre ; celles qui sont masquées ne bougent pas
+export function withFamilyMoved(family, order, familyOf) {
+  const mine = list.filter((s) => familyOf(s.name) === family);
+  const rest = list.filter((s) => familyOf(s.name) !== family);
+  const known = order.filter((f) => f === family || rest.some((s) => familyOf(s.name) === f));
+  const i = known.indexOf(family);
+  const after = rest.map((s) => familyOf(s.name)).lastIndexOf(known[i - 1]);
+  const at = i > 0 ? after + 1 : rest.findIndex((s) => familyOf(s.name) === known[1]);
+  return !mine.length || at < 0 ? list : [...rest.slice(0, at), ...mine, ...rest.slice(at)];
 }
 
 export function mergeSupports(base, local, remote) {

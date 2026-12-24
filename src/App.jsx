@@ -54,12 +54,14 @@ import {
   ShoppingBag,
   PanelClose,
   PanelOpen,
+  DragHandle,
 } from "./icons.jsx";
 import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
-import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, inMenu, menuFamilies, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withMenu, withStartColors, withSupport, withoutSupport } from "./supports.js";
+import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, inMenu, menuFamilies, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withoutSupport } from "./supports.js";
+import { useReorder } from "./reorder.js";
 import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAODUlEQVR4nO2ce5BUVX7HP+fce7unZ3oewAALmIWxkLciuKtxCLMEpMA82MiWu6VrMPnTVG1FU4pahdYukaIAExJN8pe1uiSutS5JdDFhVx1kR17qhIe8FBhnVVhwZJhXTz/vPSd/3L7NAN3DDHT3Bb3fqp6puXP63nN/3/P7/c7vd37nCEATwDdIvzvwdUdAgM8ICPAZAQE+IyDAZwQE+IyAAJ8REOAzAgJ8RkCAzwgI8BkBAT4jIMBnBAT4jIAAnxEQ4DMCAnxGQIDPCAjwGabfHRguhBAX/Pagtb7g9/UCwTW+KC+EQEqJEAKlFEqpwdsjkVKi0WitrnlCrkkCPKEDOI5zwf8sy2LEiBHU1NQQDocBSCQS9PX1EevvJhHPXNBeCgMEWeKuuVe99ggwDOMCoY8ZM4bGxkbmzZvHnDlzaGhooL6+nqqqKgzDAEBpm1hfnMOtZ9i7+wT7Dxzg0Me7+Kj9Pbr7vszdS0oDpZxLnuknrhkCBgreNE2WLl3KihUrWLRoESNHjsz/JQ0I6O+Gvb+x6T4tME0D0wSl4GzPaQ6d2M721p/z/qGtOeFLYaD0tUGE7wR45sZxHKSUrFixgocffpjZs2fn2jiOg9YaIUTuk/02qbjmnf9I0HNWEYq4TlhrjUBgmmEqQiE0cOKz/+P13z5P83v/jtYqqw3+myVfCZBS5gS2YMEC1q1bx+233w64NltrnXPAF0MrEBI+fCfNkZ0ZItWCi62Le2/XaVeEo4RMwaG2Xbz4qyc5eLwFACFkro0f8I0Az+SYpsmaNWtYuXIl4I72gU54MGgFb72YoO+cxjBhsAmP0gqtFVUVNSht85/N/8CmLatwlO2rSfKFAE/448eP55VXXqGpqSk34j3HOhRkkpo3f5okFdcIgyG9iVIuwbXRKK1H32H9Sz/kXM9p3xx02SNhT/jTp09nx44dNDU1kclkkFIOS/gARkhghd2Rf6mRyg8pDYSQnOvtYc7UP2bDw7/lhrFTUcpByuE9vxgoKwGe8KdNm8a2bdtoaGjAtm0syxrWfbTWKEcjhGL0NwXppEIM801Mw6In1sO4+sms/dFbTBgzxSVBlJeEspkgKSVKKcaNG8fu3buZOHEijuMMedR7UbAQ4oLv6Ay89TOb7rNpDMudLUlh5HXc+eA4NlWRan5/9gSPbWyiq/cLhBBlc8xlIcBzqlJKtm/fTmNjI7ZtY5qXT0Xl8w1aa7q6uojFYkgpyMQraNsVxYlHkBKSqQypTBIpBGIIquE4GWqitez9aBur/mWJm8ZQCl2GsVmWZJw3z1+/fj2NjY1kMpkhmZ2BGvL555+zdetWmpubOXjwIGfOnCEejwMQra5kdP03GF01k9mTF3HbjKWMHz2JdMYhme7HkIO/ppE1R9+esZAf/umP2bRlFVIa6DI45ZJrgGf358+fT0tLC7ZtYxiDmwgvgSaE4NixY2zYsIFXX32V3t7eIT0zWlnH/Dn38hcLH6Fh/HT6+vtz9xsMWisqwhU8+o/zOdq+pywzo5IT4Jme1tZWZs+efVm7r5TKxQDr1q3jmWeeIRaLAW6KwgvcLs5yusIV2Xu4QouEo9x391N8b9GjZOw0tmMjBzFJSjlUVlRxpH0PK/+p6YJArlQo6SzINE2UUjzwwAPDEn4sFuOee+7hiSeeIBaLYZomQghs28ZxnJxfGPhxnbSTm+cb0iSRivHT1x5nzQvfw3HSWKaFGkSgUhr0J2PcclMjTXO/j9bqsubralFSDRBCYJomBw8eZMqUKbnUQj54gkwkEixdupQdO3ZgWRa2bV9xTt91/iaOk2HW5CZWP/QGUpg42dlUPiitiIQitJ06wCPP3oFSTknXFEqmAYZhoLVmyZIlTJ069QLTcjG8ESyl5L777ssJP5PJXNXLa61xnAymYXHoRAvrf/aXhEJhBhtzUkgSqTg3fXMOt05dmB00pYsNSh6IPfjgg3lt9kAopTAMg7Vr17Jly5ac8IsFO0vCng9f55dvbaC6Koqj7ILtNRopBAtvX1G0PhRCSUyQG8hoRo0aRVtbG7W1tbl08sXwgqu2tjZmzZqFbds5G1/sPgkklhXm+cf3Ma6+gXQmlTdO0GhMadEb7+Rv1sykL96Ve6dioyQa4JmaefPmUVtbm8tw5oNHzOrVq0mlUiV7Ue85qXSczW+vJxwq7JAFgoydor5uHNMa/tC9NtxcxxBRkrt6wp4/f/6g5sczPSdPnmTz5s0IIS5ZAy4mlHYHwrt7f8Gpjk8JW5GCfXO1AGbcOA9wSSkFSkKAV7kwd+7ci1aw8rd77bXXSCQSOcddKrhaIEmkYrQe2UpF2Cq4DiAQ2A40TLg1+93SxANFJ8ArH7Esi4aGhty1Qm0B3nzzzSEnz666f7gB24Fjzdk0duG+2Y5i7KhJGNLMmqvi97Fks6ARI0ZQX18P5CfAS7DZts3hw4dzU9FSwxWk5tPTh4knE4NMMQWOsqmpHEW0ss69UoIxUhINAKipqaGysvKy7Ts7O+no6ADKVdXmPqO77wyxeBeGNPM+VwjQ2iEcrqKyosa7WvTelEwDwuFwLu1QSAMA+vv7SSaTperGpcjKOpVOkEz3ZzUgH/HubMyQJpZVkb1SfJSMgKGOZsMwhrQAX2xcLjj0IEo2/3FRsjdPpVK5KWV+FXdfKxqNEolEStWNS5GVZjgUoSJclc2c5hOxGzc4yiZtp7JXio+iE+AJu6+vj/5sHn4w1NXVMXbsWODy+friwH1GXfUYopEROCp/kKi1G3yl0nHiSW8d4jqJhAG6urro7OwECmuAl56eNWvWkGuBrhbueoBg4rhZVEUqUQVzQhpDWvT2d9If73avlEAFSqIBUkoymQzt7e25a4XaAixevLiMZeQa0Myessid6RQY1VprTEPSca4d28lkUxHXiQZ4I3nfvn2DOjuv3bJly6isrBw0Z1QMCCHcfH84yrdm/gnJVKZgGYpGYxrwyakDbl+vp1yQJ/CWlpZBUxFSSmzbrZD7wfd/MOzKuOFCCjfV8Udz7uWGMZNIZRKFo3QEjoIjn+wECmvKVfepFDf1ItqdO3fS09OTN8fj/WmargCe/vEqKsIVKJU/bX218LKs4VAl9y5+nFQ6U3BUazSmGeZs9xmOtu/O9vc6yQXB+TRDZ2cnzc3N2ZUpZ8D/vUgTer6EL36XZsLoG/n7NT9BKQfTKP46rJvPcbj/7qeZNH4qyXSiYIpZKYdIOMSHx7fR13/OLVEpkY8qeV3QCy+8wPLly3Oj2hP+yY9sjuzMEOtyywylmWbhtJUsaGxh+67/wTQsbKc4q2Leve64eRn33vUYff2xQRfbBQKlNc3vbyrK8wdDyRflDcNg//79zJgxA+UoDNOgbZ9N6/+mMCyBYbmdcBwFykCYaZ7+tz/jcNsODMNCqWIvylsF5/7wFVqUB3LZzrVr17rOWEKsS3NgW5pQhcAMAdrVCiklwnQwjQirH3qDO2/5Lo6TyeVjhuMXvLIUb1G+8dZ7+MlDWzCMMLayL1MUprAsg/9qfhbHsUterFuWwiwhBO+/9wFzb5vDwZYkR3Y4hKsE+dZClFaYhollWmx+ewOv/HoNyVQsey9XGO6I1Od7LtwfnmBzhVkVUe5f+hTLh1mYdfR37/HYRm81r7Qp8rKVJt55ZyO7du1kz68SfHZYEYoICr2bp/LVVVW0nzrCf2/byLv7fkl/omdIz4xG6pg/d2BpYoyBBBXCV7I0Ec6TsPG59SxvfIyWN7qJ1oYKEuDBUTYVoSpClsGpjk/Ye/Q37D+2jU9PH6a77wtSabc4NxyqZET1WCaOn8XsKQu5bfoSJoxuIDXE4lxwS1dG1tayacsaNr2xqmw7Zspanm5Ygpeee5uR6e/QF+/BMC5fIa21QmlN2IpQETJRGuLJOP2JbpJpd2RXhKqIVtYRCVciBSTTwytPt50MtdFa9h5tZtW/Li1reXrZNmi4uxE19aPG8Owj7zK6ZjLxVN+Qay+11m5VAwIpDQxp5hZTlFI4ynZnLFzpBo3jPLqxie7ejq/eBg0PnlrfMGYqa//2bUbWTCCe6B2SJlyMnCMGhmLf88F2MkQjtZzt/pwnn7+LUx3Hyr5jsqxLUd5GuJMdH/Pkc4s509lGdbT2igIukTUv7ufKhF8breX3X358Xviy/NtVfdmm6mnCyNrxPP5XL3Pb9AX0xGIlL4QFb5uqpDZaxQdHmln/0gN09Z7xbZuqbxu1vRc2DJMH/3wNyxf+HVKY9Cd7EUIWPf178Ubtzc0b2LTlqdzOyK/VRu3cwwccE3DzTd/hr7+7lpk33knG1rng60pNDFx6VIFlCg617eTF15/k0Il38XzH1/KogoFdcLewuqbhrjtWsGzBj5j8B3MRQDKdxrZTaNwDOLytSCIb/brQ2fR2dscMlx7WcfyzVl7f/s9se//lnKn72h/WMRADzYAhTb49824WfOt+br5pAaNqv4GU4DhgOw6Osi+YpwsEQkoMaWIaBobhHlfT2XOaD49v550PXqb1yK8HHFcjB92qVE5cMwR4uNgZ1lWPYdqkO5h+4zwaJtzC2JGTqK4aRdiqRErTzaQqm1Smn97+TjrOfUr7qQMcbd/F0fY99AQHNl0JzldIXCww07SIRkYQqagmZLpHlmXsFPFkH7FEF7YdHFlWVOTm+4jcTGbw9u4MKji0r2Q474DPu2D3p+eIrydchwR8tRCcnOszAgJ8RkCAzwgI8BkBAT4jIMBnBAT4jIAAnxEQ4DMCAnxGQIDPCAjwGQEBPiMgwGcEBPiMgACfERDgMwICfEZAgM/4f3tdB9769XdWAAAAAElFTkSuQmCC";
@@ -99,7 +101,7 @@ const DESKTOP_HELP = [
   ["↑ ↓", "Passer d'une licence à l'autre"],
   ["Échap", "Fermer ce qui est ouvert"],
   ["Clic droit", "Actions sur un jeu ou une licence"],
-  ["Glisser", "Changer l'ordre dans tes licences"],
+  ["Glisser", "Ranger tes licences et consoles"],
   ["→", "Autre jeu dans « Je joue à quoi ? »"],
   [`${CMD}${MAC ? "↩" : "Entrée"}`, "Valider une liste de jeux collée"],
 ];
@@ -819,6 +821,12 @@ function Tag({ children, look, T, column, onCover, style, ...rest }) {
     </span>
   );
 }
+
+const moveKey = (keys, key, to) => {
+  const out = keys.filter((k) => k !== key);
+  out.splice(to, 0, key);
+  return out;
+};
 
 function ConsoleDot({ color, size = 8 }) {
   return <span aria-hidden="true" className="shrink-0" style={{ width: size, height: size, borderRadius: size / 2, background: color }} />;
@@ -1903,7 +1911,7 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone, onOrder }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -1978,6 +1986,8 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
               value={active}
               onPick={(v) => setFilter(v === active ? null : v)}
               options={[[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
+              movable={groups.map(([name]) => name)}
+              onOrder={onOrder}
             />
             {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
           </div>
@@ -2128,6 +2138,8 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
     collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
     return m;
   }, [collection]);
+  const place = (id, to) => onSave(withMoved(id, to, consoleGroup));
+  const drag = useReorder({ buzz, lift: () => ({ background: desktop ? T.outlineVariant : T.surfaceContainerHighest, borderRadius: `${desktop ? SHAPE.mac : SHAPE.card}px` }), onDrop: place });
   const add = () => {
     const v = name.trim();
     if (!v) return;
@@ -2163,11 +2175,11 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
           <Plus size={desktop ? 18 : 24} />
         </button>
       </div>
-      <div className="flex items-end" style={{ gap: 12, padding: desktop ? "0 40px 0 12px" : "0 48px 0 16px", marginBottom: desktop ? -6 : -8, fontSize: desktop ? 12 : 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
-        <span className="flex-1">Appuie pour la couleur</span>
+      <div className="flex items-end" style={{ gap: 12, padding: desktop ? "0 40px 0 10px" : "0 48px 0 14px", marginBottom: desktop ? -6 : -8, fontSize: desktop ? 12 : 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
+        <span className="flex-1">Glisse pour changer l'ordre</span>
         <span>{desktop ? "Dans le menu" : "Dans les filtres"}</span>
       </div>
-      <div ref={listRef} className="flex flex-col" style={{ gap: desktop ? 1 : 2 }}>
+      <div ref={(el) => (listRef.current = drag.ref.current = el)} className="flex flex-col" style={{ gap: desktop ? 1 : 2 }}>
         {supports.map((x, i) => {
           const on = open === x.id;
           const n = used.get(x.id) || 0;
@@ -2175,9 +2187,30 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
           const family = consoleGroup(x.name);
           const visible = inMenu(family, families.get(family) || 0, consoleGroup);
           return (
-            <div key={x.id} data-support={x.id} style={{ background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, borderRadius: groupShape(desktop, i === 0, i === supports.length - 1), overflow: "hidden" }}>
-              <div className="flex items-center" style={{ minHeight: desktop ? 40 : 56 }}>
-                <button onClick={() => setOpen(on ? null : x.id)} aria-expanded={on} aria-label={`${x.name}, changer la couleur`} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ minHeight: desktop ? 40 : 56, gap: 10, padding: desktop ? "0 12px" : "0 12px 0 16px", borderRadius: 0 }}>
+            <div key={x.id} data-support={x.id} data-order={x.id} style={{ background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, borderRadius: groupShape(desktop, i === 0, i === supports.length - 1), overflow: "hidden" }}>
+              <div className="flex items-center" onPointerDown={(e) => drag.onDown(e, x.id)} style={{ minHeight: desktop ? 40 : 56 }}>
+                <button
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    drag.onDown(e, x.id, true);
+                  }}
+                  onKeyDown={(e) => {
+                    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+                    if (!step) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const el = e.currentTarget;
+                    if (supports[i + step]) place(x.id, i + step);
+                    requestAnimationFrame(() => el.focus());
+                  }}
+                  aria-label={`Déplacer ${x.name}`}
+                  title={desktop ? "Glisser pour déplacer" : undefined}
+                  className="shrink-0 flex items-center justify-center"
+                  style={{ width: desktop ? 34 : 46, height: desktop ? 40 : 56, color: T.onSurfaceVariant, touchAction: "none", cursor: desktop ? "grab" : undefined }}
+                >
+                  <DragHandle size={desktop ? 18 : 22} />
+                </button>
+                <button onClick={() => setOpen(on ? null : x.id)} aria-expanded={on} aria-label={`${x.name}, changer la couleur`} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ minHeight: desktop ? 40 : 56, gap: 10, padding: "0 12px 0 0", borderRadius: 0 }}>
                   <Tag T={T} look={color}>{x.name}</Tag>
                   <span className="flex-1 shrink-0 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{n ? `${n} ${n > 1 ? "jeux" : "jeu"}` : ""}</span>
                 </button>
@@ -2416,16 +2449,20 @@ const frosted = (T, on) => ({
 });
 
 // Groupe de boutons reliés : le bouton choisi devient une pilule
-function ButtonGroup({ options, value, onPick, T, fill }) {
+// onOrder : les boutons dont la clé est dans `movable` se déplacent en les glissant
+function ButtonGroup({ options, value, onPick, T, fill, movable, onOrder }) {
   const desktop = useContext(Desktop);
+  const drag = useReorder({ axis: "x", buzz, lift: (key) => (desktop ? { background: T.outlineVariant } : key === value ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
+  const grab = (key) => (onOrder && movable.includes(key) ? { "data-order": key, onPointerDown: (e) => drag.onDown(e, key) } : null);
   if (desktop) {
     return (
-      <div className="flex" style={{ gap: 2, padding: 2, borderRadius: 8, background: "rgba(0,0,0,0.24)", width: fill ? "100%" : "max-content", boxSizing: "border-box" }}>
+      <div ref={drag.ref} className="flex" style={{ gap: 2, padding: 2, borderRadius: 8, background: "rgba(0,0,0,0.24)", width: fill ? "100%" : "max-content", boxSizing: "border-box" }}>
         {options.map(([key, label, n, color]) => {
           const on = key === value;
           return (
             <button
               key={label}
+              {...grab(key)}
               onClick={() => onPick(key)}
               aria-pressed={on}
               className={`side-item flex items-center justify-center ${fill ? "flex-1 min-w-0" : "shrink-0"}`}
@@ -2441,12 +2478,13 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
     );
   }
   return (
-    <div className="flex" style={{ gap: 8, width: fill ? "100%" : "max-content" }}>
+    <div ref={drag.ref} className="flex" style={{ gap: 8, width: fill ? "100%" : "max-content" }}>
       {options.map(([key, label, n, color]) => {
         const on = key === value;
         return (
           <button
             key={label}
+            {...grab(key)}
             onClick={() => onPick(key)}
             aria-pressed={on}
             className={`m3-btn morph flex items-center justify-center ${fill ? "flex-1 min-w-0" : "shrink-0"}`}
@@ -2469,10 +2507,12 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
 }
 
 // Barre latérale des grands écrans
-function Sidebar({ onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
+function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
+  const drag = useReorder({ buzz, lift: (key) => (key === filter && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const item = (key, Icon, label, n, on, go, sub) => (
     <button
       key={key}
+      {...(sub && key !== BUY ? { "data-order": key, onPointerDown: (e) => drag.onDown(e, key) } : null)}
       onClick={go}
       onContextMenu={sub ? (e) => onConsoleMenu(e, label) : undefined}
       aria-current={on ? "page" : undefined}
@@ -2518,7 +2558,11 @@ function Sidebar({ onConsoleMenu, T, view, filter, status, statusCounts, onStatu
         </>
       )}
       {item("c", Library, "Collection", total, inCollection && !filter && !status, () => onCollection(null))}
-      {!rail && groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), filterColor(name)))}
+      {!rail && groups.length > 0 && (
+        <div ref={drag.ref} className="flex flex-col shrink-0" style={{ gap: 2 }}>
+          {groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), filterColor(name)))}
+        </div>
+      )}
       {!rail && total > 0 && <div style={{ height: 6 }} />}
       {!rail && total > 0 && statusCounts.map(([st, n]) => {
         const on = inCollection && status === st;
@@ -3211,6 +3255,12 @@ export default function App() {
     saveSupports(withMenu(family, on, consoleGroup));
     if (!on && collectionFilter === family) setCollectionFilter(null);
     return before;
+  }
+  // Console glissée. order : les consoles du menu, dans leur nouvel ordre
+  function orderConsoles(family, order) {
+    const before = savedSupports() || null;
+    saveSupports(withFamilyMoved(family, order, consoleGroup));
+    offerUndo(() => saveSupports(before), "Ordre des consoles changé");
   }
   function menuConsole(e, family) {
     const mine = supports.filter((x) => consoleGroup(x.name) === family);
@@ -4264,6 +4314,7 @@ export default function App() {
       {view === "collection" ? (
         <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
           <CollectionView
+            onOrder={orderConsoles}
             items={collection}
             loaded={collectionLoaded}
             T={T}
@@ -4761,7 +4812,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 3.15 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.16 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4786,6 +4837,7 @@ export default function App() {
           onPick={openPicker}
           groups={collectionGroups}
           onConsoleMenu={menuConsole}
+          onOrder={orderConsoles}
           total={collection.length}
           stats={stats}
           missingCount={missingCount}
