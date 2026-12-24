@@ -85,12 +85,19 @@ const SIDEBAR_W = 232;
 const RAIL_W = 64; // barre repliée : icônes seules
 const CMD = MAC ? "⌘" : "Ctrl ";
 const DESKTOP_HELP = [
-  [`${CMD}F`, "rechercher"],
-  [`${CMD}N`, "ajouter un jeu ou une licence"],
-  [`${CMD}1 et ${CMD}2`, "Collection et Progression"],
+  [`${CMD}F`, "Rechercher"],
+  [`${CMD}N`, "Ajouter un jeu ou une licence"],
+  [`${CMD}1`, "Collection"],
+  [`${CMD}2`, "Progression"],
+  [`${CMD}J`, "Je joue à quoi ?"],
   [`${CMD},`, "Paramètres"],
-  [`${CMD}B`, "replier la barre latérale"],
-  ["Échap", "fermer ce qui est ouvert"],
+  [`${CMD}B`, "Replier la barre latérale"],
+  [`${CMD}Z`, "Annuler la dernière action"],
+  [`${CMD}S`, "Exporter une sauvegarde"],
+  ["↑ ↓", "Passer d'une licence à l'autre"],
+  ["Échap", "Fermer ce qui est ouvert"],
+  ["Clic droit", "Actions sur un jeu ou une licence"],
+  ["Glisser", "Changer l'ordre des jeux et des licences"],
 ];
 const EASE = "cubic-bezier(0.2,0,0,1)";
 // Ressorts de Material 3 Expressive : léger dépassement avant de se poser
@@ -172,6 +179,14 @@ function licColor(f, T) {
   return LIC_COLORS[h % LIC_COLORS.length];
 }
 
+// Formes : une seule règle par appareil.
+// Pixel : ce qu'on touche est une pilule, ce qui contient est une carte.
+// Mac : un arrondi pour les commandes, un pour les cartes, un pour les fenêtres.
+const SHAPE = { card: 20, row: 16, window: 28, mac: 8, macCard: 12, macWindow: 16 };
+const groupShape = (desktop, first, last) => {
+  const [out, inner] = desktop ? [SHAPE.macCard, 2] : [SHAPE.card, 4];
+  return `${first ? out : inner}px ${first ? out : inner}px ${last ? out : inner}px ${last ? out : inner}px`;
+};
 const ORDER = ["todo", "playing", "done"];
 const STATUS_LABEL = { todo: "À faire", playing: "En cours", done: "Terminé" };
 
@@ -185,10 +200,6 @@ const ADD_PLACEHOLDER = { jeux: "Ajouter un jeu", lecture: "Ajouter une lecture"
 const SORT_LABELS = { manual: "Ordre perso", alpha: "A-Z", completion: "Progression" };
 const WINDOW = 8; // éléments affichés par catégorie avant « Voir les autres »
 const SWIPE_OPEN = -128;
-
-// Forme « cookie » (Material 3 Expressive), viewBox 48×48
-const COOKIE =
-  "M47.2,24 L46.7,25.6 L45.5,27 L43.9,28.2 L42.5,29.3 L41.7,30.4 L41.6,31.8 L41.9,33.5 L42.4,35.5 L42.4,37.4 L41.8,38.9 L40.4,39.8 L38.5,40.1 L36.5,40 L34.7,39.9 L33.4,40.3 L32.4,41.3 L31.6,42.8 L30.7,44.6 L29.5,46.1 L28,46.8 L26.4,46.7 L24.8,45.7 L23.3,44.3 L22,43.1 L20.7,42.5 L19.4,42.6 L17.7,43.3 L15.9,44.1 L14,44.5 L12.4,44.1 L11.3,42.9 L10.7,41.1 L10.4,39.1 L10.2,37.4 L9.6,36.1 L8.5,35.3 L6.8,34.8 L4.9,34.2 L3.2,33.3 L2.2,31.9 L2.1,30.3 L2.8,28.5 L3.9,26.8 L4.8,25.3 L5.2,24 L4.8,22.7 L3.9,21.2 L2.8,19.5 L2.1,17.7 L2.2,16.1 L3.2,14.7 L4.9,13.8 L6.8,13.2 L8.5,12.7 L9.6,11.9 L10.2,10.6 L10.4,8.9 L10.7,6.9 L11.3,5.1 L12.4,3.9 L14,3.5 L15.9,3.9 L17.7,4.7 L19.4,5.4 L20.7,5.5 L22,4.9 L23.3,3.7 L24.8,2.3 L26.4,1.3 L28,1.2 L29.5,1.9 L30.7,3.4 L31.6,5.2 L32.4,6.7 L33.4,7.7 L34.7,8.1 L36.5,8 L38.5,7.9 L40.4,8.2 L41.8,9.1 L42.4,10.6 L42.4,12.5 L41.9,14.5 L41.6,16.2 L41.7,17.6 L42.5,18.7 L43.9,19.8 L45.5,21 L46.7,22.4 Z";
 
 const waveCache = new Map();
 function waveBg(color) {
@@ -364,12 +375,14 @@ function cleanCollection(data) {
   return data
     .filter((g) => g && String(g.name || "").trim())
     .map((g) => ({
+      ...g, // garde les champs ajoutés par une version plus récente sur un autre appareil
       id: g.id ? String(g.id) : uid(),
       name: String(g.name).trim(),
       console: g.console ? String(g.console) : "",
       format: FORMATS.includes(g.format) ? g.format : "Physique",
       note: g.note ? String(g.note) : undefined,
       cover: g.cover ? String(g.cover) : undefined,
+      status: ORDER.includes(g.status) ? g.status : undefined,
     }));
 }
 
@@ -491,7 +504,7 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
   const sheet = kind === "sheet" && !desktop;
   return createPortal(
     <div
-      className="rota-root"
+      className={`rota-root ${desktop ? "desk" : ""}`}
       style={{
         position: "fixed",
         inset: 0,
@@ -514,15 +527,15 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
           width: "100%",
           maxWidth: sheet || (kind === "sheet" && desktop) ? 480 : 340,
           background: sheet ? T.surfaceContainer : T.surfaceContainerHigh,
-          borderRadius: sheet ? "28px 28px 0 0" : desktop ? 16 : 28,
+          borderRadius: sheet ? `${SHAPE.window}px ${SHAPE.window}px 0 0` : desktop ? SHAPE.macWindow : SHAPE.window,
           boxShadow: desktop ? "0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.09)" : "none",
           maxHeight: sheet ? "88vh" : "calc(100vh - 48px)",
           overflowY: "auto",
           paddingTop: kind === "sheet" && desktop ? 12 : 0,
           paddingBottom: sheet ? "calc(16px + env(safe-area-inset-bottom))" : kind === "sheet" ? 20 : 0,
-          transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : "scale(0.92)",
+          transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : desktop ? "scale(0.97)" : "scale(0.92)",
           opacity: sheet || shown ? 1 : 0,
-          transition: `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
+          transition: desktop ? `transform 160ms ${EASE}, opacity 140ms ${EASE}` : `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
         }}
       >
         {sheet && <div style={{ width: 32, height: 4, borderRadius: 2, background: T.outlineVariant, margin: "16px auto 4px" }} />}
@@ -533,7 +546,7 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
   );
 }
 
-// Compteur en forme de cookie : pourcentage, ou coche verte à 100 %
+// Pastille ronde : pourcentage, ou coche verte à 100 %
 const Cookie = memo(function Cookie({ value, lc, T, size = 48 }) {
   const full = value >= 1;
   return (
@@ -542,10 +555,10 @@ const Cookie = memo(function Cookie({ value, lc, T, size = 48 }) {
         width={size}
         height={size}
         viewBox="0 0 48 48"
-        style={{ display: "block", transform: `rotate(${Math.round(value * 320)}deg)`, transition: `transform 700ms ${EASE}` }}
+        style={{ display: "block" }}
         aria-hidden="true"
       >
-        <path d={COOKIE} fill={full ? T.success : lc.c2} style={{ transition: "fill 300ms ease" }} />
+        <circle cx="24" cy="24" r="23" fill={full ? T.success : lc.c2} style={{ transition: "fill 300ms ease" }} />
       </svg>
       <span
         className="flex items-center justify-center"
@@ -588,6 +601,7 @@ function WaveProgress({ value, lc, moving }) {
 }
 
 function Field({ icon, value, onChange, placeholder, T, autoFocus, onEnter }) {
+  const desktop = useContext(Desktop);
   const ref = useRef(null);
   useEffect(() => {
     if (!autoFocus) return;
@@ -595,11 +609,14 @@ function Field({ icon, value, onChange, placeholder, T, autoFocus, onEnter }) {
       try {
         ref.current && ref.current.focus({ preventScroll: true });
       } catch (e) {}
-    }, 320);
+    }, desktop ? 40 : 320);
     return () => clearTimeout(t);
   }, [autoFocus]);
   return (
-    <div className="flex items-center gap-3 rounded-2xl px-4 min-w-0" style={{ height: 52, background: T.surfaceContainerHighest }}>
+    <label
+      className={`field flex items-center min-w-0 ${desktop ? "gap-2 px-2.5" : "gap-3 px-5"}`}
+      style={{ height: desktop ? 32 : 52, borderRadius: desktop ? SHAPE.mac : 26, background: T.surfaceContainerHighest }}
+    >
       {icon}
       <input
         ref={ref}
@@ -608,15 +625,147 @@ function Field({ icon, value, onChange, placeholder, T, autoFocus, onEnter }) {
         onKeyDown={(e) => e.key === "Enter" && onEnter && onEnter()}
         placeholder={placeholder}
         className="flex-1 min-w-0 bg-transparent outline-none"
-        style={{ color: T.onSurface, fontSize: 16 }}
+        style={{ color: T.onSurface, fontSize: desktop ? 13 : 16 }}
       />
-    </div>
+    </label>
+  );
+}
+
+// Bouton des fenêtres : grand et rond au doigt, compact et carré à la souris
+function Btn({ kind = "plain", onClick, disabled, autoFocus, icon, children, T, style }) {
+  const desktop = useContext(Desktop);
+  const look = {
+    primary: { background: T.primary, color: T.onPrimary },
+    tonal: { background: T.primaryContainer, color: T.onPrimaryContainer },
+    plain: { background: desktop ? T.surfaceContainerHighest : "transparent", color: desktop ? T.onSurface : T.primary },
+    danger: { background: desktop ? T.surfaceContainerHighest : "transparent", color: T.danger },
+  }[kind];
+  const wide = kind === "primary" || kind === "tonal";
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      autoFocus={autoFocus}
+      className="m3-btn press shrink-0 flex items-center justify-center"
+      style={{
+        height: desktop ? 30 : 40,
+        padding: desktop ? "0 14px" : wide ? "0 24px" : "0 16px",
+        gap: 6,
+        borderRadius: desktop ? SHAPE.mac : 20,
+        fontSize: desktop ? 13 : 14,
+        fontWeight: desktop ? 500 : 600,
+        opacity: disabled ? 0.4 : 1,
+        ...look,
+        ...style,
+      }}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function SheetTitle({ children, style }) {
+  const desktop = useContext(Desktop);
+  return (
+    <span style={{ fontSize: desktop ? 16 : 26, lineHeight: desktop ? "22px" : "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4, ...style }}>{children}</span>
+  );
+}
+
+function FieldLabel({ children, T, style }) {
+  const desktop = useContext(Desktop);
+  return <span style={{ fontSize: desktop ? 12 : 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4, marginBottom: desktop ? -4 : 0, ...style }}>{children}</span>;
+}
+
+// Menu du clic droit
+function ContextMenu({ menu, onClose, T }) {
+  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
+  useLayoutEffect(() => {
+    if (!menu) return setPos(null);
+    const r = ref.current.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(menu.x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(menu.y, window.innerHeight - r.height - 8)) });
+    ref.current.focus({ preventScroll: true });
+    const close = (e) => {
+      if (e.type === "pointerdown" && ref.current && ref.current.contains(e.target)) return;
+      onClose();
+    };
+    window.addEventListener("pointerdown", close, true);
+    window.addEventListener("wheel", close, { passive: true });
+    window.addEventListener("resize", close);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("wheel", close);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("blur", close);
+    };
+  }, [menu]);
+  if (!menu) return null;
+  const move = (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const all = [...ref.current.querySelectorAll("button")];
+    const i = all.indexOf(document.activeElement);
+    all[e.key === "ArrowDown" ? (i + 1) % all.length : (i <= 0 ? all.length : i) - 1].focus();
+  };
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      tabIndex={-1}
+      onKeyDown={move}
+      onContextMenu={(e) => e.preventDefault()}
+      className="rota-root desk outline-none"
+      style={{
+        position: "fixed",
+        zIndex: 95,
+        left: pos ? pos.left : menu.x,
+        top: pos ? pos.top : menu.y,
+        visibility: pos ? "visible" : "hidden",
+        minWidth: 200,
+        padding: 5,
+        borderRadius: 10,
+        fontFamily: FONT,
+        fontSize: 13,
+        color: T.onSurface,
+        background: glass(T.surfaceContainerHigh, 0.86),
+        backdropFilter: "blur(30px) saturate(1.6)",
+        WebkitBackdropFilter: "blur(30px) saturate(1.6)",
+        boxShadow: "0 10px 34px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1)",
+        "--menu-bg": T.primary,
+        "--menu-fg": T.onPrimary,
+      }}
+    >
+      {menu.items.map((it, i) =>
+        it === "-" ? (
+          <div key={i} style={{ height: 1, margin: "5px 9px", background: glass(T.outline, 0.4) }} />
+        ) : (
+          <button
+            key={i}
+            role="menuitem"
+            onClick={() => {
+              onClose();
+              it.go();
+            }}
+            className="menu-item w-full flex items-center text-left"
+            style={{ height: 26, gap: 8, padding: "0 9px", borderRadius: 6, color: it.danger ? T.danger : undefined }}
+          >
+            <span className="shrink-0 flex justify-center" style={{ width: 16 }}>{it.on ? <Check size={16} /> : null}</span>
+            <span className="flex-1 truncate">{it.label}</span>
+          </button>
+        )
+      )}
+    </div>,
+    document.body
   );
 }
 
 function PlatformChips({ value, onPick, T, selBg, selText, presets }) {
+  const desktop = useContext(Desktop);
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
       {(presets || PLATFORM_PRESETS).map((p) => {
         const on = value === p;
         return (
@@ -624,17 +773,18 @@ function PlatformChips({ value, onPick, T, selBg, selText, presets }) {
             key={p}
             onClick={() => onPick(on ? "" : p)}
             aria-pressed={on}
-            className="m3-btn morph flex items-center gap-1 px-3.5"
+            className="m3-btn morph flex items-center gap-1"
             style={{
-              height: 38,
-              fontSize: 14,
-              fontWeight: 600,
-              borderRadius: on ? 19 : 10,
+              height: desktop ? 28 : 38,
+              padding: desktop ? "0 11px" : "0 14px",
+              fontSize: desktop ? 13 : 14,
+              fontWeight: desktop ? 500 : 600,
+              borderRadius: desktop ? SHAPE.mac : 19,
               background: on ? selBg || T.primary : T.surfaceContainerHighest,
               color: on ? selText || T.onPrimary : T.onSurface,
             }}
           >
-            {on && <Check size={18} />}
+            {on && !desktop && <Check size={18} />}
             {p}
           </button>
         );
@@ -681,7 +831,7 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
   const done = g.status === "done";
   const nextStatus = ORDER[(ORDER.indexOf(g.status) + 1) % ORDER.length];
   const NextIcon = nextStatus === "done" ? Check : nextStatus === "playing" ? Play : RotateCcw;
-  const fgMin = compact ? 34 : playing ? 48 : 40;
+  const fgMin = compact ? 34 : desktop ? (playing ? 42 : 36) : playing ? 48 : 40;
   const hl = { bg: lc.c3, fg: lc.text };
   return (
     <div
@@ -705,10 +855,10 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
         <div style={{ width: 2, flex: "1 1 0", background: bottomLine }} />
       </div>
 
-      <div className="relative flex-1 min-w-0" data-dir={swipeOpen ? "left" : undefined} style={{ margin: playing && !compact ? "6px 0" : "2px 0", overflow: "hidden", borderRadius: 16 }}>
+      <div className="relative flex-1 min-w-0" data-dir={swipeOpen ? "left" : undefined} style={{ margin: playing && !compact ? "6px 0" : "2px 0", overflow: "hidden", borderRadius: SHAPE.row }}>
         <div
           className="swipe-layer swipe-status flex items-center gap-2"
-          style={{ position: "absolute", inset: 0, borderRadius: 16, background: lc.c3, color: lc.text, paddingLeft: 14, fontSize: 13, fontWeight: 600 }}
+          style={{ position: "absolute", inset: 0, borderRadius: SHAPE.row, background: lc.c3, color: lc.text, paddingLeft: 14, fontSize: 13, fontWeight: 600 }}
         >
           <NextIcon size={16} strokeWidth={2.4} />
           {STATUS_LABEL[nextStatus]}
@@ -749,13 +899,13 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
 
         <div
           onPointerDown={(e) => act.gameDown(e, fid, catKey, g)}
-          onContextMenu={(e) => e.preventDefault()}
+          onContextMenu={(e) => (desktop ? act.menuGame(e, fid, g) : e.preventDefault())}
           className="row-main flex items-center min-w-0"
           style={{
             position: "relative",
             minHeight: fgMin,
             gap: 8,
-            borderRadius: 16,
+            borderRadius: SHAPE.row,
             background: playing ? lc.c2 : lc.card,
             padding: playing ? "4px 4px 4px 14px" : "0 4px 0 4px",
             touchAction: "pan-y",
@@ -767,7 +917,7 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
           <div className="flex flex-col min-w-0 flex-1" style={{ padding: "6px 0" }}>
             <span
               style={{
-                fontSize: compact ? 14 : 15,
+                fontSize: compact || desktop ? 14 : 15,
                 lineHeight: "20px",
                 color: done ? T.onSurfaceVariant : playing ? lc.text : T.onSurface,
                 fontWeight: playing ? 600 : 400,
@@ -868,6 +1018,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
     act,
     refs,
   } = p;
+  const desktop = useContext(Desktop);
   const own = useMemo(() => new Map(ownKey ? JSON.parse(ownKey) : []), [ownKey]);
 
   const lc = useMemo(() => licColor(f, T), [f.color, f.id, T]);
@@ -894,7 +1045,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
       className="overflow-hidden"
       style={{
         position: "relative",
-        borderRadius: mode === "row" ? 16 : mode ? 20 : 28,
+        borderRadius: mode ? SHAPE.macCard : SHAPE.card,
         background: lc.card,
         boxShadow: selected ? `inset 0 0 0 2px ${lc.accent}` : undefined,
         opacity: isDraggingFranchise ? 0.3 : 1,
@@ -935,17 +1086,17 @@ const FranchiseCard = memo(function FranchiseCard(p) {
         role="button"
         onClick={() => (mode === "row" ? act.select(f.id) : mode === "detail" ? null : act.toggleExpand(f.id))}
         onPointerDown={draggable ? (e) => act.franchiseDown(e, f) : undefined}
-        onContextMenu={(e) => e.preventDefault()}
-        className="m3-btn flex items-center min-w-0"
-        style={{ gap: 14, padding: compact ? "10px 6px 10px 14px" : "16px 6px 14px 16px", touchAction: "manipulation", cursor: mode === "detail" ? "default" : "pointer" }}
+        onContextMenu={(e) => (desktop ? act.menuFranchise(e, f) : e.preventDefault())}
+        className={`${mode === "detail" ? "" : "m3-btn"} flex items-center min-w-0`}
+        style={{ gap: desktop ? 12 : 14, padding: mode === "row" ? "8px 4px 8px 10px" : desktop ? "14px 12px 12px 14px" : compact ? "10px 6px 10px 14px" : "16px 6px 14px 16px", touchAction: "manipulation", cursor: mode === "detail" ? "default" : "pointer" }}
       >
-        <Cookie value={ratio} lc={lc} T={T} size={compact ? 40 : 48} />
+        <Cookie value={ratio} lc={lc} T={T} size={mode === "row" ? 36 : compact ? 40 : desktop ? 44 : 48} />
         <div className="flex flex-col min-w-0 flex-1">
-          <span style={{ fontSize: compact ? 16 : 18, fontWeight: 650, lineHeight: compact ? "22px" : "24px", color: T.onSurface, overflowWrap: "anywhere" }}>
+          <span style={{ fontSize: mode === "row" ? 14 : compact ? 16 : 18, fontWeight: 650, lineHeight: mode === "row" ? "19px" : compact ? "22px" : "24px", color: T.onSurface, overflowWrap: "anywhere" }}>
             {highlightMatch(f.name, query, hl)}
           </span>
           {upNext ? (
-            <span style={{ fontSize: 13, lineHeight: "18px", color: upNext.status === "playing" ? lc.accent : T.onSurfaceVariant }}>
+            <span className={mode === "row" ? "truncate" : undefined} style={{ fontSize: mode === "row" ? 12 : 13, lineHeight: mode === "row" ? "16px" : "18px", color: upNext.status === "playing" ? lc.accent : T.onSurfaceVariant }}>
               {upNext.status === "playing" ? "En cours : " : "Prochaine étape : "}
               {upNext.name}
             </span>
@@ -981,9 +1132,9 @@ const FranchiseCard = memo(function FranchiseCard(p) {
             const Icon = cat.Icon;
             return (
               <div key={cat.key} className="flex flex-col">
-                <button onClick={() => act.toggleCategory(f.id, cat.key)} className="m3-btn flex items-center gap-2 w-full rounded-xl px-1" style={{ height: 40 }}>
+                <button onClick={() => act.toggleCategory(f.id, cat.key)} className="m3-btn flex items-center gap-2 w-full rounded-xl px-1" style={{ height: desktop ? 32 : 40 }}>
                   <Icon size={18} color={lc.accent} />
-                  <span style={{ fontSize: 15, fontWeight: 600, color: T.onSurface }}>{cat.label}</span>
+                  <span style={{ fontSize: desktop ? 13 : 15, fontWeight: 600, color: T.onSurface }}>{cat.label}</span>
                   <span className="rounded-full px-2" style={{ fontSize: 11, lineHeight: "18px", fontWeight: 600, background: lc.c2, color: T.onSurfaceVariant }}>
                     {all.length}
                   </span>
@@ -1044,12 +1195,13 @@ const FranchiseCard = memo(function FranchiseCard(p) {
 
           {/* Ajout d'un élément : icône de catégorie (toucher pour changer), champ, options */}
           <div className="flex flex-col gap-2" style={{ marginTop: 6 }}>
-            <div className="flex items-center gap-1 rounded-full min-w-0" style={{ height: 52, padding: "0 6px", background: lc.c1 }}>
+            <div className="field flex items-center gap-1 min-w-0" style={{ height: desktop ? 38 : 52, padding: desktop ? "0 4px" : "0 6px", borderRadius: desktop ? SHAPE.mac : 26, background: lc.c1 }}>
               <button
                 onClick={() => act.setNewGameCat(f.id, nextCat.key)}
-                aria-label={`Catégorie : ${catLabel} (toucher pour changer)`}
-                className="m3-btn press shrink-0 rounded-full flex items-center justify-center"
-                style={{ width: 40, height: 40, background: lc.c3, color: lc.text }}
+                aria-label={`Catégorie : ${catLabel} (${desktop ? "cliquer" : "toucher"} pour changer)`}
+                title={desktop ? `${catLabel} : cliquer pour changer` : undefined}
+                className="m3-btn press shrink-0 flex items-center justify-center"
+                style={{ width: desktop ? 30 : 40, height: desktop ? 30 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: lc.c3, color: lc.text }}
               >
                 <span key={activeCategory} className="flex" style={{ animation: `popIn 220ms ${EASE}` }}>
                   <CatIcon size={18} />
@@ -1061,12 +1213,13 @@ const FranchiseCard = memo(function FranchiseCard(p) {
                 onKeyDown={(e) => e.key === "Enter" && act.addGame(f.id)}
                 placeholder={ADD_PLACEHOLDER[activeCategory]}
                 className="flex-1 min-w-0 bg-transparent outline-none"
-                style={{ color: T.onSurface, fontSize: 15, paddingLeft: 8 }}
+                style={{ color: T.onSurface, fontSize: desktop ? 13 : 15, paddingLeft: 8 }}
               />
               <button
                 onClick={() => act.toggleLinkField(f.id)}
-                className="m3-btn shrink-0 rounded-full flex items-center justify-center"
-                style={{ width: 36, height: 36, background: showLink ? lc.c3 : "transparent", color: showLink ? lc.text : T.onSurfaceVariant }}
+                title={desktop ? "Ajouter un lien" : undefined}
+                className="m3-btn shrink-0 flex items-center justify-center"
+                style={{ width: desktop ? 30 : 36, height: desktop ? 30 : 36, borderRadius: desktop ? SHAPE.mac : 18, background: showLink ? lc.c3 : "transparent", color: showLink ? lc.text : T.onSurfaceVariant }}
                 aria-label="Ajouter un lien"
               >
                 <Link2 size={17} />
@@ -1074,8 +1227,9 @@ const FranchiseCard = memo(function FranchiseCard(p) {
               {activeCategory === "jeux" && (
                 <button
                   onClick={() => act.togglePlatformField(f.id)}
-                  className="m3-btn shrink-0 rounded-full flex items-center justify-center"
-                  style={{ width: 36, height: 36, background: showPlatform ? lc.c3 : "transparent", color: showPlatform ? lc.text : T.onSurfaceVariant }}
+                  title={desktop ? "Ajouter une plateforme" : undefined}
+                  className="m3-btn shrink-0 flex items-center justify-center"
+                  style={{ width: desktop ? 30 : 36, height: desktop ? 30 : 36, borderRadius: desktop ? SHAPE.mac : 18, background: showPlatform ? lc.c3 : "transparent", color: showPlatform ? lc.text : T.onSurfaceVariant }}
                   aria-label="Ajouter une plateforme"
                 >
                   <Gamepad2 size={17} />
@@ -1083,8 +1237,8 @@ const FranchiseCard = memo(function FranchiseCard(p) {
               )}
               <button
                 onClick={() => act.addGame(f.id)}
-                className="m3-btn press shrink-0 rounded-full flex items-center justify-center"
-                style={{ width: 40, height: 40, background: lc.accent, color: lc.on }}
+                className="m3-btn press shrink-0 flex items-center justify-center"
+                style={{ width: desktop ? 30 : 40, height: desktop ? 30 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: lc.accent, color: lc.on }}
                 aria-label="Ajouter l'élément"
               >
                 <Plus size={20} />
@@ -1097,7 +1251,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
             )}
 
             <Collapse open={showLink} ms={220}>
-              <div className="flex items-center gap-3 rounded-full px-4" style={{ height: 44, background: lc.c1 }}>
+              <div className="field flex items-center gap-3 px-4" style={{ height: desktop ? 34 : 44, borderRadius: desktop ? SHAPE.mac : 22, background: lc.c1 }}>
                 <Link2 size={15} color={T.onSurfaceVariant} className="shrink-0" />
                 <input
                   value={newGameLink}
@@ -1112,7 +1266,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
 
             <Collapse open={showPlatform && activeCategory === "jeux"} ms={220}>
               <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-3 rounded-full px-4" style={{ height: 44, background: lc.c1 }}>
+                <div className="field flex items-center gap-3 px-4" style={{ height: desktop ? 34 : 44, borderRadius: desktop ? SHAPE.mac : 22, background: lc.c1 }}>
                   <Gamepad2 size={15} color={T.onSurfaceVariant} className="shrink-0" />
                   <input
                     value={newGamePlatform}
@@ -1129,7 +1283,7 @@ const FranchiseCard = memo(function FranchiseCard(p) {
           </div>
 
           {/* Actions de la licence */}
-          <div className="flex items-center" style={{ gap: 2 }}>
+          <div className="flex items-center" style={{ gap: 6, justifyContent: desktop ? "flex-end" : undefined }}>
             {[
               { icon: <Pencil size={16} />, label: "Modifier", onClick: () => act.rename(f) },
               { icon: f.paused ? <Play size={16} /> : <Pause size={16} />, label: f.paused ? "Reprendre" : "Pause", onClick: () => act.togglePause(f.id) },
@@ -1138,8 +1292,8 @@ const FranchiseCard = memo(function FranchiseCard(p) {
               <button
                 key={a.label}
                 onClick={a.onClick}
-                className="m3-btn morph flex-1 min-w-0 flex items-center justify-center gap-1.5"
-                style={{ height: 44, borderRadius: i === 0 ? "22px 8px 8px 22px" : i === 2 ? "8px 22px 22px 8px" : 8, background: lc.c1, color: a.danger ? T.danger : T.onSurfaceVariant, fontSize: 13, fontWeight: 600 }}
+                className={`m3-btn morph min-w-0 flex items-center justify-center gap-1.5 ${desktop ? "px-3" : "flex-1"}`}
+                style={{ height: desktop ? 30 : 44, borderRadius: desktop ? SHAPE.mac : 22, background: lc.c1, color: a.danger ? T.danger : T.onSurfaceVariant, fontSize: 13, fontWeight: 600 }}
               >
                 {a.icon}
                 <span className="truncate">{a.label}</span>
@@ -1153,6 +1307,14 @@ const FranchiseCard = memo(function FranchiseCard(p) {
 });
 
 function Switch({ on, T }) {
+  const desktop = useContext(Desktop);
+  if (desktop) {
+    return (
+      <span aria-hidden="true" style={{ position: "relative", flexShrink: 0, width: 36, height: 21, borderRadius: 11, background: on ? T.primary : T.surfaceContainerHighest, boxShadow: on ? "none" : `inset 0 0 0 1px ${glass(T.outline, 0.45)}`, transition: `background-color 180ms ${EASE}` }}>
+        <span style={{ position: "absolute", top: 2, left: on ? 17 : 2, width: 17, height: 17, borderRadius: 9, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.4)", transition: `left 180ms ${EASE}` }} />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden="true"
@@ -1193,23 +1355,29 @@ function Switch({ on, T }) {
 
 // --- Briques de la page Paramètres (style Android 16) ---
 function SettingsGroup({ children, T }) {
+  const desktop = useContext(Desktop);
   const items = Children.toArray(children).filter(Boolean);
+  if (desktop) {
+    return (
+      <div className="flex flex-col overflow-hidden" style={{ gap: 1, borderRadius: SHAPE.macCard, background: glass(T.outlineVariant, 0.55), boxShadow: `0 0 0 1px ${glass(T.outlineVariant, 0.55)}` }}>
+        {items.map((child, i) => (
+          <div key={i} style={{ background: T.surfaceContainer }}>{child}</div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col" style={{ gap: 2 }}>
       {items.map((child, i) => {
         const first = i === 0;
         const last = i === items.length - 1;
-        const r = (a) => (a ? 24 : 6);
         return (
           <div
             key={i}
             className="overflow-hidden"
             style={{
               background: T.surfaceContainer,
-              borderTopLeftRadius: r(first),
-              borderTopRightRadius: r(first),
-              borderBottomLeftRadius: r(last),
-              borderBottomRightRadius: r(last),
+              borderRadius: groupShape(false, first, last),
             }}
           >
             {child}
@@ -1221,26 +1389,41 @@ function SettingsGroup({ children, T }) {
 }
 
 function SettingRow({ icon, tint, title, sub, right, onClick, danger, T }) {
+  const desktop = useContext(Desktop);
+  const Tag = onClick ? "button" : "div";
   return (
-    <button
+    <Tag
       onClick={onClick}
-      className="m3-btn w-full flex items-center text-left"
-      style={{ minHeight: 72, gap: 16, padding: "8px 16px", color: danger ? T.danger : T.onSurface }}
+      className={`${onClick ? "m3-btn" : ""} w-full flex items-center text-left`}
+      style={{ minHeight: desktop ? 50 : 72, gap: desktop ? 12 : 16, padding: desktop ? "7px 14px" : "8px 16px", color: danger ? T.danger : T.onSurface }}
     >
-      <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: tint.bg, color: tint.fg }}>
+      <span className="setting-icon shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: tint.bg, color: tint.fg }}>
         {icon}
       </span>
       <span className="flex flex-col flex-1 min-w-0">
-        <span style={{ fontSize: 16, lineHeight: "22px" }}>{title}</span>
-        {sub && <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{sub}</span>}
+        <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", fontWeight: desktop ? 500 : 400 }}>{title}</span>
+        {sub && <span style={{ fontSize: desktop ? 12 : 13, lineHeight: desktop ? "16px" : "18px", color: T.onSurfaceVariant }}>{sub}</span>}
       </span>
       {right}
-    </button>
+    </Tag>
+  );
+}
+
+// Section de Paramètres ; sur grand écran, la recherche masque celles qui ne correspondent pas
+function SettingsSection({ title, words = "", query, children, T }) {
+  const q = searchForms(query || "").plain;
+  if (q && !q.split(" ").every((w) => searchForms(`${title} ${words}`).plain.includes(w))) return null;
+  return (
+    <section>
+      <SectionLabel T={T}>{title}</SectionLabel>
+      <SettingsGroup T={T}>{children}</SettingsGroup>
+    </section>
   );
 }
 
 function SectionLabel({ children, T }) {
-  return <div style={{ fontSize: 14, fontWeight: 600, color: T.primary, margin: "24px 16px 8px" }}>{children}</div>;
+  const desktop = useContext(Desktop);
+  return <div style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, color: desktop ? T.onSurface : T.primary, margin: desktop ? "22px 4px 8px" : "24px 16px 8px" }}>{children}</div>;
 }
 
 // --- Onglet Collection ---
@@ -1274,31 +1457,74 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28 }) {
   );
 });
 
-const CollectionTile = memo(function CollectionTile({ g, done, T, query, onEdit }) {
+// Coche d'un jeu : grise à faire, orange en cours, verte terminé
+const PLAYING = "#FFB35C";
+const ON_PLAYING = "#452700";
+function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
+  const desktop = useContext(Desktop);
+  const done = status === "done";
+  const playing = status === "playing";
+  const label = STATUS_LABEL[status];
+  const size = 24;
+  const hit = desktop ? 36 : 44;
   return (
-    <button onClick={() => onEdit(g)} className="tile min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface, contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
-      <span className="relative block w-full">
-        <Cover cover={g.cover} T={T} radius={18} />
-        {done && (
-          <span className="flex items-center justify-center rounded-full" role="img" aria-label="Terminé" style={{ position: "absolute", right: 8, top: 8, width: 26, height: 26, background: T.success, color: T.onSuccess, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}>
-            <Check size={18} />
-          </span>
-        )}
-        {g.console && (
-          <span className="rounded-full px-2" style={{ position: "absolute", left: 8, bottom: 8, fontSize: 11, lineHeight: "20px", fontWeight: 600, background: "rgba(0,0,0,0.72)", color: "#fff" }}>
-            {g.console}
-          </span>
-        )}
-      </span>
-      <span style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 500, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
-        {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(g);
+      }}
+      role="checkbox"
+      aria-checked={playing ? "mixed" : done}
+      aria-label={`${g.name} : ${label.toLowerCase()}`}
+      title={desktop ? `${label} · cliquer pour ${done ? "décocher" : "marquer terminé"}` : undefined}
+      className="done-check shrink-0 flex items-end justify-end"
+      style={{ width: hit, height: hit, padding: inset, boxSizing: "border-box", pointerEvents: "auto", alignItems: inset ? undefined : "center", justifyContent: inset ? undefined : "center" }}
+    >
+      <span
+        className="shrink-0 flex items-center justify-center"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size,
+          background: done ? T.success : playing ? PLAYING : inset ? "rgba(66,66,72,0.88)" : T.surfaceContainerHighest,
+          color: done ? T.onSuccess : playing ? ON_PLAYING : inset ? "#C2C2C8" : "#A3A3AA",
+          boxShadow: inset ? "0 1px 5px rgba(0,0,0,0.45)" : "none",
+          transition: `background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}`,
+        }}
+      >
+        <Check size={17} />
       </span>
     </button>
+  );
+}
+
+const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdit, onMenu, onToggleDone }) {
+  const desktop = useContext(Desktop);
+  return (
+    <div className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
+      <button onClick={() => onEdit(g)} onContextMenu={(e) => onMenu(e, g)} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
+        <span className="relative block w-full">
+          <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
+          {g.console && (
+            <span className="rounded-full px-2.5" style={{ position: "absolute", left: 8, bottom: 8, fontSize: 11, lineHeight: "24px", fontWeight: 600, background: "rgba(0,0,0,0.72)", color: "#fff" }}>
+              {g.console}
+            </span>
+          )}
+        </span>
+        <span style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 500, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
+          {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
+        </span>
+      </button>
+      <span className="flex items-end justify-end" style={{ position: "absolute", left: 0, right: 0, top: 0, aspectRatio: "3 / 4", pointerEvents: "none" }}>
+        <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} inset={8} />
+      </span>
+    </div>
   );
 });
 
 // Choix de la jaquette dans la feuille de modification
 function CoverPicker({ name, cover, onPick, T }) {
+  const desktop = useContext(Desktop);
   const [results, setResults] = useState(null);
   const [message, setMessage] = useState("");
   const fileRef = useRef(null);
@@ -1337,7 +1563,7 @@ function CoverPicker({ name, cover, onPick, T }) {
         </div>
         <div className="flex flex-col items-start min-w-0" style={{ gap: 2 }}>
           {actions.map(([icon, label, go]) => (
-            <button key={label} onClick={go} className="m3-btn flex items-center gap-2 rounded-full px-3" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
+            <button key={label} onClick={go} className="m3-btn flex items-center gap-2 px-3" style={{ height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, fontSize: desktop ? 13 : 14, fontWeight: desktop ? 500 : 600, color: T.primary }}>
               {icon}
               {label}
             </button>
@@ -1347,7 +1573,7 @@ function CoverPicker({ name, cover, onPick, T }) {
       </div>
       {message && <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{message}</span>}
       {results && results.length > 0 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto" style={{ margin: "0 -24px", padding: "0 24px" }}>
+        <div className={desktop ? "flex flex-wrap" : "no-scrollbar flex gap-2 overflow-x-auto"} style={desktop ? { gap: 4 } : { margin: "0 -24px", padding: "0 24px" }}>
           {results.map((x) => (
             <button key={x.ref} onClick={() => onPick(x.ref)} aria-label={`Choisir ${x.title}`} className="press shrink-0 rounded-xl" style={{ width: 76, padding: 3, border: `2px solid ${cover === x.ref ? T.primary : "transparent"}` }}>
               <Cover src={x.src} T={T} radius={8} icon={20} />
@@ -1359,35 +1585,43 @@ function CoverPicker({ name, cover, onPick, T }) {
   );
 }
 
-const CollectionRow = memo(function CollectionRow({ g, done, letter, first, last, T, query, onEdit }) {
+const CollectionRow = memo(function CollectionRow({ g, status, letter, first, last, T, query, onEdit, onMenu, onToggleDone }) {
+  const desktop = useContext(Desktop);
   const Icon = g.format === "Démat" ? CloudDownload : Disc3;
   return (
     <div className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0 }}>
       <span className="shrink-0 flex items-center justify-center" style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
         {letter}
       </span>
+      <div className="flex-1 min-w-0 flex items-center" style={{ background: T.surfaceContainer, paddingRight: desktop ? 6 : 4, borderRadius: groupShape(desktop, first, last) }}>
       <button
         onClick={() => onEdit(g)}
+        onContextMenu={(e) => onMenu(e, g)}
         className="m3-btn flex-1 min-w-0 flex items-center text-left"
-        style={{ minHeight: 72, gap: 14, padding: "8px 14px 8px 10px", background: T.surfaceContainer, color: T.onSurface, borderRadius: `${first ? "24px 24px" : "6px 6px"} ${last ? "24px 24px" : "6px 6px"}` }}
+        style={{ minHeight: desktop ? 46 : 72, gap: desktop ? 12 : 14, padding: desktop ? "4px 14px 4px 8px" : "8px 14px 8px 10px", color: T.onSurface, borderRadius: "inherit" }}
       >
-        <span className="shrink-0" style={{ width: 42 }}>
-          <Cover cover={g.cover} T={T} radius={10} icon={18} />
+        <span className="shrink-0" style={{ width: desktop ? 28 : 42 }}>
+          <Cover cover={g.cover} T={T} radius={desktop ? 5 : 10} icon={desktop ? 14 : 18} />
         </span>
         <span className="flex flex-col flex-1 min-w-0">
-          <span style={{ fontSize: 16, lineHeight: "22px", overflowWrap: "anywhere" }}>
+          <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", overflowWrap: "anywhere" }}>
             {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
           </span>
           {g.note && <span style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.note}</span>}
         </span>
-        {done && <Check size={20} color={T.success} className="shrink-0" role="img" aria-label="Terminé" />}
-        <Icon size={18} color={T.onSurfaceVariant} className="shrink-0" role="img" aria-label={g.format} />
+        {desktop ? (
+          <span className="shrink-0" style={{ width: 80, fontSize: 12, color: T.onSurfaceVariant }}>{g.format}</span>
+        ) : (
+          <Icon size={18} color={T.onSurfaceVariant} className="shrink-0" role="img" aria-label={g.format} />
+        )}
         {g.console && (
-          <span className="shrink-0 rounded-md px-1.5" style={{ fontSize: 11, lineHeight: "20px", fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurfaceVariant }}>
+          <span className="shrink-0 rounded-full px-2 text-center" style={{ width: desktop ? 62 : undefined, boxSizing: "border-box", fontSize: 11, lineHeight: "20px", fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurfaceVariant }}>
             {g.console}
           </span>
         )}
       </button>
+      <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} />
+      </div>
     </div>
   );
 });
@@ -1395,7 +1629,167 @@ const CollectionRow = memo(function CollectionRow({ g, done, letter, first, last
 const groupRank = (n) => ["PS4/PS5", "DS/3DS", "GOG"].indexOf(n) + 1 || 99;
 const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpperCase() : "#");
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, onEdit, onImport, onSettings, grid, onToggleGrid, finished, onAdd }) {
+// Téléphone : les trois statuts (compteur et filtre à la fois), et le tirage au sort
+function StatusTiles({ T, counts, value, onPick, onRandom }) {
+  const look = { todo: ["#DAD7DE", "#1D1B20"], playing: [PLAYING, ON_PLAYING], done: [T.success, T.onSuccess] };
+  const base = { height: 60, gap: 2, fontSize: 12, lineHeight: "16px", fontWeight: 600 };
+  return (
+    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, padding: "2px 16px 14px" }}>
+      {counts.map(([st, n]) => {
+        const on = st === value;
+        const [bg, fg] = look[st];
+        return (
+          <button key={st} onClick={() => onPick(st)} aria-pressed={on} aria-label={`${STATUS_LABEL[st]} : ${n}`} className="m3-btn morph flex flex-col items-center justify-center" style={{ ...base, borderRadius: 30, background: on ? bg : T.surfaceContainer, color: on ? fg : T.onSurfaceVariant }}>
+            <span className="flex items-center" style={{ gap: 6, fontSize: 18, lineHeight: "22px", fontWeight: 700, color: on ? fg : T.onSurface, fontVariantNumeric: "tabular-nums" }}>
+              {!on && <span style={{ width: 8, height: 8, borderRadius: 4, background: st === "todo" ? "#8E8B94" : bg }} />}
+              {n}
+            </span>
+            {STATUS_LABEL[st]}
+          </button>
+        );
+      })}
+      <button onClick={onRandom} aria-label="Je joue à quoi ?" className="m3-btn morph flex flex-col items-center justify-center" style={{ ...base, borderRadius: 30, background: T.primaryContainer, color: T.onPrimaryContainer }}>
+        <Dices size={22} />
+        Au hasard
+      </button>
+    </div>
+  );
+}
+
+// « Je joue à quoi ? » : pioche parmi les jeux possédés et pas terminés
+function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
+  const desktop = useContext(Desktop);
+  const pool = useMemo(() => items.filter((g) => statuses.get(g.id) !== "done"), [items, statuses]);
+  const groups = useMemo(() => {
+    const count = new Map();
+    pool.forEach((g) => count.set(consoleGroup(g.console), (count.get(consoleGroup(g.console)) || 0) + 1));
+    return [...count].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
+  }, [pool]);
+  const [group, setGroup] = useState(() => (groups.some(([n]) => n === startGroup) ? startGroup : null));
+  const seen = useRef(new Set());
+  const draw = (grp, current) => {
+    const all = pool.filter((g) => !grp || consoleGroup(g.console) === grp);
+    let left = all.filter((g) => !seen.current.has(g.id));
+    if (!left.length) {
+      // Tout est passé : on recommence, sans retomber sur le même
+      all.forEach((g) => seen.current.delete(g.id));
+      left = all.length > 1 ? all.filter((g) => g.id !== current) : all;
+    }
+    const g = left[Math.floor(Math.random() * left.length)];
+    if (g) seen.current.add(g.id);
+    return g ? g.id : null;
+  };
+  const [turn, setTurn] = useState(() => ({ id: draw(group), n: 0 }));
+  const game = pool.find((g) => g.id === turn.id);
+  const size = group ? (groups.find(([n]) => n === group) || [0, 0])[1] : pool.length;
+  const again = () => {
+    if (size < 2) return;
+    buzz("light");
+    setTurn((t) => ({ id: draw(group, t.id), n: t.n + 1 }));
+  };
+  const pickGroup = (v) => {
+    setGroup(v);
+    if (!game || (v && consoleGroup(game.console) !== v)) setTurn((t) => ({ id: draw(v, t.id), n: t.n + 1 }));
+  };
+  const againRef = useRef(null);
+  againRef.current = again;
+  useEffect(() => {
+    if (game && game.cover) loadCovers([game.cover]);
+  }, [game]);
+  useEffect(() => {
+    if (!desktop) return;
+    const f = (e) => {
+      if (e.key !== "ArrowRight") return;
+      e.preventDefault();
+      againRef.current();
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, [desktop]);
+  const touch = useRef(null);
+  if (!game) {
+    return (
+      <div className="flex flex-col items-center text-center" style={{ gap: 10, padding: desktop ? "16px 24px 4px" : "24px 24px 8px" }}>
+        <Sparkles size={desktop ? 32 : 40} color={T.success} />
+        <span style={{ fontSize: desktop ? 15 : 20, fontWeight: 700 }}>Tu as tout terminé</span>
+        <span style={{ fontSize: desktop ? 13 : 14, color: T.onSurfaceVariant }}>Il ne reste aucun jeu à finir dans ta collection.</span>
+        <Btn T={T} kind="tonal" onClick={onClose} style={{ marginTop: 8 }}>Fermer</Btn>
+      </div>
+    );
+  }
+  const playing = statuses.get(game.id) === "playing";
+  const filterRow = groups.length > 1 && (
+    <div className="no-scrollbar overflow-x-auto" style={desktop ? undefined : { margin: "0 -24px", padding: "0 24px" }}>
+      <ButtonGroup T={T} value={group} onPick={pickGroup} options={[[null, "Tous", desktop ? undefined : pool.length], ...groups.map(([name, n]) => [name, name, desktop ? undefined : n])]} />
+    </div>
+  );
+  const cover = (
+    <div key={turn.n} style={{ width: desktop ? 168 : "min(56vw, 30vh)", maxWidth: 240, flexShrink: 0, animation: `pickIn ${desktop ? 260 : 460}ms ${desktop ? EASE : SPRING}` }}>
+      <Cover key={game.id} cover={game.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={48} />
+    </div>
+  );
+  const facts = [game.console, game.format].filter(Boolean).join(" · ");
+  const state = playing && <span style={{ color: PLAYING, fontWeight: 600 }}>Déjà en cours</span>;
+  const go = playing ? onClose : () => onPlay(game);
+  if (desktop) {
+    return (
+      <div className="flex flex-col" style={{ gap: 14, padding: "8px 24px 0" }}>
+        <SheetTitle>Je joue à quoi ?</SheetTitle>
+        {filterRow}
+        <div className="flex" style={{ gap: 20 }}>
+          {cover}
+          <div className="flex-1 min-w-0 flex flex-col" style={{ gap: 4, paddingTop: 4 }}>
+            <span aria-live="polite" style={{ fontSize: 19, lineHeight: "25px", fontWeight: 700, overflowWrap: "anywhere" }}>{game.name}</span>
+            <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{facts}</span>
+            {state && <span style={{ fontSize: 13 }}>{state}</span>}
+            {game.note && <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant, marginTop: 6 }}>{game.note}</span>}
+          </div>
+        </div>
+        <div className="flex items-center" style={{ gap: 8, paddingTop: 4 }}>
+          <Btn T={T} onClick={onClose}>Fermer</Btn>
+          <span className="flex-1" />
+          <Btn T={T} onClick={again} disabled={size < 2}>
+            Un autre
+            <span style={{ opacity: 0.6 }}>→</span>
+          </Btn>
+          <Btn T={T} kind="primary" autoFocus onClick={go}>{playing ? "Je continue" : "J'y joue"}</Btn>
+        </div>
+      </div>
+    );
+  }
+  const big = { height: 56, borderRadius: 28, fontSize: 16, flex: "1 1 0", padding: 0 };
+  return (
+    <div className="flex flex-col" style={{ gap: 16, padding: "8px 24px 0" }}>
+      <SheetTitle>Je joue à quoi ?</SheetTitle>
+      {filterRow}
+      <div
+        className="flex flex-col items-center text-center"
+        style={{ gap: 4, padding: "4px 0", touchAction: "pan-y" }}
+        onTouchStart={(e) => (touch.current = [e.touches[0].clientX, e.touches[0].clientY])}
+        onTouchEnd={(e) => {
+          const from = touch.current;
+          touch.current = null;
+          if (!from) return;
+          const dx = e.changedTouches[0].clientX - from[0];
+          if (Math.abs(dx) > 56 && Math.abs(dx) > 1.5 * Math.abs(e.changedTouches[0].clientY - from[1])) again();
+        }}
+      >
+        {cover}
+        <span className="flex items-center justify-center" aria-live="polite" style={{ minHeight: 60, marginTop: 10, fontSize: 22, lineHeight: "28px", fontWeight: 700, overflowWrap: "anywhere" }}>{game.name}</span>
+        <span style={{ fontSize: 14, color: T.onSurfaceVariant }}>
+          {facts}
+          {state && <> · {state}</>}
+        </span>
+      </div>
+      <div className="flex" style={{ gap: 8 }}>
+        <Btn T={T} kind="tonal" onClick={again} disabled={size < 2} icon={<Dices size={22} />} style={big}>Un autre</Btn>
+        <Btn T={T} kind="primary" onClick={go} icon={<Play size={22} />} style={big}>{playing ? "Je continue" : "J'y joue"}</Btn>
+      </div>
+    </div>
+  );
+}
+
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone }) {
   const desktop = useContext(Desktop);
   const dq = useDeferredValue(query);
   const sorted = useMemo(
@@ -1409,21 +1803,27 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
     const q = searchForms(dq);
     return sorted.filter((x) => matchesGame(x.forms, q));
   }, [sorted, dq]);
+  const statusOf = (x) => statuses.get(x.g.id) || "todo";
+  // Chaque filtre compte en tenant compte de l'autre
   const groups = useMemo(() => {
     const count = new Map();
     sorted.forEach((x) => count.set(x.group, 0));
-    found.forEach((x) => count.set(x.group, count.get(x.group) + 1));
+    found.forEach((x) => (!status || statusOf(x) === status) && count.set(x.group, count.get(x.group) + 1));
     return [...count].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
-  }, [sorted, found]);
+  }, [sorted, found, status, statuses]);
   const active = groups.some(([n]) => n === filter) ? filter : null;
-  const shown = active ? found.filter((x) => x.group === active) : found;
+  const inGroup = active ? found.filter((x) => x.group === active) : found;
+  const shown = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
+  const statusCounts = ORDER.map((st) => [st, inGroup.filter((x) => statusOf(x) === st).length]);
+  const pickStatus = (st) => setStatus(st === status ? null : st);
+  const scope = [active, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
   let prev = "";
   return (
     <div>
       <ScreenHeader
         T={T}
         title="Collection"
-        sub={items.length > 0 ? (desktop && (active || dq.trim()) ? `${active ? `${active} · ` : ""}${shown.length} ${shown.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}`) : null}
+        sub={items.length > 0 ? (desktop && (scope || dq.trim()) ? `${scope ? `${scope} · ` : ""}${shown.length} ${shown.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}`) : null}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
@@ -1448,47 +1848,55 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         }
       >
         {groups.length > 0 && (
-          <div className="no-scrollbar overflow-x-auto" style={{ padding: "0 16px 12px" }}>
+          <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12 }}>
             <ButtonGroup
               T={T}
               value={active}
               onPick={(v) => setFilter(v === active ? null : v)}
-              options={[[null, "Tous", found.length], ...groups.map(([name, n]) => [name, name, n])]}
+              options={[[null, "Tous", groups.reduce((t, [, n]) => t + n, 0)], ...groups.map(([name, n]) => [name, name, n])]}
             />
+            {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
           </div>
         )}
       </ScreenHeader>
+      {!desktop && items.length > 0 && <StatusTiles T={T} counts={statusCounts} value={status} onPick={pickStatus} onRandom={onPick} />}
 
       <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? `12px 24px 40px ${grid ? 24 : 8}px` : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
             <span style={{ fontSize: 18, fontWeight: 600 }}>Aucun jeu dans ta collection</span>
-            <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>Ajoute tes jeux avec le bouton +, ou importe un fichier.</span>
-            <button onClick={onImport} className="m3-btn press rounded-full px-6" style={{ height: 48, marginTop: 8, fontSize: 15, fontWeight: 600, background: T.primary, color: T.onPrimary }}>
+            <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>{desktop ? "Ajoute tes jeux, ou dépose ici une sauvegarde de Rota." : "Ajoute tes jeux avec le bouton +, ou importe un fichier."}</span>
+            <Btn T={T} kind="primary" onClick={onImport} style={desktop ? { marginTop: 4 } : { height: 48, marginTop: 8, fontSize: 15, borderRadius: 24 }}>
               Importer un fichier
-            </button>
+            </Btn>
           </div>
         )}
-        {items.length > 0 && shown.length === 0 && (
+        {items.length > 0 && shown.length === 0 && inGroup.length > 0 && (
+          <div className="flex flex-col items-center text-center" style={{ gap: 14, padding: "40px 16px", fontSize: 14, color: T.onSurfaceVariant }}>
+            {dq.trim() ? `Tu l'as, mais pas dans « ${STATUS_LABEL[status]} ».` : { todo: "Plus rien à faire ici.", playing: "Aucun jeu en cours.", done: "Aucun jeu terminé pour l'instant." }[status]}
+            <Btn T={T} kind="tonal" onClick={() => setStatus(null)}>{dq.trim() ? "Le voir" : "Voir tous les jeux"}</Btn>
+          </div>
+        )}
+        {items.length > 0 && inGroup.length === 0 && (
           <p className="text-center" style={{ fontSize: 14, color: T.onSurfaceVariant, padding: "40px 16px" }}>
-            Tu ne l'as pas{active ? ` sur ${active}` : ""}. Appuie sur + pour l'ajouter.
+            Tu ne l'as pas{active ? ` sur ${active}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}
           </p>
         )}
         {grid ? (
           <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(30%, ${desktop ? 158 : 150}px), 1fr))`, gap: desktop ? "20px 16px" : "16px 10px" }}>
             {shown.map(({ g }) => (
-              <CollectionTile key={g.id} g={g} done={finished.has(g.id)} T={T} query={dq} onEdit={onEdit} />
+              <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} />
             ))}
           </div>
         ) : (
-        <div className="mx-auto max-w-2xl flex flex-col" style={{ gap: 2 }}>
+        <div className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
           {shown.map(({ g, forms }, i) => {
             const l = letterOf(forms);
             const first = l !== prev;
             prev = l;
             const last = i === shown.length - 1 || letterOf(shown[i + 1].forms) !== l;
-            return <CollectionRow key={g.id} g={g} done={finished.has(g.id)} letter={first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} />;
+            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} />;
           })}
         </div>
         )}
@@ -1498,12 +1906,14 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
 }
 
 // Ajout (un jeu, ou une liste collée) et modification
-function CollectionSheet({ initial, items, consoles, T, onSave, onDelete, onClose }) {
+function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onSave, onDelete, onClose }) {
+  const desktop = useContext(Desktop);
   const editing = !!initial.id;
   const [name, setName] = useState(initial.name || "");
   const [cons, setCons] = useState(initial.console || "");
   const [format, setFormat] = useState(initial.format || "Physique");
   const [note, setNote] = useState(initial.note || "");
+  const [status, setGameStatus] = useState(savedStatus || "todo");
   const [cover, setCover] = useState(initial.cover);
   useEffect(() => {
     if (cover) loadCovers([cover]);
@@ -1513,27 +1923,33 @@ function CollectionSheet({ initial, items, consoles, T, onSave, onDelete, onClos
   const owned = items.filter((g) => g.id !== initial.id && wanted.has(searchForms(g.name).digits));
   const pick = (label, options, value, set) => (
     <>
-      <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>{label}</span>
+      <FieldLabel T={T}>{label}</FieldLabel>
       <PlatformChips value={value} onPick={set} T={T} presets={options} />
     </>
   );
+  const ready = names.length > 0 && !!cons;
+  const save = () => ready && onSave({ id: initial.id, from: initial.from, names, console: cons, format, note: note.trim() || undefined, cover, status });
   return (
     <div className="flex flex-col gap-3 px-6 pt-2">
-      <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4 }}>{editing ? "Modifier le jeu" : "Ajouter à la collection"}</span>
+      <SheetTitle>{editing ? "Modifier le jeu" : "Ajouter à la collection"}</SheetTitle>
       {editing ? (
         <>
           <CoverPicker name={name} cover={cover} onPick={setCover} T={T} />
-          <Field value={name} onChange={setName} placeholder="Nom" T={T} />
+          <Field value={name} onChange={setName} placeholder="Nom" T={T} autoFocus={!!desktop} onEnter={save} />
         </>
       ) : (
         <textarea
           value={name}
           onChange={(e) => setName(e.target.value)}
-          rows={3}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+          }}
+          autoFocus={!!desktop}
+          rows={desktop ? 4 : 3}
           placeholder={"Nom du jeu\n(ou colle une liste, un jeu par ligne)"}
           aria-label="Jeux à ajouter"
-          className="rounded-2xl px-4 py-3 outline-none"
-          style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: 16, lineHeight: "24px", resize: "none" }}
+          className={desktop ? "px-2.5 py-2 outline-none" : "px-5 py-3 outline-none"}
+          style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: desktop ? 13 : 16, lineHeight: desktop ? "19px" : "24px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, resize: desktop ? "vertical" : "none" }}
         />
       )}
       {owned.length > 0 && (
@@ -1542,34 +1958,28 @@ function CollectionSheet({ initial, items, consoles, T, onSave, onDelete, onClos
           {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
         </span>
       )}
+      {editing && <ButtonGroup options={ORDER.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} fill />}
       {pick("Console", consoles, cons, setCons)}
       {pick("Format", FORMATS, format, (v) => v && setFormat(v))}
-      {editing && <Field icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />} value={note} onChange={setNote} placeholder="Note (ex. : prêté à un ami)" T={T} />}
+      {editing && <Field icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />} value={note} onChange={setNote} placeholder="Note (ex. : prêté à un ami)" T={T} onEnter={save} />}
       <div className="flex items-center gap-2 pt-3">
         {editing && (
-          <button onClick={() => onDelete(initial)} className="m3-btn rounded-full px-4" style={{ height: 40, marginLeft: -16, fontSize: 14, fontWeight: 600, color: T.danger }}>
+          <Btn T={T} kind="danger" onClick={() => onDelete(initial)} style={desktop ? undefined : { marginLeft: -16 }}>
             Supprimer
-          </button>
+          </Btn>
         )}
         <span className="flex-1" />
-        <button onClick={onClose} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
-          Annuler
-        </button>
-        <button
-          onClick={() => onSave({ id: initial.id, from: initial.from, names, console: cons, format, note: note.trim() || undefined, cover })}
-          disabled={!names.length || !cons}
-          className="m3-btn press rounded-full px-6"
-          style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary, opacity: names.length && cons ? 1 : 0.4 }}
-        >
+        <Btn T={T} onClick={onClose}>Annuler</Btn>
+        <Btn T={T} kind="primary" onClick={save} disabled={!ready}>
           {editing ? "Enregistrer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
-        </button>
+        </Btn>
       </div>
     </div>
   );
 }
 
 // Grand titre qui défile, puis barre de recherche qui reste en haut
-function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, children }) {
+function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, addIcon, children }) {
   const desktop = useContext(Desktop);
   const width = wide ? "max-w-5xl" : "max-w-md";
   if (desktop) {
@@ -1591,7 +2001,7 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
         <h1 className="m-0 truncate" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
         {sub && <span className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
         <span className="flex-1" />
-        <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: 9, background: T.surfaceContainerHigh }}>
+        <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: SHAPE.mac, background: T.surfaceContainerHigh }}>
           <Search size={18} color={T.onSurfaceVariant} className="shrink-0" />
           <input
             data-fixed-field
@@ -1612,8 +2022,8 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
           )}
         </div>
         {actions}
-        <button onClick={onAdd} className="m3-btn flex items-center shrink-0" style={{ height: 34, gap: 6, padding: "0 14px 0 10px", borderRadius: 9, background: T.primary, color: T.onPrimary, fontSize: 14, fontWeight: 600 }}>
-          <Plus size={18} />
+        <button onClick={onAdd} className="m3-btn flex items-center shrink-0" style={{ height: 34, gap: 6, padding: "0 14px 0 10px", borderRadius: SHAPE.mac, background: T.primary, color: T.onPrimary, fontSize: 14, fontWeight: 600 }}>
+          {addIcon || <Plus size={18} />}
           {addLabel}
         </button>
       </div>
@@ -1665,12 +2075,32 @@ const frosted = (T, on) => ({
 
 // Groupe de boutons reliés : le bouton choisi devient une pilule
 function ButtonGroup({ options, value, onPick, T, fill }) {
+  const desktop = useContext(Desktop);
+  if (desktop) {
+    return (
+      <div className="flex" style={{ gap: 2, padding: 2, borderRadius: 8, background: "rgba(0,0,0,0.24)", width: fill ? "100%" : "max-content", boxSizing: "border-box" }}>
+        {options.map(([key, label, n]) => {
+          const on = key === value;
+          return (
+            <button
+              key={label}
+              onClick={() => onPick(key)}
+              aria-pressed={on}
+              className={`side-item flex items-center justify-center ${fill ? "flex-1 min-w-0" : "shrink-0"}`}
+              style={{ height: 26, gap: 5, padding: "0 12px", borderRadius: 6, fontSize: 13, fontWeight: on ? 600 : 500, color: T.onSurface, background: on ? T.outlineVariant : undefined, boxShadow: on ? "0 1px 3px rgba(0,0,0,0.3)" : "none" }}
+            >
+              {label}
+              {n !== undefined && <span style={{ opacity: 0.6, fontWeight: 400, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
-    <div className="flex" style={{ gap: 2, width: fill ? "100%" : "max-content" }}>
-      {options.map(([key, label, n], i) => {
+    <div className="flex" style={{ gap: 6, width: fill ? "100%" : "max-content" }}>
+      {options.map(([key, label, n]) => {
         const on = key === value;
-        const left = on || i === 0 ? 20 : 8;
-        const right = on || i === options.length - 1 ? 20 : 8;
         return (
           <button
             key={label}
@@ -1683,7 +2113,7 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
               padding: fill ? "0 6px" : "0 14px",
               fontSize: 14,
               fontWeight: 600,
-              borderRadius: `${left}px ${right}px ${right}px ${left}px`,
+              borderRadius: 20,
               background: on ? T.primary : T.surfaceContainerHigh,
               color: on ? T.onPrimary : T.onSurface,
             }}
@@ -1698,7 +2128,7 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
 }
 
 // Barre latérale des grands écrans
-function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
+function Sidebar({ T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
   const item = (key, Icon, label, n, on, go, sub) => (
     <button
       key={key}
@@ -1707,7 +2137,7 @@ function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollec
       aria-label={rail ? label : undefined}
       title={rail ? (n !== null && n !== undefined ? `${label} · ${n}` : label) : undefined}
       className={`side-item w-full shrink-0 flex items-center text-left ${rail ? "justify-center" : ""}`}
-      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 40px" : "0 10px", borderRadius: rail ? 10 : 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
+      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 40px" : "0 10px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
     >
       {Icon && <Icon size={rail ? 22 : 20} color={on ? T.onPrimaryContainer : T.primary} />}
       {!rail && <span className="flex-1 min-w-0 truncate">{label}</span>}
@@ -1744,11 +2174,23 @@ function Sidebar({ T, view, filter, groups, total, stats, missingCount, onCollec
           <div className="shrink-0" style={{ height: 6 }} />
         </>
       )}
-      {item("c", Library, "Collection", total, inCollection && !filter, () => onCollection(null))}
+      {item("c", Library, "Collection", total, inCollection && !filter && !status, () => onCollection(null))}
       {!rail && groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), true))}
+      {!rail && total > 0 && <div style={{ height: 6 }} />}
+      {!rail && total > 0 && statusCounts.map(([st, n]) => {
+        const on = inCollection && status === st;
+        return (
+          <button key={st} onClick={() => onStatus(on ? null : st)} aria-pressed={on} className="side-item w-full shrink-0 flex items-center text-left" style={{ height: 34, gap: 10, padding: "0 10px 0 15px", borderRadius: 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.surfaceContainerHighest : undefined }}>
+            <span className="shrink-0" style={{ width: 10, height: 10, borderRadius: 5, background: { todo: "#8E8B94", playing: PLAYING, done: T.success }[st] }} />
+            <span className="flex-1" style={{ paddingLeft: 5 }}>{STATUS_LABEL[st]}</span>
+            <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
+          </button>
+        );
+      })}
       <div style={{ height: 10 }} />
       {item("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
       {missingCount > 0 && item("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
+      {total > 0 && item("r", Dices, "Je joue à quoi ?", null, false, onPick)}
       <span className="flex-1" />
       {!rail && sync && <span className="truncate" style={{ fontSize: 12, color: T.onSurfaceVariant, padding: "4px 10px" }}>{sync}</span>}
       {item("s", Settings, "Paramètres", null, view === "settings", onSettings)}
@@ -1787,7 +2229,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
               onClick={() => onTab(key)}
               aria-current={on ? "page" : undefined}
               className="m3-btn morph flex items-center"
-              style={{ height: 48, gap: 8, padding: "0 16px", borderRadius: on ? 24 : 16, fontSize: 14, fontWeight: 600, background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : T.onSurfaceVariant }}
+              style={{ height: 48, gap: 8, padding: "0 16px", borderRadius: 24, fontSize: 14, fontWeight: 600, background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : T.onSurfaceVariant }}
             >
               <Icon size={20} />
               {label}
@@ -1801,7 +2243,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
           onClick={onAdd}
           aria-label={addLabel}
           className="m3-btn morph shrink-0 flex items-center justify-center"
-          style={{ width: NAV_H, height: NAV_H, borderRadius: 22, pointerEvents: "auto", background: T.primary, color: T.onPrimary, boxShadow: "0 6px 20px rgba(0,0,0,0.45)", animation: `fabIn 420ms ${SPRING}` }}
+          style={{ width: NAV_H, height: NAV_H, borderRadius: NAV_H / 2, pointerEvents: "auto", background: T.primary, color: T.onPrimary, boxShadow: "0 6px 20px rgba(0,0,0,0.45)", animation: `fabIn 420ms ${SPRING}` }}
         >
           <Plus size={28} />
         </button>
@@ -1818,7 +2260,7 @@ function IconBtn({ onClick, label, T, children, size = 48 }) {
       aria-label={label}
       title={desktop ? label : undefined}
       className="m3-btn shrink-0 flex items-center justify-center"
-      style={{ width: desktop ? 34 : size, height: desktop ? 34 : size, borderRadius: desktop ? 9 : 999, color: T.onSurfaceVariant }}
+      style={{ width: desktop ? 34 : size, height: desktop ? 34 : size, borderRadius: desktop ? SHAPE.mac : 999, color: T.onSurfaceVariant }}
     >
       {children}
     </button>
@@ -1854,6 +2296,8 @@ export default function App() {
   const [collectionLoaded, setCollectionLoaded] = useState(false);
   const [collectionQuery, setCollectionQuery] = useState("");
   const [collectionFilter, setCollectionFilter] = useState(null);
+  const [collectionStatus, setCollectionStatus] = useState(null);
+  const [playPicker, setPlayPicker] = useState(false);
   const [collectionSheet, setCollectionSheet] = useState(null);
   const [collectionGrid, setCollectionGrid] = useState(true);
   const [showMissing, setShowMissing] = useState(false);
@@ -2291,16 +2735,21 @@ export default function App() {
   // --- Geste retour Android : ferme d'abord ce qui est ouvert, puis revient à l'accueil ---
   const backRef = useRef(null);
   backRef.current = () => {
+    if (menu) return setMenu(null), true;
     if (collectionSheet) return setCollectionSheet(null), true;
+    if (playPicker) return setPlayPicker(false), true;
     if (showMissing) return setShowMissing(false), true;
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
     if (randomPick) return setRandomPick(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (swipeOpenId) return setSwipeOpenId(null), true;
-    if (view === "settings") return closeSettings(), true;
+    if (view === "settings") {
+      if (settingsQuery) return setSettingsQuery(""), true;
+      return closeSettings(), true;
+    }
     if (view === "collection") {
-      if (collectionQuery || collectionFilter) return setCollectionQuery(""), setCollectionFilter(null), true;
+      if (collectionQuery || collectionFilter || collectionStatus) return setCollectionQuery(""), setCollectionFilter(null), setCollectionStatus(null), true;
       return false;
     }
     if (searchQuery) return setSearchQuery(""), true;
@@ -2336,16 +2785,141 @@ export default function App() {
     store.set("rota-tab", key);
   }
 
+  // --- Clic droit ---
+  const [menu, setMenu] = useState(null);
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [dropping, setDropping] = useState(false);
+  function openMenu(e, items) {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY, items });
+  }
+  function setStatus(fid, gid, status) {
+    const list = franchisesRef.current;
+    const next = list.map((f) => (f.id !== fid ? f : { ...f, games: f.games.map((g) => (g.id === gid ? withStatus(g, status) : g)) }));
+    persist(next);
+    celebrateIfDone(list, next, fid);
+  }
+  function menuGame(e, fid, g) {
+    openMenu(e, [
+      ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: g.status === st, go: () => setStatus(fid, g.id, st) })),
+      "-",
+      ...(g.link ? [{ label: "Ouvrir le lien", go: () => openLink(g.link) }] : []),
+      { label: "Modifier…", go: () => openEditGame(fid, g) },
+      { label: "Dupliquer", go: () => duplicateGame(fid, g.id) },
+      "-",
+      { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "game", franchiseId: fid, gameId: g.id, label: g.name }) },
+    ]);
+  }
+  function menuFranchise(e, f) {
+    openMenu(e, [
+      { label: "Modifier…", go: () => openRename(f) },
+      { label: f.paused ? "Reprendre" : "Mettre en pause", go: () => togglePause(f.id) },
+      { label: "Dupliquer", go: () => duplicateFranchise(f) },
+      "-",
+      { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }) },
+    ]);
+  }
+  const tileMenuRef = useRef(null);
+  tileMenuRef.current = (e, g) => {
+    if (!desktop) return;
+    openMenu(e, [
+      ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: links.statuses.get(g.id) === st, go: () => setOwnedStatus(g.id, st) })),
+      "-",
+      { label: "Modifier…", go: () => setCollectionSheet({ ...g, key: g.id }) },
+      ...FORMATS.map((x) => ({ label: x, on: g.format === x, go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? { ...c, format: x } : c))) })),
+      "-",
+      { label: "Copier le nom", go: () => navigator.clipboard && navigator.clipboard.writeText(g.name).catch(() => {}) },
+      "-",
+      { label: "Supprimer", danger: true, go: () => deleteFromCollection(g) },
+    ]);
+  };
+  // Statut d'un jeu de la collection : passe aussi à la licence quand un seul jeu y correspond
+  function setOwnedStatus(id, status) {
+    if (links.statuses.get(id) === status) return;
+    const linked = links.linked.get(id) || [];
+    if (linked.length === 1) setStatus(linked[0].fid, linked[0].gid, status);
+    persistCollection(collectionRef.current.map((c) => (c.id === id ? { ...c, status } : c)));
+  }
+  function openPicker() {
+    if (!collectionRef.current.length) return;
+    buzz("light");
+    setPlayPicker(true);
+  }
+  function filterStatus(st) {
+    setCollectionStatus(st);
+    window.scrollTo(0, 0);
+  }
+  function changeOwned(g, status, message) {
+    const before = collectionRef.current;
+    const licencesBefore = franchisesRef.current;
+    setOwnedStatus(g.id, status);
+    offerUndo(() => {
+      persistCollection(before);
+      persist(licencesBefore);
+    }, message);
+  }
+  const toggleDoneRef = useRef(null);
+  toggleDoneRef.current = (g) => {
+    const next = links.statuses.get(g.id) === "done" ? "todo" : "done";
+    // Avec un filtre actif le jeu quitte l'écran : on laisse de quoi revenir en arrière
+    if (collectionStatus) changeOwned(g, next, `« ${g.name} » : ${STATUS_LABEL[next].toLowerCase()}`);
+    else setOwnedStatus(g.id, next);
+    buzz("light");
+  };
+  const toggleDone = useMemo(() => (g) => toggleDoneRef.current(g), []);
+  const openTileMenu = useMemo(() => (e, g) => tileMenuRef.current(e, g), []);
+
+  // Déposer une sauvegarde dans la fenêtre l'importe
+  const dropRef = useRef(null);
+  dropRef.current = importFile;
+  useEffect(() => {
+    if (!desktop) return;
+    const files = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    const over = (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      setDropping(true);
+    };
+    const leave = (e) => !e.relatedTarget && setDropping(false);
+    const drop = (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      setDropping(false);
+      dropRef.current(e.dataTransfer.files[0]);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [desktop]);
+
   // --- Raccourcis clavier (⌘ sur Mac, Ctrl ailleurs) ---
   const keysRef = useRef(null);
   keysRef.current = (e) => {
+    const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
+    const modal = sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
     }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && view === "home" && detail && !modal && !menu && !typing) {
+      const visible = [...activeFranchises, ...(showPaused ? pausedFranchises : [])];
+      const next = visible[visible.findIndex((f) => f.id === detail.id) + (e.key === "ArrowDown" ? 1 : -1)];
+      if (!next) return;
+      e.preventDefault();
+      setSelectedFid(next.id);
+      const el = franchiseRefs.current[next.id];
+      if (el) el.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
     const k = e.key.toLowerCase();
-    const modal = sheet || collectionSheet || showMissing || showOptions || confirmDelete || randomPick;
+    if (k === "z" && (typing || !undo || !undo.restore)) return;
     const run = {
       f: () => {
         const el = document.querySelector("[data-search]");
@@ -2354,8 +2928,11 @@ export default function App() {
       n: () => (view === "home" ? openNewFranchise() : openAddSheet()),
       1: () => openTab("collection"),
       2: () => openTab("home"),
+      j: openPicker,
       ",": openSettings,
       b: toggleRail,
+      z: doUndo,
+      s: handleExport,
     }[k];
     if (!run || modal) return;
     e.preventDefault();
@@ -2369,10 +2946,11 @@ export default function App() {
   }, [desktop]);
 
   // --- Collection ---
-  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover }) {
+  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status }) {
     const before = collectionRef.current;
     if (id) {
       persistCollection(before.map((g) => (g.id === id ? { ...g, name: names[0], console: cons, format, note, cover } : g)));
+      setOwnedStatus(id, status);
     } else {
       const licencesBefore = franchisesRef.current;
       const { list, added } = mergeCollection(before, names.map((name) => ({ name, console: cons, format })));
@@ -2449,7 +3027,11 @@ export default function App() {
   }
 
   function handleImportFile(e) {
-    const file = e.target.files && e.target.files[0];
+    importFile(e.target.files && e.target.files[0]);
+    e.target.value = "";
+  }
+
+  function importFile(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -2501,7 +3083,6 @@ export default function App() {
       }
     };
     reader.readAsText(file);
-    e.target.value = "";
   }
 
   // --- Barre « Annuler » (comme Gmail) ---
@@ -2551,7 +3132,7 @@ export default function App() {
   }
 
   function addFranchise(name, color, owned = []) {
-    const games = owned.map((g) => ({ id: uid(), name: g.name, status: "todo", category: "jeux", link: null, platform: null }));
+    const games = owned.map((g) => withStatus({ id: uid(), name: g.name, category: "jeux", link: null, platform: null }, links.statuses.get(g.id) || "todo"));
     const f = { id: uid(), name, paused: false, games, color: color || undefined };
     persist([...franchisesRef.current, f]);
     setSearchQuery("");
@@ -2652,11 +3233,11 @@ export default function App() {
     const link = normalizeLink((newGameLink[fid] || "").trim());
     const platform = category === "jeux" ? (newGamePlatform[fid] || "").trim() : "";
     const newId = uid();
-    persist(
-      franchisesRef.current.map((f) =>
-        f.id === fid ? { ...f, games: [...f.games, { id: newId, name, status: "todo", category, link: link || null, platform: platform || null }] } : f
-      )
-    );
+    const licence = franchisesRef.current.find((f) => f.id === fid);
+    const copies = category === "jeux" && licence ? ownedCopies(indexCollection(collectionRef.current), licence.name, name).filter((c) => !links.linked.has(c.id)) : [];
+    const known = ["done", "playing"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
+    const game = withStatus({ id: newId, name, category, link: link || null, platform: platform || null }, known);
+    persist(franchisesRef.current.map((f) => (f.id === fid ? { ...f, games: [...f.games, game] } : f)));
     setNewGameInputs((s) => ({ ...s, [fid]: "" }));
     setNewGameLink((s) => ({ ...s, [fid]: "" }));
     setNewGamePlatform((s) => ({ ...s, [fid]: "" }));
@@ -2751,7 +3332,9 @@ export default function App() {
       window.removeEventListener("pointercancel", end);
       pendingRef.current = null;
     }
-    const timer = setTimeout(() => {
+    // À la souris, le déplacement commence dès qu'on tire ; au doigt, après un appui long
+    const mouse = desktop && e.pointerType === "mouse";
+    const start = () => {
       cleanup();
       try {
         el.setPointerCapture(pid);
@@ -2766,17 +3349,24 @@ export default function App() {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
+        document.body.classList.remove("dragging");
         dragEnd();
       };
+      if (mouse) document.body.classList.add("dragging");
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
       window.addEventListener("pointercancel", onUp);
       buzz("light");
-    }, 350);
+    };
+    const timer = mouse ? 0 : setTimeout(start, 350);
     function mv(ev) {
       if (ev.pointerId !== pid) return;
       const dx = ev.clientX - sx;
       const dy = ev.clientY - sy;
+      if (mouse) {
+        if (Math.abs(dy) > 5) start();
+        return;
+      }
       if (onSwipe && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         clearTimeout(timer);
         cleanup();
@@ -3031,6 +3621,10 @@ export default function App() {
     [franchises, collection, links]
   );
   const missingCount = missing.reduce((n, x) => n + x.games.length, 0);
+  const statusCounts = useMemo(
+    () => ORDER.map((st) => [st, collection.filter((g) => links.statuses.get(g.id) === st && (!collectionFilter || consoleGroup(g.console) === collectionFilter)).length]),
+    [collection, links, collectionFilter]
+  );
   const collectionGroups = useMemo(() => {
     const m = new Map();
     collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
@@ -3061,6 +3655,8 @@ export default function App() {
   // --- Actions stables passées aux cartes ---
   const actRef = useRef(null);
   actRef.current = {
+    menuGame,
+    menuFranchise,
     select: (fid) => {
       if (Date.now() - justDraggedRef.current < 400) return;
       setSelectedFid(fid);
@@ -3161,12 +3757,22 @@ export default function App() {
         .on-hover { opacity: 0; transition: opacity 120ms ease; }
         .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
         .desk .tile:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
-        .desk button { cursor: pointer; }
+        .done-check:active > span { transform: scale(0.82); }
+        .desk .done-check:hover > span { box-shadow: 0 0 0 2px ${T.success} !important; }
+        ${desktop ? "html { color-scheme: dark; }" : ""}
+        .desk button, .desk [role="button"], .desk .row-main { cursor: default !important; }
+        .desk .press:active, .desk .morph:active { transform: none; }
+        .desk .m3-btn:active::after { opacity: 0.14; }
+        .desk .setting-icon svg { width: 18px; height: 18px; }
+        .desk .field:focus-within, .desk textarea:focus { box-shadow: 0 0 0 3px ${glass(T.primary, 0.45)}; }
+        .desk ::selection { background: ${T.primaryContainer}; }
+        .menu-item:hover, .menu-item:focus-visible { background: var(--menu-bg); color: var(--menu-fg) !important; outline: none !important; }
+        body.dragging, body.dragging * { cursor: grabbing !important; }
         .desk button:focus-visible, .desk [role="button"]:focus-visible { outline: 2px solid ${T.primary}; outline-offset: 2px; }
         .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
         .morph:active { transform: scale(0.97); }
-        .tile .cover { transition: border-radius 360ms ${SPRING}, transform 360ms ${SPRING}; }
-        .tile:active .cover { border-radius: 32px !important; transform: scale(0.95); }
+        .tile .cover { transition: transform 360ms ${SPRING}; }
+        .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
         .swipe-layer { opacity: 0; pointer-events: none; }
         [data-dir="right"] > .swipe-status { opacity: 1; }
@@ -3180,6 +3786,7 @@ export default function App() {
         .burst { animation: burst 900ms ${EASE} forwards; opacity: 0; }
         @keyframes burst { 0% { opacity: 1; transform: translate(0,0) scale(0.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
         @keyframes snackIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+        @keyframes pickIn { from { opacity: 0; transform: ${desktop ? "translateX(18px)" : "translateX(48px) rotate(5deg) scale(0.9)"}; } to { opacity: 1; transform: none; } }
         @keyframes popIn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
         @keyframes diceRoll { 0% { transform: rotate(0deg) scale(0.5); opacity: 0.4; } 60% { transform: rotate(300deg) scale(1.15); opacity: 1; } 100% { transform: rotate(360deg) scale(1); } }
         @keyframes itemIn { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -3203,12 +3810,17 @@ export default function App() {
             setQuery={setCollectionQuery}
             filter={collectionFilter}
             setFilter={setCollectionFilter}
+            status={collectionStatus}
+            setStatus={filterStatus}
+            onPick={openPicker}
             onEdit={editCollectionItem}
             onImport={() => fileInputRef.current && fileInputRef.current.click()}
             onSettings={openSettings}
             grid={collectionGrid}
-            finished={links.finished}
+            statuses={links.statuses}
             onAdd={openAddSheet}
+            onMenu={openTileMenu}
+            onToggleDone={toggleDone}
             onToggleGrid={() => toggleSetting("rota-collection-grid", !collectionGrid, setCollectionGrid)}
           />
         </div>
@@ -3249,18 +3861,18 @@ export default function App() {
             style={desktop ? { boxSizing: "border-box", padding: "8px 24px 40px" } : { paddingBottom: `calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}
           >
             {loaded && backupReminder && !syncToken && (franchises.length > 0 || collection.length > 0) && (!lastBackup || daysSince(lastBackup) >= 30) && Date.now() > backupSnooze && (
-              <div className="flex items-center gap-3 mt-1" style={{ borderRadius: 24, background: T.surfaceContainer, padding: "10px 6px 10px 18px" }}>
+              <div className="flex items-center gap-3 mt-1" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, padding: desktop ? "6px 6px 6px 14px" : "10px 6px 10px 18px" }}>
                 <AlertCircle size={20} color={T.primary} className="shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>Pense à sauvegarder</span>
+                  <span style={{ fontSize: desktop ? 13 : 14, fontWeight: 600 }}>Pense à sauvegarder</span>
                   <span style={{ fontSize: 12, color: T.onSurfaceVariant }}>
                     {lastBackup ? `Dernière sauvegarde ${sinceLabel(lastBackup)}` : "Aucune sauvegarde pour l'instant"}
                   </span>
                 </div>
-                <button onClick={handleExport} className="m3-btn shrink-0 rounded-full px-3" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
+                <button onClick={handleExport} className="m3-btn shrink-0 px-3" style={{ height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, fontSize: desktop ? 13 : 14, fontWeight: 600, color: T.primary }}>
                   Sauvegarder
                 </button>
-                <button onClick={snoozeBackup} aria-label="Plus tard" className="m3-btn shrink-0 rounded-full flex items-center justify-center" style={{ width: 40, height: 40, color: T.onSurfaceVariant }}>
+                <button onClick={snoozeBackup} aria-label="Plus tard" title={desktop ? "Plus tard" : undefined} className="m3-btn shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, color: T.onSurfaceVariant }}>
                   <X size={18} />
                 </button>
               </div>
@@ -3270,7 +3882,7 @@ export default function App() {
               <button
                 onClick={() => setShowMissing(true)}
                 className="m3-btn morph w-full flex items-center text-left"
-                style={{ marginTop: 8, minHeight: 64, gap: 14, padding: "8px 14px 8px 12px", borderRadius: 24, background: T.surfaceContainer, color: T.onSurface }}
+                style={{ marginTop: 8, minHeight: 64, gap: 14, padding: "8px 14px 8px 12px", borderRadius: SHAPE.card, background: T.surfaceContainer, color: T.onSurface }}
               >
                 <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: T.primaryContainer, color: T.onPrimaryContainer }}>
                   <ShoppingBag size={22} />
@@ -3305,11 +3917,11 @@ export default function App() {
                         className="m3-btn shrink-0 flex flex-col"
                         style={{
                           width: desktop ? "auto" : playingItems.length === 1 ? "100%" : "min(286px, 80vw)",
-                          minHeight: desktop ? 116 : compact ? 128 : 148,
+                          minHeight: desktop ? 104 : compact ? 128 : 148,
                           boxSizing: "border-box",
-                          borderRadius: desktop ? 18 : 28,
+                          borderRadius: desktop ? SHAPE.macCard : SHAPE.card,
                           background: lc.c2,
-                          padding: desktop ? 16 : 20,
+                          padding: desktop ? 14 : 20,
                           gap: 6,
                           scrollSnapAlign: "start",
                           cursor: "pointer",
@@ -3320,7 +3932,7 @@ export default function App() {
                           <CatIcon size={16} className="shrink-0" />
                           <span className="truncate">{f.name}</span>
                         </div>
-                        <span style={{ fontSize: 20, fontWeight: 700, lineHeight: "26px", flex: "1 1 auto", overflowWrap: "anywhere" }}>{g.name}</span>
+                        <span style={{ fontSize: desktop ? 16 : 20, fontWeight: 700, lineHeight: desktop ? "22px" : "26px", flex: "1 1 auto", overflowWrap: "anywhere" }}>{g.name}</span>
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="flex-1 min-w-0" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>
                             {doneCount}/{f.games.length} · {follow ? `Ensuite : ${follow.name}` : "Dernier de la liste"}
@@ -3330,8 +3942,8 @@ export default function App() {
                               e.stopPropagation();
                               advanceFranchise(f.id, g.id);
                             }}
-                            className="m3-btn press shrink-0 flex items-center rounded-full"
-                            style={{ height: 40, padding: "0 16px", gap: 6, background: lc.accent, color: lc.on, fontSize: 14, fontWeight: 600 }}
+                            className="m3-btn press shrink-0 flex items-center"
+                            style={{ height: desktop ? 28 : 40, padding: desktop ? "0 11px 0 8px" : "0 16px", borderRadius: desktop ? SHAPE.mac : 20, gap: desktop ? 4 : 6, background: lc.accent, color: lc.on, fontSize: desktop ? 13 : 14, fontWeight: 600 }}
                           >
                             <Check size={16} strokeWidth={2.6} />
                             Terminé
@@ -3348,12 +3960,12 @@ export default function App() {
               <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
                 <img src={LOGO_DATA_URI} alt="" width={64} height={64} draggable={false} style={{ borderRadius: 18, opacity: 0.9 }} />
                 <span style={{ fontSize: 18, fontWeight: 600 }}>Aucune licence pour l'instant</span>
-                <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>Appuie sur + pour créer ta première licence.</span>
+                <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>{desktop ? `Clique sur « Nouvelle licence », ou appuie sur ${CMD}N.` : "Appuie sur + pour créer ta première licence."}</span>
               </div>
             )}
             {loaded && franchises.length > 0 && searchedCount === 0 && (
               <p className="text-center" style={{ fontSize: 14, color: T.onSurfaceVariant, padding: "40px 16px" }}>
-                Aucune licence ne correspond à « {searchQuery} ». Appuie sur + pour la créer.
+                Aucune licence ne correspond à « {searchQuery} ». {desktop ? `${CMD}N pour la créer.` : "Appuie sur + pour la créer."}
               </p>
             )}
 
@@ -3398,7 +4010,7 @@ export default function App() {
               )}
             </div>
             {detail && (
-              <div className="no-scrollbar min-w-0" style={{ position: "sticky", top: 72, maxHeight: "calc(100vh - 92px)", overflowY: "auto", borderRadius: 20 }}>
+              <div className="no-scrollbar min-w-0" style={{ position: "sticky", top: 72, maxHeight: "calc(100vh - 92px)", overflowY: "auto", borderRadius: SHAPE.macCard }}>
                 <FranchiseCard key={detail.id} {...cardProps(detail, false, "detail")} />
               </div>
             )}
@@ -3407,8 +4019,24 @@ export default function App() {
         </div>
       ) : (
         <div key="settings" style={{ animation: `viewIn 320ms ${EASE}` }}>
+          {desktop ? (
+            <ScreenHeader
+              T={T}
+              title="Paramètres"
+              sub={syncToken ? "Synchronisé avec tes autres appareils" : "Sur cet appareil"}
+              scrolled={scrolled}
+              query={settingsQuery}
+              setQuery={setSettingsQuery}
+              placeholder="Rechercher un réglage"
+              searchLabel="Rechercher un réglage"
+              onAdd={handleExport}
+              addLabel="Sauvegarder"
+              addIcon={<Download size={18} />}
+            />
+          ) : (
+            <>
           <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
-            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72, display: desktop ? "none" : undefined }}>
+            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72 }}>
               <button
                 onClick={closeSettings}
                 aria-label="Retour"
@@ -3420,15 +4048,21 @@ export default function App() {
               <span style={{ fontSize: 20, fontWeight: 600, opacity: scrolled ? 1 : 0, transition: "opacity 200ms ease" }} aria-hidden="true">Paramètres</span>
             </div>
           </header>
-          <h1 className="mx-auto w-full max-w-md" style={{ margin: desktop ? "28px auto 16px" : "4px auto 20px", padding: "0 20px", fontSize: desktop ? 26 : 40, lineHeight: desktop ? "32px" : "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
+          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 40, lineHeight: "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
+            </>
+          )}
 
-          <main className="mx-auto w-full max-w-md px-4" style={{ paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}>
+          <main
+            className={desktop ? "w-full grid items-start" : "mx-auto w-full max-w-md px-4"}
+            style={desktop ? { boxSizing: "border-box", padding: "4px 24px 40px", gap: "0 24px", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))" } : { paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}
+          >
+            <div className="min-w-0">
             {/* Ta progression */}
-            <div className="rounded-3xl p-5 mt-1 flex flex-col gap-4" style={{ background: T.primaryContainer, color: T.onPrimaryContainer }}>
+            <div className={desktop ? "p-4 flex flex-col gap-3" : "p-5 mt-1 flex flex-col gap-4"} style={{ background: T.primaryContainer, color: T.onPrimaryContainer, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, marginTop: desktop ? 8 : undefined, display: settingsQuery.trim() ? "none" : undefined }}>
               <div className="flex items-center gap-3">
-                <img src={LOGO_DATA_URI} alt="" width={40} height={40} draggable={false} style={{ borderRadius: 12, display: "block" }} />
+                <img src={LOGO_DATA_URI} alt="" width={desktop ? 34 : 40} height={desktop ? 34 : 40} draggable={false} style={{ borderRadius: desktop ? SHAPE.mac : 12, display: "block" }} />
                 <div className="flex flex-col min-w-0">
-                  <span style={{ fontSize: 20, fontWeight: 650 }}>Ta progression</span>
+                  <span style={{ fontSize: desktop ? 15 : 20, fontWeight: 650 }}>Ta progression</span>
                   <span style={{ fontSize: 13, opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
                 </div>
               </div>
@@ -3438,8 +4072,8 @@ export default function App() {
                   ["Éléments", stats.totalGames],
                   ["Terminés", `${stats.pct} %`],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-2xl flex flex-col min-w-0" style={{ background: "rgba(0,0,0,0.22)", padding: "10px 12px" }}>
-                    <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
+                  <div key={label} className="flex flex-col min-w-0" style={{ background: "rgba(0,0,0,0.22)", padding: desktop ? "8px 12px" : "10px 12px", borderRadius: desktop ? SHAPE.mac : SHAPE.row }}>
+                    <span style={{ fontSize: desktop ? 18 : 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
                     <span style={{ fontSize: 12, opacity: 0.85 }}>{label}</span>
                   </div>
                 ))}
@@ -3457,19 +4091,10 @@ export default function App() {
               </div>
             </div>
 
-            <SectionLabel T={T}>Apparence</SectionLabel>
-            <SettingsGroup T={T}>
-              <div className="flex flex-col" style={{ padding: 16, gap: 16 }}>
-                <div className="flex items-center" style={{ gap: 16 }}>
-                  <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: LIC_COLORS[6].c3, color: LIC_COLORS[6].text }}>
-                    <Palette size={20} />
-                  </span>
-                  <span className="flex flex-col min-w-0">
-                    <span style={{ fontSize: 16, lineHeight: "22px" }}>Couleur de l'app</span>
-                    <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}</span>
-                  </span>
-                </div>
-                <div className="grid" style={{ gridTemplateColumns: "repeat(8, minmax(0, 1fr))", justifyItems: "center" }}>
+            <SettingsSection T={T} title="Apparence" words="couleur mode compact en cours carrousel fond d'écran" query={settingsQuery}>
+              {(() => {
+                const swatches = (
+                <span className={desktop ? "shrink-0 flex" : "grid"} style={desktop ? { gap: 9 } : { gridTemplateColumns: "repeat(8, minmax(0, 1fr))", justifyItems: "center" }}>
                   {ACCENTS.map((a) => {
                     const on = !dynamic && accentKey === a.key;
                     return (
@@ -3477,22 +4102,46 @@ export default function App() {
                         key={a.key}
                         onClick={() => selectAccent(a.key)}
                         aria-label={a.label}
+                        title={desktop ? a.label : undefined}
                         className="press flex items-center justify-center rounded-full"
                         style={{
-                          width: 34,
-                          height: 34,
+                          width: desktop ? 20 : 34,
+                          height: desktop ? 20 : 34,
                           background: a.primary,
                           color: a.onPrimary,
-                          boxShadow: on ? `0 0 0 3px ${T.surfaceContainer}, 0 0 0 5px ${a.primary}` : "none",
+                          boxShadow: on ? `0 0 0 ${desktop ? 2 : 3}px ${T.surfaceContainer}, 0 0 0 ${desktop ? 4 : 5}px ${a.primary}` : "none",
                           transition: "box-shadow 200ms ease",
                         }}
                       >
-                        {on && <Check size={16} strokeWidth={2.8} />}
+                        {on && !desktop && <Check size={16} strokeWidth={2.8} />}
                       </button>
                     );
                   })}
-                </div>
-              </div>
+                </span>
+                );
+                return desktop ? (
+                  <SettingRow
+                    T={T}
+                    icon={<Palette size={20} />}
+                    tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
+                    title="Couleur de l'app"
+                    sub={dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}
+                    right={desktop ? swatches : null}
+                  />
+                ) : (
+                  <div>
+                  <SettingRow
+                    T={T}
+                    icon={<Palette size={20} />}
+                    tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
+                    title="Couleur de l'app"
+                    sub={dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}
+                    right={null}
+                  />
+                  <div style={{ padding: "4px 16px 16px" }}>{swatches}</div>
+                  </div>
+                );
+              })()}
               {wallpaper && (
                 <SettingRow
                   T={T}
@@ -3518,14 +4167,13 @@ export default function App() {
                 icon={<Play size={20} />}
                 tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                 title="Section « En cours »"
-                sub="Le carrousel en haut de l'accueil"
+                sub={desktop ? "Les cartes en haut de Progression" : "Le carrousel en haut de l'accueil"}
                 right={<Switch on={showCarouselPref} T={T} />}
                 onClick={() => toggleSetting("rota-carousel", !showCarouselPref, setShowCarouselPref)}
               />
-            </SettingsGroup>
+            </SettingsSection>
 
-            <SectionLabel T={T}>Comportement</SectionLabel>
-            <SettingsGroup T={T}>
+            <SettingsSection T={T} title="Comportement" words="plateformes proposées vibrations consoles" query={settingsQuery}>
               {!desktop && (
                 <SettingRow
                   T={T}
@@ -3552,13 +4200,13 @@ export default function App() {
                   onClick={() => setOpenSetting((o) => (o === "platforms" ? null : "platforms"))}
                 />
                 <Collapse open={openSetting === "platforms"} ms={240}>
-                  <div className="flex flex-col gap-3" style={{ padding: "0 16px 16px 72px" }}>
-                    <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col gap-3" style={{ padding: desktop ? "2px 14px 14px 54px" : "0 16px 16px 72px" }}>
+                    <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
                       {platforms.map((pl) => (
                         <span
                           key={pl}
-                          className="flex items-center gap-1 rounded-lg"
-                          style={{ height: 32, padding: "0 4px 0 12px", fontSize: 13, fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurface }}
+                          className="flex items-center gap-1"
+                          style={{ borderRadius: desktop ? SHAPE.mac : 18, height: desktop ? 28 : 36, padding: desktop ? "0 2px 0 9px" : "0 4px 0 12px", fontSize: desktop ? 12 : 13, fontWeight: 500, background: T.surfaceContainerHighest, color: T.onSurface }}
                         >
                           {pl}
                           <button
@@ -3572,20 +4220,20 @@ export default function App() {
                         </span>
                       ))}
                     </div>
-                    <div className="flex items-center gap-1 rounded-full pl-4 min-w-0" style={{ height: 44, paddingRight: 4, background: T.surfaceContainerHighest }}>
+                    <div className="field flex items-center gap-1 min-w-0" style={{ height: desktop ? 32 : 44, padding: desktop ? "0 3px 0 10px" : "0 4px 0 16px", borderRadius: desktop ? SHAPE.mac : 22, background: T.surfaceContainerHighest }}>
                       <input
                         value={newPlatformInput}
                         onChange={(e) => setNewPlatformInput(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && addPlatform()}
                         placeholder="Ajouter (ex. : 3DS, PS Vita)"
                         className="flex-1 min-w-0 bg-transparent outline-none"
-                        style={{ color: T.onSurface, fontSize: 14 }}
+                        style={{ color: T.onSurface, fontSize: desktop ? 13 : 14 }}
                       />
                       <button
                         onClick={addPlatform}
                         aria-label="Ajouter la plateforme"
-                        className="m3-btn press shrink-0 rounded-full flex items-center justify-center"
-                        style={{ width: 36, height: 36, background: T.primary, color: T.onPrimary }}
+                        className="m3-btn press shrink-0 flex items-center justify-center"
+                        style={{ width: desktop ? 26 : 36, height: desktop ? 26 : 36, borderRadius: desktop ? 5 : 18, background: T.primary, color: T.onPrimary }}
                       >
                         <Plus size={18} />
                       </button>
@@ -3600,10 +4248,11 @@ export default function App() {
                   </div>
                 </Collapse>
               </div>
-            </SettingsGroup>
+            </SettingsSection>
 
-            <SectionLabel T={T}>Synchronisation</SectionLabel>
-            <SettingsGroup T={T}>
+            </div>
+            <div className="min-w-0">
+            <SettingsSection T={T} title="Synchronisation" words="synchro github clé appareil téléphone mac" query={settingsQuery}>
               {syncToken ? (
                 <SettingRow
                   T={T}
@@ -3614,25 +4263,25 @@ export default function App() {
                     syncStatus.error
                       ? SYNC_ERRORS[syncStatus.error]
                       : syncStatus.at
-                      ? `À jour ${new Date(syncStatus.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · toucher pour actualiser`
+                      ? `À jour ${new Date(syncStatus.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${desktop ? "cliquer" : "toucher"} pour actualiser`
                       : "Première synchronisation…"
                   }
                   onClick={runSync}
                 />
               ) : (
-                <div className="flex flex-col gap-3" style={{ padding: 16 }}>
-                  <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>
-                    Garde les mêmes données sur ton téléphone et ton PC, avec ton compte GitHub. À faire une fois sur chaque appareil.
+                <div className="flex flex-col gap-3" style={{ padding: desktop ? 14 : 16 }}>
+                  <span style={{ fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant }}>
+                    Garde les mêmes données sur ton téléphone et ton {MAC ? "Mac" : "ordinateur"}, avec ton compte GitHub. À faire une fois sur chaque appareil.
                   </span>
                   <button
                     onClick={() => openLink(TOKEN_URL)}
-                    className="m3-btn press flex items-center justify-center gap-2 rounded-full"
-                    style={{ height: 48, fontSize: 15, fontWeight: 600, background: T.primaryContainer, color: T.onPrimaryContainer }}
+                    className={`m3-btn press flex items-center justify-center gap-2 ${desktop ? "self-start px-3.5" : "rounded-full"}`}
+                    style={{ height: desktop ? 30 : 48, borderRadius: desktop ? SHAPE.mac : undefined, fontSize: desktop ? 13 : 15, fontWeight: 600, background: T.primaryContainer, color: T.onPrimaryContainer }}
                   >
                     <ExternalLink size={18} />
                     1. Créer une clé sur GitHub
                   </button>
-                  <div className="flex items-center gap-2 rounded-full pl-4 min-w-0" style={{ height: 52, paddingRight: 6, background: T.surfaceContainerHighest }}>
+                  <div className="field flex items-center gap-2 min-w-0" style={{ height: desktop ? 36 : 52, padding: desktop ? "0 4px 0 10px" : "0 6px 0 16px", borderRadius: desktop ? SHAPE.mac : 26, background: T.surfaceContainerHighest }}>
                     <KeyRound size={18} color={T.onSurfaceVariant} className="shrink-0" />
                     <input
                       type="password"
@@ -3643,13 +4292,13 @@ export default function App() {
                       placeholder="2. Colle la clé ici"
                       aria-label="Clé GitHub"
                       className="flex-1 min-w-0 bg-transparent outline-none"
-                      style={{ color: T.onSurface, fontSize: 15 }}
+                      style={{ color: T.onSurface, fontSize: desktop ? 13 : 15 }}
                     />
                     <button
                       onClick={connectSync}
                       disabled={!syncInput.trim()}
-                      className="m3-btn press shrink-0 rounded-full px-4"
-                      style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary, opacity: syncInput.trim() ? 1 : 0.4 }}
+                      className="m3-btn press shrink-0 px-4"
+                      style={{ height: desktop ? 28 : 40, borderRadius: desktop ? 6 : 20, fontSize: desktop ? 13 : 14, fontWeight: 600, background: T.primary, color: T.onPrimary, opacity: syncInput.trim() ? 1 : 0.4 }}
                     >
                       Activer
                     </button>
@@ -3666,10 +4315,9 @@ export default function App() {
                   onClick={disconnectSync}
                 />
               )}
-            </SettingsGroup>
+            </SettingsSection>
 
-            <SectionLabel T={T}>Données</SectionLabel>
-            <SettingsGroup T={T}>
+            <SettingsSection T={T} title="Données" words="exporter importer sauvegarde rappel effacer supprimer" query={settingsQuery}>
               <SettingRow
                 T={T}
                 icon={<Download size={20} />}
@@ -3683,7 +4331,7 @@ export default function App() {
                 icon={<Upload size={20} />}
                 tint={{ bg: LIC_COLORS[5].c3, fg: LIC_COLORS[5].text }}
                 title="Importer une sauvegarde"
-                sub="Ajoute ce qui manque, n'écrase rien"
+                sub={desktop ? "Ou dépose le fichier dans la fenêtre. N'écrase rien" : "Ajoute ce qui manque, n'écrase rien"}
                 onClick={() => fileInputRef.current && fileInputRef.current.click()}
               />
               <SettingRow
@@ -3704,10 +4352,19 @@ export default function App() {
                 sub="Supprime toutes les licences de l'app"
                 onClick={() => setConfirmDelete({ type: "all", label: "" })}
               />
-            </SettingsGroup>
+            </SettingsSection>
 
-            <SectionLabel T={T}>Aide</SectionLabel>
-            <SettingsGroup T={T}>
+            <SettingsSection T={T} title="Aide" words="raccourcis clavier gestes souris version rota" query={settingsQuery}>
+              {desktop ? (
+                <div className="grid" style={{ padding: "12px 14px", gap: "7px 20px", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))" }}>
+                  {DESKTOP_HELP.map(([keys, label]) => (
+                    <span key={keys} className="flex items-center min-w-0" style={{ gap: 10, fontSize: 12, lineHeight: "16px" }}>
+                      <kbd className="shrink-0 text-center" style={{ minWidth: 34, padding: "2px 7px", borderRadius: 5, fontFamily: FONT, fontSize: 12, fontWeight: 600, background: T.surfaceContainerHighest, color: T.onSurface }}>{keys}</kbd>
+                      <span style={{ color: T.onSurfaceVariant }}>{label}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
               <div>
                 <SettingRow
                   T={T}
@@ -3730,7 +4387,6 @@ export default function App() {
                       ["Appui long", "déplacer un élément ou une licence"],
                       ["Toucher le point", "changer le statut"],
                       ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
-                      ...(desktop ? DESKTOP_HELP : []),
                     ].map(([a, b]) => (
                       <span key={a}>
                         <b style={{ color: T.onSurface, fontWeight: 600 }}>{a}</b> : {b}
@@ -3739,16 +4395,16 @@ export default function App() {
                   </div>
                 </Collapse>
               </div>
-              <div className="flex items-center" style={{ minHeight: 72, gap: 16, padding: "8px 16px" }}>
-                <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: LIC_COLORS[2].c3, color: LIC_COLORS[2].text }}>
-                  <Info size={20} />
-                </span>
-                <span className="flex flex-col flex-1 min-w-0">
-                  <span style={{ fontSize: 16, lineHeight: "22px" }}>Rota</span>
-                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Version 3.3 · {syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}</span>
-                </span>
-              </div>
-            </SettingsGroup>
+              )}
+              <SettingRow
+                T={T}
+                icon={<Info size={20} />}
+                tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
+                title="Rota"
+                sub={`Version 3.5 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+              />
+            </SettingsSection>
+            </div>
           </main>
         </div>
       )}
@@ -3761,12 +4417,20 @@ export default function App() {
           onToggle={toggleRail}
           view={view}
           filter={collectionFilter}
+          status={collectionStatus}
+          statusCounts={statusCounts}
+          onStatus={(st) => {
+            filterStatus(st);
+            openTab("collection");
+          }}
+          onPick={openPicker}
           groups={collectionGroups}
           total={collection.length}
           stats={stats}
           missingCount={missingCount}
           onCollection={(name) => {
             setCollectionFilter(name);
+            if (!name) setCollectionStatus(null);
             openTab("collection");
           }}
           onProgress={() => openTab("home")}
@@ -3783,6 +4447,7 @@ export default function App() {
           <CollectionSheet
             key={collectionSheet.key}
             initial={collectionSheet}
+            status={links.statuses.get(collectionSheet.id)}
             items={collection}
             consoles={[...new Set([...COLLECTION_CONSOLES, ...collection.map((g) => g.console)])].filter(Boolean)}
             T={T}
@@ -3793,11 +4458,35 @@ export default function App() {
         )}
       </Overlay>
 
+      {/* Quel jeu possédé lancer */}
+      <Overlay open={playPicker} onClose={() => setPlayPicker(false)} T={T} kind="sheet">
+        {playPicker && (
+          <PlayPicker
+            items={collection}
+            statuses={links.statuses}
+            startGroup={collectionFilter}
+            T={T}
+            onPlay={(g) => {
+              setPlayPicker(false);
+              changeOwned(g, "playing", `« ${g.name} » est en cours`);
+            }}
+            onClose={() => setPlayPicker(false)}
+          />
+        )}
+      </Overlay>
+
+      <ContextMenu menu={menu} onClose={() => setMenu(null)} T={T} />
+      {dropping && (
+        <div className="flex items-center justify-center" style={{ position: "fixed", inset: 10, zIndex: 99, pointerEvents: "none", borderRadius: 16, border: `2px dashed ${T.primary}`, background: glass(T.surface, 0.8), fontSize: 16, fontWeight: 600 }}>
+          Dépose ta sauvegarde pour l'importer
+        </div>
+      )}
+
       {/* Jeux des licences qui ne sont pas dans la collection */}
       <Overlay open={showMissing} onClose={() => setShowMissing(false)} T={T} kind="sheet">
         <div className="flex flex-col px-4 pt-2">
-          <span className="px-2" style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND }}>Il me manque</span>
-          <span className="px-2" style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, margin: "4px 0 8px" }}>
+          <SheetTitle style={{ marginBottom: 0, padding: "0 8px" }}>Il me manque</SheetTitle>
+          <span className="px-2" style={{ fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant, margin: "4px 0 8px" }}>
             {missingCount ? "Les jeux de tes licences qui ne sont pas dans ta collection. Les licences en pause n'y sont pas." : "Tu as tous les jeux de tes licences."}
           </span>
           {missing.map(({ f, games }) => (
@@ -3808,22 +4497,23 @@ export default function App() {
                   key={g.id}
                   className="flex items-center min-w-0"
                   style={{
-                    minHeight: 56,
-                    gap: 4,
-                    padding: "6px 6px 6px 16px",
-                    background: T.surfaceContainerHigh,
-                    borderRadius: `${i === 0 ? "20px 20px" : "6px 6px"} ${i === games.length - 1 ? "20px 20px" : "6px 6px"}`,
+                    minHeight: desktop ? 40 : 56,
+                    gap: desktop ? 6 : 4,
+                    padding: desktop ? "4px 5px 4px 12px" : "6px 6px 6px 16px",
+                    background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh,
+                    borderRadius: groupShape(desktop, i === 0, i === games.length - 1),
                   }}
                 >
-                  <span className="flex-1 min-w-0" style={{ fontSize: 15, lineHeight: "20px", overflowWrap: "anywhere" }}>{g.name}</span>
-                  <button onClick={() => setOwn(f.id, g.id, "yes")} className="m3-btn shrink-0 rounded-full px-3" style={{ height: 40, fontSize: 13, fontWeight: 600, color: T.primary }}>
+                  <span className="flex-1 min-w-0" style={{ fontSize: desktop ? 13 : 15, lineHeight: "20px", overflowWrap: "anywhere" }}>{g.name}</span>
+                  <button onClick={() => setOwn(f.id, g.id, "yes")} className="m3-btn shrink-0 px-3" style={{ height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, fontSize: desktop ? 12 : 13, fontWeight: 600, color: T.primary }}>
                     Je l'ai ailleurs
                   </button>
                   <button
                     onClick={() => addMissing(f, g)}
                     aria-label={`Ajouter ${g.name} à la collection`}
                     className="m3-btn morph shrink-0 flex items-center justify-center"
-                    style={{ width: 44, height: 44, borderRadius: 16, background: T.primaryContainer, color: T.onPrimaryContainer }}
+                    title={desktop ? "Ajouter à la collection" : undefined}
+                    style={{ width: desktop ? 30 : 44, height: desktop ? 30 : 44, borderRadius: desktop ? SHAPE.mac : 22, background: T.primaryContainer, color: T.onPrimaryContainer }}
                   >
                     <Plus size={22} />
                   </button>
@@ -3855,17 +4545,17 @@ export default function App() {
             <div
               className="w-full h-full flex items-center gap-3 min-w-0"
               style={{
-                padding: ghost.type === "game" ? "0 14px" : "0 16px",
-                borderRadius: ghost.type === "game" ? 16 : 28,
+                padding: desktop ? "0 10px" : ghost.type === "game" ? "0 14px" : "0 16px",
+                borderRadius: desktop ? SHAPE.macCard : ghost.type === "game" ? SHAPE.row : SHAPE.card,
                 background: ghost.lc.c2,
                 animation: `liftIn 180ms ${EASE} forwards`,
               }}
             >
-              {ghost.type === "franchise" && <Cookie value={ghost.ratio} lc={ghost.lc} T={T} size={compact ? 40 : 48} />}
+              {ghost.type === "franchise" && <Cookie value={ghost.ratio} lc={ghost.lc} T={T} size={desktop ? 36 : compact ? 40 : 48} />}
               {ghost.type === "game" && <StatusNode status={ghost.status} lc={ghost.lc} T={T} />}
               <span
                 className="flex-1 min-w-0 truncate"
-                style={{ fontSize: ghost.type === "game" ? 15 : 18, fontWeight: ghost.type === "game" ? 500 : 650, color: ghost.lc.text }}
+                style={{ fontSize: desktop ? 14 : ghost.type === "game" ? 15 : 18, fontWeight: ghost.type === "game" ? 500 : 650, color: ghost.lc.text }}
               >
                 {ghost.name}
               </span>
@@ -3878,13 +4568,13 @@ export default function App() {
       <Overlay open={!!sheet} onClose={() => setSheet(null)} T={T} kind="sheet">
         {sheet && (
           <div className="flex flex-col gap-3 px-6 pt-2">
-            <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4 }}>{sheet.type === "new" ? "Nouvelle licence" : sheet.type === "rename" ? "Modifier la licence" : "Modifier"}</span>
-            {sheet.type === "editGame" && sheetFranchise && <span style={{ fontSize: 14, color: T.onSurfaceVariant, marginTop: -8 }}>{sheetFranchise.name}</span>}
-            <Field value={editName} onChange={setEditName} placeholder={sheet.type === "new" ? "Nom (ex. : Devil May Cry)" : "Nom"} T={T} autoFocus={sheet.type === "editGame"} onEnter={commitSheet} />
+            <SheetTitle>{sheet.type === "new" ? "Nouvelle licence" : sheet.type === "rename" ? "Modifier la licence" : "Modifier"}</SheetTitle>
+            {sheet.type === "editGame" && sheetFranchise && <span style={{ fontSize: desktop ? 12 : 14, color: T.onSurfaceVariant, marginTop: -12 }}>{sheetFranchise.name}</span>}
+            <Field value={editName} onChange={setEditName} placeholder={sheet.type === "new" ? "Nom (ex. : Devil May Cry)" : "Nom"} T={T} autoFocus={desktop || sheet.type === "editGame"} onEnter={commitSheet} />
             {sheet.type === "new" && suggestions.length > 0 && (
               <>
-                <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>Depuis ta collection</span>
-                <div className="no-scrollbar flex overflow-x-auto" style={{ gap: 6, margin: "0 -24px", padding: "0 24px" }}>
+                <FieldLabel T={T}>Depuis ta collection</FieldLabel>
+                <div className={desktop ? "flex flex-wrap" : "no-scrollbar flex overflow-x-auto"} style={desktop ? { gap: 6 } : { gap: 6, margin: "0 -24px", padding: "0 24px" }}>
                   {suggestions.map((x) => {
                     const on = !!series && series.key === x.key;
                     return (
@@ -3893,7 +4583,7 @@ export default function App() {
                         onClick={() => pickSeries(x)}
                         aria-pressed={on}
                         className="m3-btn morph shrink-0 flex items-center"
-                        style={{ height: 40, gap: 6, padding: "0 14px", fontSize: 14, fontWeight: 600, borderRadius: on ? 20 : 12, background: on ? T.primary : T.surfaceContainerHighest, color: on ? T.onPrimary : T.onSurface }}
+                        style={{ height: desktop ? 28 : 40, gap: 6, padding: desktop ? "0 10px" : "0 14px", fontSize: desktop ? 13 : 14, fontWeight: desktop ? 500 : 600, borderRadius: desktop ? SHAPE.mac : 20, background: on ? T.primary : T.surfaceContainerHighest, color: on ? T.onPrimary : T.onSurface }}
                       >
                         {x.name}
                         <span style={{ opacity: 0.7, fontWeight: 500 }}>{x.games.length}</span>
@@ -3912,34 +4602,34 @@ export default function App() {
                           aria-checked={on}
                           onClick={() => setSeries((x) => ({ ...x, off: on ? [...x.off, g.id] : x.off.filter((id) => id !== g.id) }))}
                           className="m3-btn flex items-center text-left min-w-0"
-                          style={{ minHeight: 48, gap: 12, padding: "6px 14px", background: T.surfaceContainerHigh, borderRadius: `${i === 0 ? "20px 20px" : "6px 6px"} ${i === series.games.length - 1 ? "20px 20px" : "6px 6px"}` }}
+                          style={{ minHeight: desktop ? 34 : 48, gap: desktop ? 10 : 12, padding: desktop ? "4px 10px" : "6px 14px", background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, borderRadius: groupShape(desktop, i === 0, i === series.games.length - 1) }}
                         >
-                          <span className="shrink-0 flex items-center justify-center" style={{ width: 22, height: 22, borderRadius: 7, background: on ? T.primary : "transparent", color: T.onPrimary, border: `2px solid ${on ? T.primary : T.outline}`, boxSizing: "border-box" }}>
-                            {on && <Check size={18} />}
+                          <span className="shrink-0 flex items-center justify-center" style={{ width: desktop ? 16 : 22, height: desktop ? 16 : 22, borderRadius: 11, background: on ? T.primary : "transparent", color: T.onPrimary, border: `${desktop ? 1 : 2}px solid ${on ? T.primary : T.outline}`, boxSizing: "border-box" }}>
+                            {on && <Check size={desktop ? 14 : 18} />}
                           </span>
-                          <span className="flex-1 min-w-0" style={{ fontSize: 15, lineHeight: "20px", color: on ? T.onSurface : T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.name}</span>
+                          <span className="flex-1 min-w-0" style={{ fontSize: desktop ? 13 : 15, lineHeight: "20px", color: on ? T.onSurface : T.onSurfaceVariant, overflowWrap: "anywhere" }}>{g.name}</span>
                           <span className="shrink-0" style={{ fontSize: 12, color: T.onSurfaceVariant }}>{g.console}</span>
                         </button>
                       );
                     })}
-                    <span className="px-1" style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant, marginTop: 6 }}>Une fois la licence créée, reste appuyé sur un jeu pour le mettre dans le bon ordre.</span>
+                    <span className="px-1" style={{ fontSize: desktop ? 12 : 13, lineHeight: "18px", color: T.onSurfaceVariant, marginTop: 6 }}>Une fois la licence créée, {desktop ? "fais glisser un jeu" : "reste appuyé sur un jeu"} pour le mettre dans le bon ordre.</span>
                   </div>
                 )}
               </>
             )}
             {(sheet.type === "rename" || (sheet.type === "new" && !series)) && (
               <>
-                <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 8 }}>Couleur de la licence</span>
-                <div className="grid gap-y-3" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", justifyItems: "center" }}>
+                <FieldLabel T={T} style={{ marginTop: 8 }}>Couleur de la licence</FieldLabel>
+                <div className="grid gap-y-3" style={{ gridTemplateColumns: `repeat(${desktop ? 9 : 5}, minmax(0, 1fr))`, justifyItems: "center", marginTop: desktop ? 4 : 0 }}>
                   {[...LIC_COLORS, { key: "neutre", label: "Neutre", accent: T.primary, on: T.onPrimary, card: T.surfaceContainerHighest }].map((c) => {
                     const on = editColor === c.key;
                     return (
-                      <button key={c.key} onClick={() => setEditColor(c.key)} aria-label={c.label} className="press flex flex-col items-center gap-1">
+                      <button key={c.key} onClick={() => setEditColor(c.key)} aria-label={c.label} title={desktop ? c.label : undefined} className="press flex flex-col items-center gap-1">
                         <span
                           className="flex items-center justify-center rounded-full"
                           style={{
-                            width: 40,
-                            height: 40,
+                            width: desktop ? 24 : 40,
+                            height: desktop ? 24 : 40,
                             background: c.key === "neutre" ? T.surfaceContainerHighest : c.accent,
                             border: c.key === "neutre" ? `2px solid ${T.primary}` : "none",
                             boxSizing: "border-box",
@@ -3947,9 +4637,9 @@ export default function App() {
                             boxShadow: on ? `0 0 0 3px ${T.surfaceContainer}, 0 0 0 5px ${c.accent}` : "none",
                           }}
                         >
-                          {on && <Check size={18} strokeWidth={2.6} />}
+                          {on && <Check size={desktop ? 14 : 18} />}
                         </span>
-                        <span style={{ fontSize: 11, color: on ? T.onSurface : T.onSurfaceVariant }}>{c.label}</span>
+                        <span style={{ display: desktop ? "none" : undefined, fontSize: 11, color: on ? T.onSurface : T.onSurfaceVariant }}>{c.label}</span>
                       </button>
                     );
                   })}
@@ -3985,23 +4675,17 @@ export default function App() {
                       onEnter={commitSheet}
                     />
                     <PlatformChips value={editPlatform} onPick={setEditPlatform} T={T} presets={platforms} />
-                    <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginTop: 4 }}>Est-ce que je l'ai ?</span>
+                    <FieldLabel T={T}>Est-ce que je l'ai ?</FieldLabel>
                     <ButtonGroup fill T={T} value={editOwn} onPick={setEditOwn} options={[["auto", "Auto"], ["yes", "Je l'ai"], ["no", "À acheter"]]} />
                   </>
                 )}
               </>
             )}
             <div className="flex items-center justify-end gap-2 pt-3">
-              <button onClick={() => setSheet(null)} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
-                Annuler
-              </button>
-              <button
-                onClick={commitSheet}
-                className="m3-btn press rounded-full px-6"
-                style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primary, color: T.onPrimary }}
-              >
+              <Btn T={T} onClick={() => setSheet(null)}>Annuler</Btn>
+              <Btn T={T} kind="primary" onClick={commitSheet} disabled={!editName.trim()}>
                 {sheet.type === "new" ? "Créer" : "Enregistrer"}
-              </button>
+              </Btn>
             </div>
           </div>
         )}
@@ -4011,7 +4695,7 @@ export default function App() {
       {undo && (
         <div
           key={undo.key}
-          className="rota-root"
+          className={`rota-root ${desktop ? "desk" : ""}`}
           style={{
             position: "fixed",
             left: desktop ? sideW + 16 : 16,
@@ -4019,7 +4703,7 @@ export default function App() {
             bottom: `calc(${desktop || view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
             zIndex: 85,
             display: "flex",
-            justifyContent: "center",
+            justifyContent: desktop ? "flex-end" : "center",
             pointerEvents: "none",
             fontFamily: FONT,
           }}
@@ -4029,9 +4713,9 @@ export default function App() {
             style={{
               pointerEvents: "auto",
               width: "100%",
-              maxWidth: 448,
-              minHeight: 48,
-              borderRadius: 12,
+              maxWidth: desktop ? 360 : 448,
+              minHeight: desktop ? 40 : 48,
+              borderRadius: desktop ? SHAPE.macCard : SHAPE.card,
               background: T.surfaceContainerHighest,
               color: T.onSurface,
               border: `1px solid ${T.outlineVariant}`,
@@ -4040,11 +4724,11 @@ export default function App() {
               animation: `snackIn 240ms ${EASE}`,
             }}
           >
-            <span className="flex-1 min-w-0 truncate" style={{ fontSize: 14, lineHeight: "20px" }}>
+            <span className="flex-1 min-w-0 truncate" style={{ fontSize: desktop ? 13 : 14, lineHeight: "20px" }}>
               {undo.label}
             </span>
             {undo.restore && (
-              <button onClick={doUndo} className="m3-btn shrink-0 rounded-full" style={{ height: 40, padding: "0 12px", fontSize: 14, fontWeight: 700, color: T.primary }}>
+              <button onClick={doUndo} className="m3-btn shrink-0" style={{ height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, padding: "0 12px", fontSize: desktop ? 13 : 14, fontWeight: 700, color: T.primary }}>
                 Annuler
               </button>
             )}
@@ -4055,8 +4739,8 @@ export default function App() {
       {/* Affichage et tri */}
       <Overlay open={showOptions} onClose={() => setShowOptions(false)} T={T} kind="sheet">
         <div className="flex flex-col px-6 pt-2">
-          <span style={{ fontSize: 26, lineHeight: "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 16 }}>Affichage</span>
-          <span style={{ fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant, marginBottom: 8 }}>Trier les licences</span>
+          <SheetTitle style={{ marginBottom: desktop ? 8 : 16 }}>Affichage</SheetTitle>
+          <FieldLabel T={T} style={{ marginBottom: 8 }}>Trier les licences</FieldLabel>
           <div style={{ marginBottom: 12 }}>
             <ButtonGroup fill T={T} value={sortMode} onPick={setSortMode} options={["manual", "alpha", "completion"].map((k) => [k, SORT_LABELS[k]])} />
           </div>
@@ -4064,10 +4748,10 @@ export default function App() {
             { label: "Masquer les terminés", sub: "Cache les éléments déjà finis", on: hideCompleted, onClick: () => setHideCompleted((h) => !h) },
             { label: "Mode compact", sub: "Lignes et cartes plus fines", on: compact, onClick: toggleCompact },
           ].map((r) => (
-            <button key={r.label} onClick={r.onClick} className="m3-btn flex items-center gap-4 text-left rounded-2xl" style={{ minHeight: 64, padding: "0 4px", color: T.onSurface }}>
+            <button key={r.label} onClick={r.onClick} className="m3-btn flex items-center gap-4 text-left" style={{ borderRadius: desktop ? SHAPE.mac : SHAPE.card, minHeight: desktop ? 46 : 64, padding: "0 4px", color: T.onSurface }}>
               <span className="flex flex-col flex-1 min-w-0">
-                <span style={{ fontSize: 16 }}>{r.label}</span>
-                <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{r.sub}</span>
+                <span style={{ fontSize: desktop ? 13 : 16 }}>{r.label}</span>
+                <span style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{r.sub}</span>
               </span>
               <Switch on={r.on} T={T} />
             </button>
@@ -4077,8 +4761,8 @@ export default function App() {
               setShowOptions(false);
               setTimeout(pickRandom, 180);
             }}
-            className="m3-btn press flex items-center justify-center gap-2 rounded-full"
-            style={{ height: 48, marginTop: 12, background: T.primaryContainer, color: T.onPrimaryContainer, fontSize: 15, fontWeight: 600 }}
+            className="m3-btn press flex items-center justify-center gap-2"
+            style={{ height: desktop ? 32 : 48, borderRadius: desktop ? SHAPE.mac : 24, marginTop: 12, background: T.primaryContainer, color: T.onPrimaryContainer, fontSize: desktop ? 13 : 15, fontWeight: 600 }}
           >
             <Dices size={20} />
             Tirer au sort quoi faire
@@ -4089,22 +4773,18 @@ export default function App() {
       {/* Confirmation de suppression */}
       <Overlay open={!!confirmDelete} onClose={() => setConfirmDelete(null)} T={T}>
         {confirmDelete && (
-          <div className="p-6 flex flex-col gap-4">
-            <span style={{ fontSize: 22, lineHeight: "28px", fontWeight: 500 }}>
+          <div className={desktop ? "p-5 flex flex-col gap-2" : "p-6 flex flex-col gap-4"}>
+            <span style={{ fontSize: desktop ? 14 : 22, lineHeight: desktop ? "20px" : "28px", fontWeight: desktop ? 700 : 500 }}>
               {confirmDelete.type === "all" ? "Tout effacer ?" : `Supprimer ${confirmDelete.type === "franchise" ? "la licence" : "l'élément"} ?`}
             </span>
-            <span style={{ fontSize: 14, color: T.onSurfaceVariant, lineHeight: "20px" }}>
+            <span style={{ fontSize: desktop ? 13 : 14, color: T.onSurfaceVariant, lineHeight: desktop ? "18px" : "20px" }}>
               {confirmDelete.type === "all"
                 ? `Toutes tes licences et leur contenu seront supprimés${syncToken ? ", sur tous tes appareils synchronisés" : ""}. Exporte une sauvegarde avant si tu veux pouvoir les récupérer.`
-                : `« ${confirmDelete.label} » sera supprimé${confirmDelete.type === "franchise" ? "e avec tout son contenu" : ""}. Cette action est irréversible.`}
+                : `« ${confirmDelete.label} » sera supprimé${confirmDelete.type === "franchise" ? "e avec tout son contenu" : ""}. ${desktop ? `Tu pourras annuler juste après avec ${CMD}Z.` : "Cette action est irréversible."}`}
             </span>
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button onClick={() => setConfirmDelete(null)} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
-                Annuler
-              </button>
-              <button onClick={confirmDeleteNow} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.danger }}>
-                Supprimer
-              </button>
+              <Btn T={T} onClick={() => setConfirmDelete(null)}>Annuler</Btn>
+              <Btn T={T} kind="danger" autoFocus={desktop} onClick={confirmDeleteNow}>Supprimer</Btn>
             </div>
           </div>
         )}
@@ -4118,7 +4798,7 @@ export default function App() {
               onClick={() => setRandomPick(null)}
               aria-label="Fermer"
               className="m3-btn rounded-full flex items-center justify-center"
-              style={{ position: "absolute", top: 8, right: 8, width: 40, height: 40, color: T.onSurfaceVariant }}
+              style={{ position: "absolute", top: 8, right: 8, width: desktop ? 28 : 40, height: desktop ? 28 : 40, color: T.onSurfaceVariant }}
             >
               <X size={20} />
             </button>
@@ -4127,25 +4807,15 @@ export default function App() {
               <>
                 <span style={{ fontSize: 18, fontWeight: 600, marginTop: 12 }}>Rien à piocher</span>
                 <span style={{ fontSize: 14, color: T.onSurfaceVariant, marginBottom: 12 }}>Aucun élément « à faire » dans tes licences actives.</span>
-                <button onClick={() => setRandomPick(null)} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
-                  Fermer
-                </button>
+                <Btn T={T} onClick={() => setRandomPick(null)}>Fermer</Btn>
               </>
             ) : (
               <>
                 <span style={{ fontSize: 13, color: T.onSurfaceVariant, marginTop: 12 }}>{randomPick.franchiseName}</span>
                 <span style={{ fontSize: 18, fontWeight: 650, marginBottom: 16, lineHeight: "24px" }}>{randomPick.gameName}</span>
                 <div className="flex items-center justify-center gap-2">
-                  <button onClick={pickRandom} className="m3-btn rounded-full px-4" style={{ height: 40, fontSize: 14, fontWeight: 600, color: T.primary }}>
-                    Relancer
-                  </button>
-                  <button
-                    onClick={() => goToItem(randomPick.franchiseId, randomPick.gameId)}
-                    className="m3-btn press rounded-full px-6"
-                    style={{ height: 40, fontSize: 14, fontWeight: 600, background: T.primaryContainer, color: T.onPrimaryContainer }}
-                  >
-                    Y aller
-                  </button>
+                  <Btn T={T} onClick={pickRandom}>Relancer</Btn>
+                  <Btn T={T} kind="tonal" autoFocus={desktop} onClick={() => goToItem(randomPick.franchiseId, randomPick.gameId)}>Y aller</Btn>
                 </div>
               </>
             )}

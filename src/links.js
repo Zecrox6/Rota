@@ -95,23 +95,35 @@ export function ownedCopies(index, licence, name) {
     .map((x) => x.g);
 }
 
-// Pour chaque jeu des licences : { state: "owned", consoles } ou { state: "missing" } ; et les jeux possédés déjà terminés
+// games : pour chaque jeu des licences, { state: "owned", consoles } ou { state: "missing" }
+// linked : pour chaque jeu de la collection, les jeux de licences qui lui correspondent
+// statuses : statut de chaque jeu de la collection (todo, playing, done)
 export function linkAll(franchises, collection, isGame) {
   const index = indexCollection(collection);
   const games = new Map();
-  const finished = new Set();
+  const linked = new Map();
   for (const f of franchises) {
     for (const g of f.games) {
       if (!isGame(g)) continue;
       const copies = ownedCopies(index, f.name, g.name);
-      if (g.status === "done") copies.forEach((c) => finished.add(c.id));
+      copies.forEach((c) => linked.set(c.id, [...(linked.get(c.id) || []), { fid: f.id, gid: g.id, status: g.status || "todo" }]));
       if (g.own === "no") games.set(g.id, { state: "missing" });
       else if (copies.length) games.set(g.id, { state: "owned", consoles: [...new Set(copies.map((c) => c.console).filter(Boolean))] });
       else if (g.own === "yes") games.set(g.id, { state: "owned", consoles: [] });
       else games.set(g.id, { state: "missing" });
     }
   }
-  return { games, finished };
+  const statuses = new Map(collection.map((c) => [c.id, statusOf(c, linked.get(c.id))]));
+  return { games, linked, statuses };
+}
+
+// Un seul jeu correspondant : son statut fait foi. Aucun ou plusieurs (compilation) : le statut choisi
+// à la main, sinon terminé quand tous les jeux qui correspondent le sont, en cours dès que l'un l'est.
+function statusOf(c, links = []) {
+  if (links.length === 1) return links[0].status;
+  if (c.status) return c.status;
+  if (links.length && links.every((x) => x.status === "done")) return "done";
+  return links.some((x) => x.status === "playing") ? "playing" : "todo";
 }
 
 // Premiers mots trop vagues pour former une licence à eux seuls
