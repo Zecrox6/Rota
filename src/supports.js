@@ -16,7 +16,8 @@ export const PALETTE = [
 ];
 
 const idOf = (name) => String(name).trim().toLowerCase();
-const make = (name, color) => ({ id: idOf(name), name: String(name).trim(), color });
+// menu : true ou false si l'utilisateur a choisi, sinon le support apparaît dès qu'il a un jeu
+const make = (name, color, menu) => ({ id: idOf(name), name: String(name).trim(), color, ...(typeof menu === "boolean" ? { menu } : {}) });
 const starting = () => START.map(([name, color]) => make(name, color));
 
 export function cleanSupports(data) {
@@ -24,7 +25,7 @@ export function cleanSupports(data) {
   const seen = new Set();
   return data
     .filter((s) => s && idOf(s.name || "") && !seen.has(idOf(s.name)) && seen.add(idOf(s.name)))
-    .map((s) => make(s.name, /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : GREY));
+    .map((s) => make(s.name, /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : GREY, s.menu));
 }
 
 let list = starting();
@@ -52,8 +53,25 @@ export const withColor = (id, color) => list.map((s) => (s.id === id ? { ...s, c
 export const withoutSupport = (id) => list.filter((s) => s.id !== id);
 export const withStartColors = () => {
   const first = starting();
-  return [...first.map((s) => ({ ...s, name: (findSupport(s.name) || s).name })), ...list.filter((s) => !first.some((x) => x.id === s.id))];
+  return [...first.map((s) => ({ ...s, ...findSupport(s.name), color: s.color })), ...list.filter((s) => !first.some((x) => x.id === s.id))];
 };
+
+// --- Menu de Collection : barre latérale sur ordinateur, filtres sur téléphone ---
+// familyOf range PS4 et PS5 sous « PS4/PS5 » : ils se montrent et se cachent ensemble
+const choice = (family, familyOf) => (list.find((s) => s.menu !== undefined && familyOf(s.name) === family) || {}).menu;
+export function inMenu(family, count, familyOf) {
+  const wanted = choice(family, familyOf);
+  return wanted === undefined ? count > 0 : wanted;
+}
+export const withMenu = (family, menu, familyOf) => list.map((s) => (familyOf(s.name) === family ? { ...s, menu } : s));
+// counts : nombre de jeux par famille. Ajoute les familles vides à montrer, retire les cachées
+export function menuFamilies(counts, familyOf) {
+  const all = new Map(counts);
+  list.forEach((s) => s.menu && !all.has(familyOf(s.name)) && all.set(familyOf(s.name), 0));
+  return [...all]
+    .filter(([family]) => choice(family, familyOf) !== false && (all.get(family) > 0 || counts.has(family) || choice(family, familyOf)))
+    .sort((a, b) => supportRank(a[0]) - supportRank(b[0]) || a[0].localeCompare(b[0]));
+}
 
 export function mergeSupports(base, local, remote) {
   const l = cleanSupports(local);

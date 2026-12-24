@@ -58,7 +58,7 @@ import {
 import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
-import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withStartColors, withSupport, withoutSupport } from "./supports.js";
+import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, inMenu, menuFamilies, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withMenu, withStartColors, withSupport, withoutSupport } from "./supports.js";
 import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
@@ -1454,7 +1454,7 @@ function SettingsGroup({ children, T }) {
   );
 }
 
-function SettingRow({ icon, tint, title, sub, right, onClick, danger, T }) {
+function SettingRow({ icon, title, sub, right, onClick, danger, T }) {
   const desktop = useContext(Desktop);
   const Tag = onClick ? "button" : "div";
   return (
@@ -1463,7 +1463,7 @@ function SettingRow({ icon, tint, title, sub, right, onClick, danger, T }) {
       className={`${onClick ? "m3-btn" : ""} w-full flex items-center text-left`}
       style={{ minHeight: desktop ? 50 : 72, gap: desktop ? 12 : 16, padding: desktop ? "7px 20px" : "8px 16px", color: danger ? T.danger : T.onSurface }}
     >
-      <span className="setting-icon shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: tint.bg, color: tint.fg }}>
+      <span className="setting-icon shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: T.primaryContainer, color: T.onPrimaryContainer }}>
         {icon}
       </span>
       <span className="flex flex-col flex-1 min-w-0">
@@ -1927,8 +1927,9 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
     const count = new Map();
     sorted.forEach((x) => count.set(x.group, 0));
     found.forEach((x) => (!status || statusOf(x) === status) && count.set(x.group, count.get(x.group) + 1));
-    return [...count].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
+    return menuFamilies(count, consoleGroup);
   }, [sorted, found, status, statuses, supports]);
+  const total = status ? found.filter((x) => statusOf(x) === status).length : found.length; // y compris les consoles cachées
   const hasBuy = items.some((g) => g.want);
   const buyCount = found.filter((x) => x.g.want && (!status || statusOf(x) === status)).length;
   const active = (filter === BUY && hasBuy) || groups.some(([n]) => n === filter) ? filter : null;
@@ -1972,13 +1973,13 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </>
         }
       >
-        {groups.length > 0 && (
+        {items.length > 0 && (
           <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12 }}>
             <ButtonGroup
               T={T}
               value={active}
               onPick={(v) => setFilter(v === active ? null : v)}
-              options={[[null, "Tous", groups.reduce((t, [, n]) => t + n, 0)], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
+              options={[[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
             />
             {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
           </div>
@@ -2005,7 +2006,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         )}
         {items.length > 0 && inGroup.length === 0 && (
           <p className="text-center" style={{ fontSize: 14, color: T.onSurfaceVariant, padding: "40px 16px" }}>
-            {active === BUY ? "Pas dans tes jeux à acheter." : <>Tu ne l'as pas{active ? ` sur ${active}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
+            {active === BUY ? "Pas dans tes jeux à acheter." : active && !dq.trim() ? `Aucun jeu ${active} pour l'instant. ${desktop ? `${CMD}N pour en ajouter.` : "Appuie sur + pour en ajouter."}` : <>Tu ne l'as pas{active ? ` sur ${active}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
           </p>
         )}
         {grid ? (
@@ -2031,10 +2032,10 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
 }
 
 // Liste des supports. Appuyer sur l'un d'eux ouvre sa palette
-function SupportsSheet({ T, collection, franchises, onSave, onClose }) {
+function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClose }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(start);
   const [name, setName] = useState("");
   const listRef = useRef(null);
   // Nombre de jeux par support, « PS4/PS5 » comptant pour les deux
@@ -2045,6 +2046,11 @@ function SupportsSheet({ T, collection, franchises, onSave, onClose }) {
     franchises.forEach((f) => f.games.forEach((g) => count(g.platform)));
     return m;
   }, [collection, franchises]);
+  const families = useMemo(() => {
+    const m = new Map();
+    collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
+    return m;
+  }, [collection]);
   const add = () => {
     const v = name.trim();
     if (!v) return;
@@ -2081,20 +2087,31 @@ function SupportsSheet({ T, collection, franchises, onSave, onClose }) {
           <Plus size={desktop ? 18 : 24} />
         </button>
       </div>
+      <div className="flex items-end" style={{ gap: 12, padding: desktop ? "0 40px 0 12px" : "0 48px 0 16px", marginBottom: desktop ? -6 : -8, fontSize: desktop ? 12 : 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
+        <span className="flex-1">Appuie pour la couleur</span>
+        <span>{desktop ? "Dans le menu" : "Dans les filtres"}</span>
+      </div>
       <div ref={listRef} className="flex flex-col" style={{ gap: desktop ? 1 : 2 }}>
         {supports.map((x, i) => {
           const on = open === x.id;
           const n = used.get(x.id) || 0;
           const color = consoleColor(x.name);
+          const family = consoleGroup(x.name);
+          const visible = inMenu(family, families.get(family) || 0, consoleGroup);
           return (
             <div key={x.id} data-support={x.id} style={{ background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, borderRadius: groupShape(desktop, i === 0, i === supports.length - 1), overflow: "hidden" }}>
-              <button onClick={() => setOpen(on ? null : x.id)} aria-expanded={on} aria-label={`${x.name}, changer la couleur`} className="m3-btn w-full flex items-center text-left" style={{ minHeight: desktop ? 40 : 56, gap: 12, padding: desktop ? "0 10px 0 12px" : "0 14px 0 16px", borderRadius: 0 }}>
-                <span className="rounded-full truncate" style={{ maxWidth: "60%", padding: desktop ? "0 10px" : "0 12px", fontSize: desktop ? 12 : 14, lineHeight: desktop ? "24px" : "30px", fontWeight: 600, background: color.bg, color: color.fg }}>{x.name}</span>
-                <span className="flex-1 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{n ? `${n} ${n > 1 ? "jeux" : "jeu"}` : ""}</span>
-                <span style={{ color: T.onSurfaceVariant, transform: on ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex" }}>
-                  <ChevronRight size={20} />
-                </span>
-              </button>
+              <div className="flex items-center" style={{ minHeight: desktop ? 40 : 56 }}>
+                <button onClick={() => setOpen(on ? null : x.id)} aria-expanded={on} aria-label={`${x.name}, changer la couleur`} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ minHeight: desktop ? 40 : 56, gap: 10, padding: desktop ? "0 12px" : "0 12px 0 16px", borderRadius: 0 }}>
+                  <span className="rounded-full truncate" style={{ minWidth: 0, padding: desktop ? "0 10px" : "0 12px", fontSize: desktop ? 12 : 14, lineHeight: desktop ? "24px" : "30px", fontWeight: 600, background: color.bg, color: color.fg }}>{x.name}</span>
+                  <span className="flex-1 shrink-0 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{n ? `${n} ${n > 1 ? "jeux" : "jeu"}` : ""}</span>
+                </button>
+                <button onClick={() => onMenu(family, !visible)} role="switch" aria-checked={visible} aria-label={`Montrer ${family} ${desktop ? "dans le menu" : "dans les filtres"}`} title={desktop && family !== x.name ? `Règle aussi ${supports.filter((y) => y.id !== x.id && consoleGroup(y.name) === family).map((y) => y.name).join(", ")}` : undefined} className="shrink-0 flex items-center" style={{ height: desktop ? 40 : 56 }}>
+                  <Switch on={visible} T={T} />
+                </button>
+                <button onClick={() => setOpen(on ? null : x.id)} tabIndex={-1} aria-hidden="true" className="shrink-0 flex items-center justify-center" style={{ width: desktop ? 40 : 48, height: desktop ? 40 : 56, color: T.onSurfaceVariant }}>
+                  <ChevronRight size={20} style={{ transform: on ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}` }} />
+                </button>
+              </div>
               <Collapse open={on} ms={240}>
                 <div className="flex flex-col" style={{ gap: 12, padding: desktop ? "6px 12px 14px" : "6px 16px 18px" }}>
                   <div role="radiogroup" aria-label={`Couleur de ${x.name}`} className="grid" style={{ gridTemplateColumns: `repeat(7, ${desktop ? `${dot}px` : "1fr"})`, gap: 8, justifyItems: "center", justifyContent: desktop ? "start" : undefined }}>
@@ -2401,11 +2418,12 @@ function ButtonGroup({ options, value, onPick, T, fill }) {
 }
 
 // Barre latérale des grands écrans
-function Sidebar({ T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
+function Sidebar({ onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
   const item = (key, Icon, label, n, on, go, sub) => (
     <button
       key={key}
       onClick={go}
+      onContextMenu={sub ? (e) => onConsoleMenu(e, label) : undefined}
       aria-current={on ? "page" : undefined}
       aria-label={rail ? label : undefined}
       title={rail ? (n !== null && n !== undefined ? `${label} · ${n}` : label) : undefined}
@@ -3134,6 +3152,27 @@ export default function App() {
     persistCollection(before.map((c) => (c.id === g.id ? { ...c, want, format: want && notOwned(c) ? want : c.format } : c)));
     offerUndo(() => persistCollection(before), want ? `« ${g.name} » : à acheter en ${lower(want)}` : `« ${g.name} » n'est plus à acheter`);
   }
+  // Montre ou cache une console dans le menu de Collection
+  function setInMenu(family, on) {
+    const before = savedSupports() || null;
+    saveSupports(withMenu(family, on, consoleGroup));
+    if (!on && collectionFilter === family) setCollectionFilter(null);
+    return before;
+  }
+  function menuConsole(e, family) {
+    const mine = supports.filter((x) => consoleGroup(x.name) === family);
+    if (!mine.length) return;
+    openMenu(e, [
+      {
+        label: "Masquer du menu",
+        go: () => {
+          const before = setInMenu(family, false);
+          offerUndo(() => saveSupports(before), `« ${family} » masqué du menu`);
+        },
+      },
+      { label: "Supports et couleurs…", go: () => setShowSupports(mine[0].id) },
+    ]);
+  }
   const tileMenuRef = useRef(null);
   tileMenuRef.current = (e, g) => {
     if (!desktop) return;
@@ -3302,7 +3341,7 @@ export default function App() {
   }
 
   function openAddSheet() {
-    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: "", ...(collectionFilter === BUY ? { want: "Physique" } : {}) });
+    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: (findSupport(collectionFilter || "") || {}).name || "", ...(collectionFilter === BUY ? { want: "Physique" } : {}) });
   }
 
   function deleteFromCollection(g) {
@@ -3408,7 +3447,7 @@ export default function App() {
         const beforeSupports = savedSupports() || null;
         const base = beforeSupports ? getSupports() : palette.reduce((l, x) => (findSupport(x.name, l) ? l.map((y) => (y.id === x.id ? x : y)) : l), getSupports());
         const nextSupports = palette.reduce((l, x) => withSupport(x.name, l, x.color), base);
-        const tinted = nextSupports.filter((x) => (findSupport(x.name) || {}).color !== x.color).length;
+        const tinted = nextSupports.filter((x) => (findSupport(x.name) || {}).color !== x.color || (findSupport(x.name) || {}).menu !== x.menu).length;
         if (tinted) saveSupports(nextSupports);
         const parts = [
           merged.added ? `${merged.added} ${merged.added > 1 ? "jeux" : "jeu"}` : null,
@@ -3984,7 +4023,7 @@ export default function App() {
     const m = new Map();
     collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
     const buy = collection.filter((g) => g.want).length;
-    return [...m].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0])).concat(buy ? [[BUY, buy]] : []);
+    return (collection.length ? menuFamilies(m, consoleGroup) : []).concat(buy ? [[BUY, buy]] : []);
   }, [collection, supports]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
 
@@ -4095,11 +4134,10 @@ export default function App() {
     <SettingRow
       T={T}
       icon={<Gamepad2 size={20} />}
-      tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
       title="Supports et couleurs"
       sub={`${supports.length} ${supports.length > 1 ? "supports" : "support"} · ajoute les tiens`}
       right={
-        <span style={{ color: T.onSurfaceVariant, display: "flex" }}>
+        <span style={{ color: T.onSurfaceVariant, display: "flex", marginRight: -6 }}>
           <ChevronRight size={20} />
         </span>
       }
@@ -4514,7 +4552,6 @@ export default function App() {
                   <SettingRow
                     T={T}
                     icon={<Palette size={20} />}
-                    tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                     title="Couleur de l'app"
                     sub="Hors licences"
                     right={swatches}
@@ -4524,7 +4561,6 @@ export default function App() {
                   <SettingRow
                     T={T}
                     icon={<Palette size={20} />}
-                    tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                     title="Couleur de l'app"
                     sub={dynamic ? "Suit ton fond d'écran" : "Chaque licence garde sa propre couleur"}
                     right={null}
@@ -4537,7 +4573,6 @@ export default function App() {
                 <SettingRow
                   T={T}
                   icon={<Sparkles size={20} />}
-                  tint={{ bg: T.primaryContainer, fg: T.onPrimaryContainer }}
                   title="Couleurs du fond d'écran"
                   sub="Material You, comme les applis Google"
                   right={<Switch on={followWallpaper} T={T} />}
@@ -4547,7 +4582,6 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<LayoutList size={20} />}
-                tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                 title="Mode compact"
                 sub="Lignes et cartes plus fines"
                 right={<Switch on={compact} T={T} />}
@@ -4556,7 +4590,6 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<Play size={20} />}
-                tint={{ bg: LIC_COLORS[6].c3, fg: LIC_COLORS[6].text }}
                 title="Section « En cours »"
                 sub={desktop ? "Les cartes en haut de Progression" : "Le carrousel en haut de l'accueil"}
                 right={<Switch on={showCarouselPref} T={T} />}
@@ -4570,7 +4603,6 @@ export default function App() {
                 <SettingRow
                   T={T}
                   icon={<Vibrate size={20} />}
-                  tint={{ bg: LIC_COLORS[4].c3, fg: LIC_COLORS[4].text }}
                   title="Vibrations"
                   sub="Au toucher, au glisser et à 100 %"
                   right={<Switch on={hapticsOn} T={T} />}
@@ -4585,7 +4617,6 @@ export default function App() {
                 <SettingRow
                   T={T}
                   icon={<RefreshCw size={20} className={syncStatus.busy ? "sync-spin" : undefined} />}
-                  tint={{ bg: LIC_COLORS[3].c3, fg: LIC_COLORS[3].text }}
                   title={syncStatus.error ? "Synchronisation en attente" : "Synchronisation active"}
                   sub={
                     syncStatus.error
@@ -4637,7 +4668,6 @@ export default function App() {
                 <SettingRow
                   T={T}
                   icon={<Unplug size={20} />}
-                  tint={{ bg: LIC_COLORS[3].c3, fg: LIC_COLORS[3].text }}
                   title="Déconnecter cet appareil"
                   sub="Tes données restent ici, elles ne sont juste plus synchronisées"
                   onClick={disconnectSync}
@@ -4649,7 +4679,6 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<Download size={20} />}
-                tint={{ bg: LIC_COLORS[5].c3, fg: LIC_COLORS[5].text }}
                 title="Exporter mes données"
                 sub={`Dernière sauvegarde : ${sinceLabel(lastBackup)}`}
                 onClick={handleExport}
@@ -4657,7 +4686,6 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<Upload size={20} />}
-                tint={{ bg: LIC_COLORS[5].c3, fg: LIC_COLORS[5].text }}
                 title="Importer une sauvegarde"
                 sub={desktop ? "Ou dépose le fichier dans la fenêtre. N'écrase rien" : "Ajoute ce qui manque, n'écrase rien"}
                 onClick={() => fileInputRef.current && fileInputRef.current.click()}
@@ -4665,7 +4693,6 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<BellRing size={20} />}
-                tint={{ bg: LIC_COLORS[5].c3, fg: LIC_COLORS[5].text }}
                 title="Rappel de sauvegarde"
                 sub="Si tu n'as pas sauvegardé depuis 30 jours"
                 right={<Switch on={backupReminder} T={T} />}
@@ -4675,7 +4702,6 @@ export default function App() {
                 T={T}
                 danger
                 icon={<Eraser size={20} />}
-                tint={{ bg: "#5C1A1A", fg: T.danger }}
                 title="Tout effacer"
                 sub="Supprime toutes les licences de l'app"
                 onClick={() => setConfirmDelete({ type: "all", label: "" })}
@@ -4697,11 +4723,10 @@ export default function App() {
                 <SettingRow
                   T={T}
                   icon={<Hand size={20} />}
-                  tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                   title="Gestes"
                   sub="Glisser, appui long, chronologie"
                   right={
-                    <span style={{ color: T.onSurfaceVariant, transform: openSetting === "gestures" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex" }}>
+                    <span style={{ color: T.onSurfaceVariant, transform: openSetting === "gestures" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex", marginRight: -6 }}>
                       <ChevronRight size={20} />
                     </span>
                   }
@@ -4727,9 +4752,8 @@ export default function App() {
               <SettingRow
                 T={T}
                 icon={<Info size={20} />}
-                tint={{ bg: LIC_COLORS[2].c3, fg: LIC_COLORS[2].text }}
                 title="Rota"
-                sub={`Version 3.12 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.13 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4753,6 +4777,7 @@ export default function App() {
           }}
           onPick={openPicker}
           groups={collectionGroups}
+          onConsoleMenu={menuConsole}
           total={collection.length}
           stats={stats}
           missingCount={missingCount}
@@ -4793,7 +4818,7 @@ export default function App() {
 
       {/* Supports : en ajouter, choisir leur couleur */}
       <Overlay open={showSupports} onClose={() => setShowSupports(false)} T={T} kind="sheet">
-        {showSupports && <SupportsSheet T={T} collection={collection} franchises={franchises} onSave={saveSupports} onClose={() => setShowSupports(false)} />}
+        {showSupports && <SupportsSheet T={T} start={typeof showSupports === "string" ? showSupports : null} onMenu={setInMenu} collection={collection} franchises={franchises} onSave={saveSupports} onClose={() => setShowSupports(false)} />}
       </Overlay>
 
       {/* Quel jeu possédé lancer */}
