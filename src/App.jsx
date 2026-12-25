@@ -55,6 +55,7 @@ import {
   PanelClose,
   PanelOpen,
   DragHandle,
+  ProgressPie,
 } from "./icons.jsx";
 import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
@@ -567,10 +568,11 @@ function useFold(name) {
 const Chevron = ({ open, size = 18 }) => <ChevronRight size={size} className="shrink-0" style={{ transform: open ? "rotate(90deg)" : "none", transition: `transform ${FOLD_MS}ms ${EASE}` }} />;
 
 // Titre d'une section de filtres sur téléphone. Repliée, elle dit quel filtre est actif
-function FilterHead({ T, label, open, onToggle, value, children }) {
+function FilterHead({ T, Icon, label, open, onToggle, value, children }) {
   return (
     <div className="mx-auto w-full max-w-5xl flex items-center" style={{ height: 40, padding: "0 8px 0 0" }}>
-      <button onClick={onToggle} aria-expanded={open} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ height: 40, gap: 4, padding: "0 12px 0 20px", borderRadius: "0 20px 20px 0", fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant }}>
+      <button onClick={onToggle} aria-expanded={open} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ height: 40, gap: 4, padding: "0 12px 0 18px", borderRadius: "0 20px 20px 0", fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant }}>
+        <Icon size={20} color={T.primary} className="shrink-0" style={{ marginRight: 4 }} />
         {label}
         <Chevron open={open} size={20} />
         <span className="flex-1 truncate text-right" style={{ color: T.primary, opacity: open ? 0 : 1, transition: "opacity 200ms ease" }}>{value}</span>
@@ -2058,7 +2060,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </>
         }
       >
-        {items.length > 0 && !desktop && <FilterHead T={T} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={active} />}
+        {items.length > 0 && !desktop && <FilterHead T={T} Icon={Gamepad2} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={active} />}
         {items.length > 0 && (
           <Collapse open={desktop || consolesOpen} ms={FOLD_MS}>
           <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12, animation: desktop ? `homeIn ${FOLD_MS}ms ease` : undefined }}>
@@ -2077,7 +2079,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       </ScreenHeader>
       {!desktop && items.length > 0 && (
         <>
-          <FilterHead T={T} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]}>
+          <FilterHead T={T} Icon={ProgressPie} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]}>
             {!statusOpen && (
               <button onClick={onPick} aria-label="Je joue à quoi ?" className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(false), color: T.primary, animation: `homeIn ${FOLD_MS}ms ease` }}>
                 <Dices size={22} />
@@ -2690,9 +2692,12 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
         <div className="shrink-0">
           <Collapse open={!rail} ms={FOLD_MS}>
             {line}
-            <button onClick={foldStatus} aria-expanded={statusOpen} className="side-item w-full flex items-center text-left" style={{ height: 28, gap: 4, marginBottom: 2, padding: "0 12px", borderRadius: SHAPE.mac, fontSize: 12, fontWeight: 600, color: T.onSurfaceVariant }}>
-              Avancement
-              <span className="flex items-center justify-center" style={{ width: 24, height: 24 }}><Chevron open={statusOpen} /></span>
+            <button onClick={foldStatus} aria-expanded={statusOpen} className="side-item w-full flex items-center text-left" style={{ height: 34, gap: 10, marginBottom: 2, padding: "0 10px 0 12px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: 500, color: T.onSurface }}>
+              <ProgressPie size={20} color={T.primary} className="shrink-0" />
+              <span className="flex items-center" style={{ gap: 4 }}>
+                Avancement
+                <span className="flex items-center justify-center" style={{ width: 24, height: 24, color: T.onSurfaceVariant }}><Chevron open={statusOpen} /></span>
+              </span>
             </button>
           </Collapse>
           {rows(
@@ -4966,7 +4971,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 3.17 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.18 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
