@@ -3,7 +3,6 @@ import { createPortal, flushSync } from "react-dom";
 import {
   Plus,
   X,
-  Trash2,
   ExternalLink,
   Link2,
   Gamepad2,
@@ -16,13 +15,6 @@ import {
   Download,
   Upload,
   Dices,
-  Dice1,
-  Dice2,
-  Dice3,
-  Dice4,
-  Dice5,
-  Dice6,
-  Copy,
   Pause,
   Play,
   Check,
@@ -31,9 +23,7 @@ import {
   StickyNote,
   AlertCircle,
   Palette,
-  LayoutList,
   Vibrate,
-  BellRing,
   Hand,
   Info,
   Eraser,
@@ -407,7 +397,9 @@ function collectionKey(g) {
 
 const merger = createMerger(collectionKey);
 // L'autre appareil peut avoir une version plus ancienne : ses données passent par le même nettoyage
-const tidy = (d) => ({ ...d, collection: cleanCollection(d.collection) });
+// Avant la 4.4, une licence entière pouvait être en pause : ce sont maintenant ses jeux en cours qui le sont
+const wake = (list) => (Array.isArray(list) ? list : []).map(({ paused, ...f }) => (paused ? { ...f, games: (f.games || []).map((g) => (g.status === "playing" ? { ...g, status: "paused" } : g)) } : f));
+const tidy = (d) => ({ ...d, licences: wake(d.licences), collection: cleanCollection(d.collection) });
 const isVague = (c) => String(c || "").includes("/");
 function mergeSync(base, local, remote) {
   const merged = merger(tidy(base), local, tidy(remote));
@@ -1468,7 +1460,7 @@ function Burst({ lc, T }) {
 }
 
 // Une licence dans la grille : le jeu où tu en es, entre celui d'avant et celui d'après
-const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable, celebrate, justAdded, act, grab }) {
+const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable, celebrate, act, grab }) {
   const desktop = useContext(Desktop);
   const covers = useMemo(() => new Map(JSON.parse(coversKey)), [coversKey]);
   const lc = useMemo(() => licColor(f, T), [f.color, f.id, T]);
@@ -1495,10 +1487,10 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
       data-order={movable ? f.id : undefined}
       onPointerDown={movable ? (e) => grab(e, f.id) : undefined}
       className="tile relative min-w-0"
-      style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, animation: justAdded ? `itemIn 300ms ${EASE}` : undefined }}
+      style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card }}
     >
       <button onClick={() => act.open(f.id)} onContextMenu={(e) => (desktop ? act.menuFranchise(e, f) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 8, color: T.onSurface }}>
-        <span className="cover relative block w-full" style={{ aspectRatio: "16 / 11", borderRadius: desktop ? SHAPE.macCard : SHAPE.card, overflow: "hidden", filter: f.paused ? "grayscale(0.9) brightness(0.7)" : undefined }}>
+        <span className="cover relative block w-full" style={{ aspectRatio: "16 / 11", borderRadius: desktop ? SHAPE.macCard : SHAPE.card, overflow: "hidden" }}>
           <Backdrop cover={front && covers.get(front.id)} lc={lc} />
           {sides[0] && pic(sides[0], { width: "28%", left: sides[1] ? "11%" : "19%", transform: "translateY(-50%)", filter: "brightness(0.62)" })}
           {sides[1] && pic(sides[1], { width: "28%", right: sides[0] ? "11%" : "19%", transform: "translateY(-50%)", filter: "brightness(0.62)" })}
@@ -1744,7 +1736,7 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
         <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: "56px 16px" }}>
           <Gamepad2 size={48} color={T.primary} />
           <span style={{ fontSize: 18, fontWeight: 600 }}>Aucun jeu pour l'instant</span>
-          <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>Ajoute les jeux, lectures ou films de cette licence, dans l'ordre où tu veux les faire.</span>
+          <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>Ajoute les jeux de cette licence, dans l'ordre où tu veux les faire.</span>
           <Btn T={T} kind="primary" onClick={() => act.openAdd(f.id)} icon={<Plus size={desktop ? 18 : 20} />}>Ajouter un jeu</Btn>
         </div>
       )}
@@ -1780,19 +1772,6 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
           </section>
         );
       })}
-      {!desktop && (
-        <div className="flex" style={{ gap: 8, marginTop: 28 }}>
-          {[
-            [f.paused ? <Play size={18} /> : <Pause size={18} />, f.paused ? "Reprendre" : "Mettre en pause", () => act.togglePause(f.id)],
-            [<Trash2 size={18} />, "Supprimer", () => act.askDeleteFranchise(f), T.danger],
-          ].map(([icon, label, go, color]) => (
-            <button key={label} onClick={go} className="m3-btn morph flex-1 min-w-0 flex items-center justify-center" style={{ ...BUTTON(false), gap: 6, background: T.surfaceContainer, color: color || T.onSurface }}>
-              {icon}
-              <span className="truncate">{label}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </>
   );
 }
@@ -3063,12 +3042,7 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState({ busy: false, error: null, at: null });
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [justAddedGameId, setJustAddedGameId] = useState(null);
-  const [justAddedFranchiseId, setJustAddedFranchiseId] = useState(null);
-  const [showPaused, setShowPaused] = useState(false);
   const [sortMode, setSortMode] = useState("manual");
-  const [randomPick, setRandomPick] = useState(null);
-  const [diceFace, setDiceFace] = useState(1);
-  const [rollId, setRollId] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [editNote, setEditNote] = useState("");
@@ -3079,7 +3053,6 @@ export default function App() {
   const [lastBackup, setLastBackup] = useState(null);
   const [backupSnooze, setBackupSnooze] = useState(0);
   const undoTimer = useRef(null);
-  const [showCarouselPref, setShowCarouselPref] = useState(true);
   const [hapticsOn, setHapticsOn] = useState(true);
   const [backupReminder, setBackupReminder] = useState(true);
   const supports = useSupports();
@@ -3581,7 +3554,7 @@ export default function App() {
       } catch (e) {
         data = [];
       }
-      const list = Array.isArray(data) ? data : [];
+      const list = wake(data);
       franchisesRef.current = list;
       setFranchises(list);
       loadedRef.current = true;
@@ -3678,7 +3651,6 @@ export default function App() {
       if (z > 0) setBackupSnooze(z);
     })();
     (async () => {
-      if ((await store.get("rota-carousel")) === "0") setShowCarouselPref(false);
       if ((await store.get("rota-haptics")) === "0") setHapticsOn(false);
       if ((await store.get("rota-backup-reminder")) === "0") setBackupReminder(false);
     })();
@@ -3750,7 +3722,6 @@ export default function App() {
     if (showAccent) return setShowAccent(false), true;
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
-    if (randomPick) return setRandomPick(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
@@ -3828,7 +3799,6 @@ export default function App() {
       "-",
       ...(g.link ? [{ label: "Ouvrir le lien", go: () => openLink(g.link) }] : []),
       { label: "Modifier…", go: () => openEditGame(fid, g) },
-      { label: "Dupliquer", go: () => duplicateGame(fid, g.id) },
       "-",
       { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "game", franchiseId: fid, gameId: g.id, label: g.name }) },
     ]);
@@ -3836,8 +3806,6 @@ export default function App() {
   function menuFranchise(e, f) {
     openMenu(e, [
       { label: "Modifier…", go: () => openRename(f) },
-      { label: f.paused ? "Reprendre" : "Mettre en pause", go: () => togglePause(f.id) },
-      { label: "Dupliquer", go: () => duplicateFranchise(f) },
       "-",
       { label: "Supprimer…", danger: true, go: () => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }) },
     ]);
@@ -3994,13 +3962,13 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || confirmDelete;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
     }
     if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && view === "home" && page && !modal && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      const all = [...activeFranchises, ...pausedFranchises];
+      const all = activeFranchises;
       const next = all[all.findIndex((f) => f.id === page.id) + (e.key === "ArrowRight" ? 1 : -1)];
       if (next) e.preventDefault(), setSelectedFid(next.id);
       return;
@@ -4138,7 +4106,7 @@ export default function App() {
         // Les sauvegardes d'avant la collection sont une simple liste de licences
         const licences = Array.isArray(parsed) ? parsed : (parsed && parsed.licences) || [];
         if (!Array.isArray(licences) || !parsed || typeof parsed !== "object") throw new Error("format inconnu");
-        data.push(...licences);
+        data.push(...wake(licences));
         if (!Array.isArray(parsed)) {
           incoming.push(...cleanCollection(parsed.collection));
           Object.assign(images, parsed.images);
@@ -4165,7 +4133,6 @@ export default function App() {
           .map((f) => ({
             id: uid(),
             name: String(f.name),
-            paused: !!f.paused,
             color: f.color && (f.color === "neutre" || LIC_COLORS.some((c) => c.key === f.color)) ? f.color : undefined,
             games: Array.isArray(f.games)
               ? f.games.map((g) => ({
@@ -4299,24 +4266,9 @@ export default function App() {
 
   function addFranchise(name, color, owned = []) {
     const games = owned.map((g) => withStatus({ id: uid(), name: g.name, category: "jeux", link: null, platform: null }, links.statuses.get(g.id) || "todo"));
-    const f = { id: uid(), name, paused: false, games, color: color || undefined };
+    const f = { id: uid(), name, games, color: color || undefined };
     persist([...franchisesRef.current, f]);
     openLicence(f.id);
-  }
-
-  function duplicateFranchise(f) {
-    const list = franchisesRef.current;
-    const copy = { id: uid(), name: `${f.name} (copie)`, paused: false, color: f.color, games: f.games.map((g) => ({ ...g, id: uid(), status: "todo" })) };
-    const idx = list.findIndex((fr) => fr.id === f.id);
-    const next = [...list];
-    next.splice(idx + 1, 0, copy);
-    persist(next);
-    setJustAddedFranchiseId(copy.id);
-    setTimeout(() => setJustAddedFranchiseId((cur) => (cur === copy.id ? null : cur)), 400);
-  }
-
-  function togglePause(id) {
-    persist(franchisesRef.current.map((f) => (f.id === id ? { ...f, paused: !f.paused } : f)));
   }
 
   function openRename(f) {
@@ -4419,26 +4371,6 @@ export default function App() {
     setTimeout(() => setJustAddedGameId((cur) => (cur === newId ? null : cur)), 400);
   }
 
-  function duplicateGame(fid, gid) {
-    let newId = null;
-    persist(
-      franchisesRef.current.map((f) => {
-        if (f.id !== fid) return f;
-        const idx = f.games.findIndex((g) => g.id === gid);
-        if (idx === -1) return f;
-        newId = uid();
-        const games = [...f.games];
-        games.splice(idx + 1, 0, withStatus({ ...f.games[idx], id: newId }, "todo"));
-        return { ...f, games };
-      })
-    );
-    if (newId) {
-      const id = newId;
-      setJustAddedGameId(id);
-      setTimeout(() => setJustAddedGameId((cur) => (cur === id ? null : cur)), 400);
-    }
-  }
-
   function cycleStatus(fid, gid) {
     const list = franchisesRef.current;
     const next = list.map((f) =>
@@ -4503,28 +4435,6 @@ export default function App() {
     setNavDir("back");
     setSelectedFid(null);
   }
-  function goToItem(fid, gid) {
-    setRandomPick(null);
-    openLicence(fid);
-    setTimeout(() => {
-      const el = document.querySelector(`[data-game="${CSS.escape(gid)}"]`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 340);
-  }
-
-  function pickRandom() {
-    setDiceFace(Math.floor(Math.random() * 6) + 1);
-    setRollId((id) => id + 1);
-    const candidates = [];
-    franchisesRef.current.forEach((f) => {
-      if (f.paused) return;
-      f.games.forEach((g) => {
-        if (g.status === "todo") candidates.push({ franchiseId: f.id, franchiseName: f.name, gameId: g.id, gameName: g.name });
-      });
-    });
-    setRandomPick(candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : { empty: true });
-  }
-
   // --- Données dérivées ---
   const stats = useMemo(() => {
     let totalGames = 0;
@@ -4545,17 +4455,20 @@ export default function App() {
     [franchises]
   );
 
-  const { activeFranchises, pausedFranchises, searchedCount } = useMemo(() => {
+  // Lecture et visionnage ne se montrent que si une licence en contient
+  const shownStats = catStats.some((c) => c.key !== "jeux" && c.total > 0) ? catStats.filter((c) => c.total > 0) : NONE;
+
+  const { activeFranchises, searchedCount } = useMemo(() => {
     const q = dq.trim().toLowerCase();
     const searched = q ? franchises.filter((f) => f.name.toLowerCase().includes(q) || f.games.some((g) => g.name.toLowerCase().includes(q))) : franchises;
-    const active = searched.filter((f) => !f.paused);
+    const active = searched;
     const sorted =
       sortMode === "alpha"
         ? [...active].sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }))
         : sortMode === "completion"
         ? [...active].sort((a, b) => completionPct(b) - completionPct(a))
         : active;
-    return { activeFranchises: sorted, pausedFranchises: searched.filter((f) => f.paused), searchedCount: searched.length };
+    return { activeFranchises: sorted, searchedCount: searched.length };
   }, [franchises, dq, sortMode]);
 
   const links = useMemo(() => linkAll(franchises, collection, (g) => normalizeCategory(g.category) === "jeux"), [franchises, collection]);
@@ -4577,7 +4490,6 @@ export default function App() {
     () =>
       collection.length
         ? franchises
-            .filter((f) => !f.paused)
             .map((f) => ({ f, games: f.games.filter((g) => g.status !== "done" && links.games.get(g.id)?.state === "missing") }))
             .filter((x) => x.games.length)
         : [],
@@ -4606,7 +4518,6 @@ export default function App() {
   const playingItems = useMemo(() => {
     const out = [];
     for (const f of franchises) {
-      if (f.paused) continue;
       for (const g of flatten(f.games)) {
         if (g.status === "playing") out.push({ f, g, follow: followUpOf(f.games, g.id) });
       }
@@ -4625,26 +4536,31 @@ export default function App() {
     cycle: cycleStatus,
     advance: advanceFranchise,
     editGame: openEditGame,
-    duplicateGame,
-    togglePause,
-    askDeleteFranchise: (f) => setConfirmDelete({ type: "franchise", franchiseId: f.id, label: f.name }),
   };
   const editCollectionItem = useMemo(() => (g) => setCollectionSheet({ ...g, key: g.id }), []);
   const act = useMemo(() => new Proxy({}, { get: (_, k) => (...a) => actRef.current[k](...a) }), []);
 
   // Tout ce qu'une licence affiche, en valeurs simples : une carte ne se redessine que si elle change
   const coversKeyOf = (f) => JSON.stringify(f.games.map((g) => [g.id, licenceCover(f, g)]).filter((x) => x[1]));
-  const cardProps = (f) => ({ f, coversKey: coversKeyOf(f), T, query: dq, celebrate: celebrateId === f.id, justAdded: justAddedFranchiseId === f.id, act });
+  const cardProps = (f) => ({ f, coversKey: coversKeyOf(f), T, query: dq, celebrate: celebrateId === f.id, act });
   const page = (selectedFid && !dq.trim() && franchises.find((f) => f.id === selectedFid)) || null;
   const pageOwn = page && collection.length ? JSON.stringify(page.games.filter((g) => links.games.has(g.id)).map((g) => [g.id, ownLabel(links.games.get(g.id))])) : "";
   const pageDone = page ? page.games.filter((g) => g.status === "done").length : 0;
 
-  const DiceIcon = [Dice1, Dice2, Dice3, Dice4, Dice5, Dice6][diceFace - 1];
   const sheetFranchise = sheet ? franchises.find((f) => f.id === sheet.fid) : null;
   const newName = sheet && sheet.type === "addGame" ? newGameInputs[sheet.fid] || "" : "";
   const newCat = (sheet && newGameCategory[sheet.fid]) || "jeux";
   const continueColumns = useColumns(280, 12);
-  const showCarousel = showCarouselPref && playingItems.length > 0 && !dq.trim();
+  const showCarousel = playingItems.length > 0 && !dq.trim();
+
+  const aboutRow = (
+    <SettingRow
+      T={T}
+      icon={<Info size={20} />}
+      title="Rota"
+      sub={`Version 4.4 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+    />
+  );
 
   const platformsRow = (
     <SettingRow
@@ -4711,7 +4627,6 @@ export default function App() {
         @keyframes snackIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
         @keyframes pickIn { from { opacity: 0; transform: ${desktop ? "translateX(18px)" : "translateX(48px) rotate(5deg) scale(0.9)"}; } to { opacity: 1; transform: none; } }
         @keyframes popIn { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
-        @keyframes diceRoll { 0% { transform: rotate(0deg) scale(0.5); opacity: 0.4; } 60% { transform: rotate(300deg) scale(1.15); opacity: 1; } 100% { transform: rotate(360deg) scale(1); } }
         @keyframes itemIn { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
         @keyframes viewIn { from { opacity: 0; transform: translate3d(32px,0,0); } to { opacity: 1; transform: none; } }
         @keyframes viewBack { from { opacity: 0; transform: translate3d(-32px,0,0); } to { opacity: 1; transform: none; } }
@@ -4804,7 +4719,7 @@ export default function App() {
             T={T}
             onBack={page ? closeLicence : undefined}
             title={page ? page.name : "Progression"}
-            sub={page ? [!desktop && page.games.length && `${pageDone} sur ${page.games.length} terminés`, page.paused && (desktop ? "En pause" : "en pause")].filter(Boolean).join(" · ") || null : stats.totalGames ? `${stats.totalDone} sur ${stats.totalGames} terminés · ${stats.pct} %` : null}
+            sub={page ? [!desktop && page.games.length && `${pageDone} sur ${page.games.length} terminés`].filter(Boolean).join(" · ") || null : stats.totalGames ? `${stats.totalDone} sur ${stats.totalGames} terminés · ${stats.pct} %` : null}
             scrolled={scrolled}
             query={searchQuery}
             setQuery={setSearchQuery}
@@ -4819,16 +4734,6 @@ export default function App() {
                   <IconBtn onClick={() => openRename(page)} label="Modifier la licence" T={T}>
                     <Pencil size={desktop ? 20 : 22} />
                   </IconBtn>
-                  {desktop && (
-                    <>
-                      <IconBtn onClick={() => togglePause(page.id)} label={page.paused ? "Reprendre" : "Mettre en pause"} T={T}>
-                        {page.paused ? <Play size={20} /> : <Pause size={20} />}
-                      </IconBtn>
-                      <IconBtn onClick={() => setConfirmDelete({ type: "franchise", franchiseId: page.id, label: page.name })} label="Supprimer la licence" T={T}>
-                        <Trash2 size={20} />
-                      </IconBtn>
-                    </>
-                  )}
                 </>
               ) : (
               <>
@@ -4944,21 +4849,6 @@ export default function App() {
 
             <LicenceGrid list={activeFranchises} cardProps={cardProps} movable={sortMode === "manual" && !dq.trim()} onOrder={orderLicences} compact={compact} />
 
-            {pausedFranchises.length > 0 && (
-              <div style={{ marginTop: 28 }}>
-                <button onClick={() => setShowPaused((v) => !v)} aria-expanded={showPaused} className="m3-btn flex items-center text-left" style={{ ...BUTTON(desktop), height: 40, gap: 8, padding: "0 12px 0 8px", marginLeft: -8, fontSize: desktop ? 15 : 16, fontWeight: 600, color: T.onSurface }}>
-                  <Pause size={18} color={T.primary} />
-                  En pause
-                  <span style={{ fontWeight: 400, fontSize: 14, color: T.onSurfaceVariant }}>{pausedFranchises.length}</span>
-                  <Chevron open={showPaused || !!dq.trim()} size={20} />
-                </button>
-                <Collapse open={showPaused || !!dq.trim()}>
-                  <div style={{ paddingTop: 12 }}>
-                    <LicenceGrid list={pausedFranchises} cardProps={cardProps} movable={false} onOrder={orderLicences} compact={compact} />
-                  </div>
-                </Collapse>
-              </div>
-            )}
             </>
             )}
           </main>
@@ -5002,7 +4892,7 @@ export default function App() {
             className={desktop ? "w-full grid items-start" : "mx-auto w-full max-w-md px-4"}
             style={desktop ? { boxSizing: "border-box", padding: "4px 24px 40px", gap: "0 24px", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" } : { paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}
           >
-            {/* Mac : une grille. Bandeau, puis deux cartes de quatre lignes côte à côte, puis les cartes larges */}
+            {/* Mac : une grille. Bandeau, puis deux cartes de trois lignes côte à côte, puis les cartes larges */}
             {/* Ta progression */}
             {desktop ? (
               !settingsQuery.trim() && (
@@ -5012,8 +4902,8 @@ export default function App() {
                     <span style={{ fontSize: 15, lineHeight: "20px", fontWeight: 650 }}>Ta progression</span>
                     <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
                   </div>
-                  <div className="flex-1 min-w-0 grid" style={{ gridTemplateColumns: `repeat(${3 + catStats.length}, minmax(max-content, 1fr))`, gap: 12 }}>
-                    {[["Licences", franchises.length], ["Éléments", stats.totalGames], ["Terminés", `${stats.pct} %`], ...catStats.map((c) => [c.label, `${c.done}/${c.total}`])].map(([label, value]) => (
+                  <div className="flex-1 min-w-0 grid" style={{ gridTemplateColumns: `repeat(${3 + shownStats.length}, minmax(max-content, 1fr))`, gap: 12 }}>
+                    {[["Licences", franchises.length], ["Éléments", stats.totalGames], ["Terminés", `${stats.pct} %`], ...shownStats.map((c) => [c.label, `${c.done}/${c.total}`])].map(([label, value]) => (
                       <div key={label} className="flex flex-col min-w-0">
                         <span style={{ fontSize: 16, lineHeight: "20px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
                         <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{label}</span>
@@ -5043,8 +4933,9 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              {shownStats.length > 0 && (
               <div className="flex flex-wrap" style={{ columnGap: 16, rowGap: 4, fontSize: 13 }}>
-                {catStats.map((c) => {
+                {shownStats.map((c) => {
                   const Icon = c.Icon;
                   return (
                     <span key={c.key} className="flex items-center gap-1.5">
@@ -5054,10 +4945,11 @@ export default function App() {
                   );
                 })}
               </div>
+              )}
             </div>
             )}
 
-            <SettingsSection T={T} title={desktop ? "Général" : "Apparence"} place={desktop ? { order: 1 } : undefined} words={`apparence couleur mode compact en cours carrousel fond d'écran ${desktop ? "comportement supports couleurs plateformes consoles" : ""}`} query={settingsQuery}>
+            <SettingsSection T={T} title="Général" place={desktop ? { order: 1 } : undefined} words={`apparence couleur fond d'écran supports couleurs plateformes consoles ${desktop ? "version rota" : "vibrations"}`} query={settingsQuery}>
               <SettingRow
                 T={T}
                 icon={<Palette size={20} />}
@@ -5071,27 +4963,9 @@ export default function App() {
                 }
                 onClick={() => setShowAccent(true)}
               />
-              <SettingRow
-                T={T}
-                icon={<LayoutList size={20} />}
-                title="Mode compact"
-                sub="Des jaquettes plus petites"
-                right={<Switch on={compact} T={T} />}
-                onClick={toggleCompact}
-              />
-              <SettingRow
-                T={T}
-                icon={<Play size={20} />}
-                title="Section « En cours »"
-                sub={desktop ? "Les cartes en haut de Progression" : "Le carrousel en haut de l'accueil"}
-                right={<Switch on={showCarouselPref} T={T} />}
-                onClick={() => toggleSetting("rota-carousel", !showCarouselPref, setShowCarouselPref)}
-              />
-              {desktop && platformsRow}
-            </SettingsSection>
-
-            {!desktop && <SettingsSection T={T} title="Comportement" words="supports couleurs plateformes vibrations consoles" query={settingsQuery}>
-              {(
+              {platformsRow}
+              {desktop && aboutRow}
+              {!desktop && (
                 <SettingRow
                   T={T}
                   icon={<Vibrate size={20} />}
@@ -5101,8 +4975,7 @@ export default function App() {
                   onClick={() => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn)}
                 />
               )}
-              {platformsRow}
-            </SettingsSection>}
+            </SettingsSection>
 
             <SettingsSection T={T} title="Synchronisation" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="synchro github clé appareil téléphone mac" query={settingsQuery}>
               {syncToken ? (
@@ -5184,14 +5057,6 @@ export default function App() {
               />
               <SettingRow
                 T={T}
-                icon={<BellRing size={20} />}
-                title="Rappel de sauvegarde"
-                sub="Si tu n'as pas sauvegardé depuis 30 jours"
-                right={<Switch on={backupReminder} T={T} />}
-                onClick={() => toggleSetting("rota-backup-reminder", !backupReminder, setBackupReminder)}
-              />
-              <SettingRow
-                T={T}
                 danger
                 icon={<Eraser size={20} />}
                 title="Tout effacer"
@@ -5216,7 +5081,7 @@ export default function App() {
                   T={T}
                   icon={<Hand size={20} />}
                   title="Gestes"
-                  sub="Glisser, appui long, chronologie"
+                  sub="Coche, appui long, retour"
                   right={
                     <span style={{ color: T.onSurfaceVariant, transform: openSetting === "gestures" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex", marginRight: -6 }}>
                       <ChevronRight size={20} />
@@ -5227,10 +5092,9 @@ export default function App() {
                 <Collapse open={openSetting === "gestures"} ms={240}>
                   <div className="flex flex-col gap-2" style={{ padding: "0 16px 16px 72px", fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>
                     {[
-                      ["Glisser à droite", "statut suivant"],
-                      ["Glisser à gauche", "modifier, dupliquer, supprimer"],
-                      ["Appui long", "déplacer un élément ou une licence"],
-                      ["Toucher le point", "changer le statut"],
+                      ["Toucher la coche", "à faire, en cours, puis terminé"],
+                      ["Toucher un jeu", "sa fiche : statut, console, jaquette"],
+                      ["Appui long puis glisser", "ranger les jeux, licences, listes et consoles"],
                       ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
                     ].map(([a, b]) => (
                       <span key={a}>
@@ -5241,12 +5105,7 @@ export default function App() {
                 </Collapse>
               </div>
               )}
-              <SettingRow
-                T={T}
-                icon={<Info size={20} />}
-                title="Rota"
-                sub={`Version 4.3 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
-              />
+              {!desktop && aboutRow}
             </SettingsSection>
           </main>
         </div>
@@ -5439,7 +5298,7 @@ export default function App() {
             {sheet.type === "editGame" && <CoverPicker name={sheet.look} cover={editCover} onPick={setEditCover} T={T} />}
             {sheet.type === "addGame" && (
               <>
-                <Choices T={T} value={newCat} onPick={(v) => setNewGameCategory((x) => ({ ...x, [sheet.fid]: v }))} options={CATEGORIES.map((c) => [c.key, c.label])} />
+                {shownStats.length > 0 && <Choices T={T} value={newCat} onPick={(v) => setNewGameCategory((x) => ({ ...x, [sheet.fid]: v }))} options={CATEGORIES.map((c) => [c.key, c.label])} />}
                 <Field value={newName} onChange={(v) => setNewGameInputs((x) => ({ ...x, [sheet.fid]: v }))} placeholder={ADD_PLACEHOLDER[newCat]} T={T} autoFocus onEnter={commitSheet} />
                 {newName.trim() && sheetFranchise && sheetFranchise.games.some((g) => g.name.trim().toLowerCase() === newName.trim().toLowerCase()) ? (
                   <span className="px-1" style={{ fontSize: 13, color: "#FFCC80" }}>Déjà présent dans cette licence</span>
@@ -5450,7 +5309,7 @@ export default function App() {
                 ) : null}
                 {newCat === "jeux" && (
                   <>
-                    <Field icon={<Gamepad2 size={18} color={T.onSurfaceVariant} className="shrink-0" />} value={newGamePlatform[sheet.fid] || ""} onChange={(v) => setNewGamePlatform((x) => ({ ...x, [sheet.fid]: v }))} placeholder="Plateforme (optionnel)" T={T} onEnter={commitSheet} />
+                    <FieldLabel T={T}>Console</FieldLabel>
                     <PlatformChips value={newGamePlatform[sheet.fid] || ""} onPick={(v) => setNewGamePlatform((x) => ({ ...x, [sheet.fid]: v }))} T={T} />
                   </>
                 )}
@@ -5554,43 +5413,23 @@ export default function App() {
                 />
                 {sheet.category === "jeux" && (
                   <>
-                    <Field
-                      icon={<Gamepad2 size={18} color={T.onSurfaceVariant} className="shrink-0" />}
-                      value={editPlatform}
-                      onChange={setEditPlatform}
-                      placeholder="Plateforme (optionnel)"
-                      T={T}
-                      onEnter={commitSheet}
-                    />
-                    <PlatformChips value={editPlatform} onPick={setEditPlatform} T={T} />
+                    <FieldLabel T={T}>Console</FieldLabel>
+                    <PlatformChips value={editPlatform} onPick={setEditPlatform} T={T} presets={[...new Set([...supports.map((x) => x.name), editPlatform])].filter(Boolean)} />
                     <FieldLabel T={T}>Est-ce que je l'ai ?</FieldLabel>
                     <Choices T={T} value={editOwn} onPick={setEditOwn} options={[["auto", "Auto"], ["yes", "Je l'ai"], ["no", "À acheter"]]} />
                   </>
                 )}
               </>
             )}
-            {sheet.type === "editGame" && (
-              <Btn
-                T={T}
-                onClick={() => {
-                  setSheet(null);
-                  duplicateGame(sheet.fid, sheet.gid);
-                }}
-                icon={<Copy size={desktop ? 16 : 20} />}
-                style={{ alignSelf: "flex-start" }}
-              >
-                Dupliquer
-              </Btn>
-            )}
             <div className="flex items-center justify-end gap-2 pt-3">
-              {sheet.type === "editGame" && (
+              {(sheet.type === "editGame" || sheet.type === "rename") && (
                 <>
                   <Btn
                     T={T}
                     kind="danger"
                     onClick={() => {
                       setSheet(null);
-                      setConfirmDelete({ type: "game", franchiseId: sheet.fid, gameId: sheet.gid, label: editName });
+                      setConfirmDelete(sheet.type === "rename" ? { type: "franchise", franchiseId: sheet.fid, label: sheetFranchise ? sheetFranchise.name : editName } : { type: "game", franchiseId: sheet.fid, gameId: sheet.gid, label: editName });
                     }}
                     
                   >
@@ -5673,17 +5512,6 @@ export default function App() {
               <Switch on={r.on} T={T} />
             </button>
           ))}
-          <button
-            onClick={() => {
-              setShowOptions(false);
-              setTimeout(pickRandom, 180);
-            }}
-            className="m3-btn press flex items-center justify-center gap-2"
-            style={{ ...WIDE(desktop), marginTop: 12, background: T.primaryContainer, color: T.onPrimaryContainer }}
-          >
-            <Dices size={20} />
-            Tirer au sort quoi faire
-          </button>
         </div>
       </Overlay>
 
@@ -5703,39 +5531,6 @@ export default function App() {
               <Btn T={T} onClick={() => setConfirmDelete(null)}>Annuler</Btn>
               <Btn T={T} kind="danger" autoFocus={desktop} onClick={confirmDeleteNow}>Supprimer</Btn>
             </div>
-          </div>
-        )}
-      </Overlay>
-
-      {/* Tirage au sort */}
-      <Overlay open={!!randomPick} onClose={() => setRandomPick(null)} T={T}>
-        {randomPick && (
-          <div className="p-6 flex flex-col items-center text-center gap-1" style={{ position: "relative" }}>
-            <button
-              onClick={() => setRandomPick(null)}
-              aria-label="Fermer"
-              className="m3-btn flex items-center justify-center"
-              style={{ position: "absolute", top: 8, right: 8, ...ICON_BUTTON(desktop), color: T.onSurfaceVariant }}
-            >
-              <X size={20} />
-            </button>
-            <DiceIcon key={rollId} size={40} color={T.primary} style={{ animation: "diceRoll 450ms cubic-bezier(0.34,1.56,0.64,1)" }} />
-            {randomPick.empty ? (
-              <>
-                <span style={{ fontSize: 18, fontWeight: 600, marginTop: 12 }}>Rien à piocher</span>
-                <span style={{ fontSize: 14, color: T.onSurfaceVariant, marginBottom: 12 }}>Aucun élément « à faire » dans tes licences actives.</span>
-                <Btn T={T} onClick={() => setRandomPick(null)}>Fermer</Btn>
-              </>
-            ) : (
-              <>
-                <span style={{ fontSize: 13, color: T.onSurfaceVariant, marginTop: 12 }}>{randomPick.franchiseName}</span>
-                <span style={{ fontSize: 18, fontWeight: 650, marginBottom: 16, lineHeight: "24px" }}>{randomPick.gameName}</span>
-                <div className="flex items-center justify-center gap-2">
-                  <Btn T={T} onClick={pickRandom}>Relancer</Btn>
-                  <Btn T={T} kind="tonal" autoFocus={desktop} onClick={() => goToItem(randomPick.franchiseId, randomPick.gameId)}>Y aller</Btn>
-                </div>
-              </>
-            )}
           </div>
         )}
       </Overlay>
