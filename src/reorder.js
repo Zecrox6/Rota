@@ -20,16 +20,24 @@ export function useReorder({ axis = "y", lift, onDrop, buzz }) {
   now.current = { lift, onDrop, buzz };
   const stop = useRef(null);
   const held = useRef(false); // vrai pendant un glisser
+  const block = useRef((e) => held.current && e.cancelable && e.preventDefault());
+  const guarded = useRef(null);
+  // Posé avant le geste : ajouté plus tard, Android aurait déjà commencé à faire défiler.
+  // Revu à chaque affichage : le conteneur peut arriver ou changer après coup (une liste qu'on ouvre)
   useEffect(() => {
-    // Posé avant le geste : ajouté plus tard, Android aurait déjà commencé à faire défiler
     const el = ref.current;
-    const block = (e) => held.current && e.cancelable && e.preventDefault();
-    if (el) el.addEventListener("touchmove", block, { passive: false });
-    return () => {
-      if (el) el.removeEventListener("touchmove", block);
+    if (el === guarded.current) return;
+    if (guarded.current) guarded.current.removeEventListener("touchmove", block.current);
+    if (el) el.addEventListener("touchmove", block.current, { passive: false });
+    guarded.current = el;
+  });
+  useEffect(
+    () => () => {
+      if (guarded.current) guarded.current.removeEventListener("touchmove", block.current);
       if (stop.current) stop.current();
-    };
-  }, []);
+    },
+    []
+  );
 
   function begin(pid, key, from) {
     const box = ref.current;

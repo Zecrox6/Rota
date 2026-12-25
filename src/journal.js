@@ -7,7 +7,9 @@ export const yearOf = (e) => new Date(e.at).getFullYear();
 export const keyOf = (name) => searchForms(name).digits;
 // Même nom, même année : même entrée, y compris quand deux appareils la créent chacun de leur côté
 const idOf = (name, at) => `${keyOf(name)}|${new Date(at).getFullYear()}`;
-const byDate = (a, b) => a.at - b.at || (a.id < b.id ? -1 : 1);
+// pos : place choisie à la main dans l'année ; la date, elle, ne change pas
+const placeOf = (e) => e.pos ?? e.at;
+const byDate = (a, b) => placeOf(a) - placeOf(b) || (a.id < b.id ? -1 : 1);
 
 // day : le jour est connu (sinon seulement l'année). auto : ajouté tout seul en passant un jeu en « Terminé »
 function entry({ name, console, at, day, auto, cover }) {
@@ -27,7 +29,7 @@ export function cleanJournal(data) {
 
 // Date d'un jeu dont on ne sait que l'année : à la suite de ceux déjà notés cette année-là
 function placeIn(list, year) {
-  const last = Math.max(0, ...list.filter((e) => yearOf(e) === year).map((e) => e.at));
+  const last = Math.max(0, ...list.filter((e) => yearOf(e) === year).map(placeOf));
   return Math.max(last, new Date(year, 0, 2, 12).getTime()) + 60000;
 }
 
@@ -47,8 +49,18 @@ export function withEdit(list, id, { name, console, cover, year }) {
   if (!old) return list;
   const rest = list.filter((e) => e.id !== id);
   const moved = year !== yearOf(old);
-  const next = entry({ name, console, cover, at: moved ? placeIn(rest, year) : old.at, day: !moved && old.day });
+  const next = { ...entry({ name, console, cover, at: moved ? placeIn(rest, year) : old.at, day: !moved && old.day }), ...(!moved && old.pos !== undefined ? { pos: old.pos } : {}) };
   return [...rest.filter((e) => e.id !== next.id), next].sort(byDate);
+}
+
+// Place un jeu entre deux autres. ids : ceux de l'année, du premier fini au dernier
+export function withPlace(list, id, ids) {
+  const at = ids.indexOf(id);
+  const place = (k) => (list.find((e) => e.id === k) ? placeOf(list.find((e) => e.id === k)) : undefined);
+  const [prev, next] = [place(ids[at - 1]), place(ids[at + 1])];
+  if (at < 0 || (prev === undefined && next === undefined)) return list;
+  const pos = prev === undefined ? next - 60000 : next === undefined ? prev + 60000 : (prev + next) / 2;
+  return list.map((e) => (e.id === id ? { ...e, pos } : e)).sort(byDate);
 }
 
 // « Terminé » enlevé juste après avoir été mis : c'était une erreur. Plus tard, c'est qu'on y rejoue : l'entrée reste
