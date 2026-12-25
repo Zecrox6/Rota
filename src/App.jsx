@@ -54,7 +54,9 @@ import {
   PanelOpen,
   DragHandle,
   ProgressPie,
+  Trophy,
 } from "./icons.jsx";
+import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withoutRecent, yearOf } from "./journal.js";
 import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
 import { fullName, searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
@@ -95,6 +97,7 @@ const DESKTOP_HELP = [
   [`${CMD}N`, "Ajouter un jeu ou une licence"],
   [`${CMD}1`, "Collection"],
   [`${CMD}2`, "Progression"],
+  [`${CMD}3`, "Journal"],
   [`${CMD}J`, "Je joue à quoi ?"],
   [`${CMD},`, "Paramètres"],
   [`${CMD}B`, "Replier la barre latérale"],
@@ -192,8 +195,9 @@ const groupShape = (desktop, first, last) => {
   const [out, inner] = desktop ? [SHAPE.macCard, 2] : [SHAPE.card, 4];
   return `${first ? out : inner}px ${first ? out : inner}px ${last ? out : inner}px ${last ? out : inner}px`;
 };
-const ORDER = ["todo", "playing", "done"];
-const STATUS_LABEL = { todo: "À faire", playing: "En cours", done: "Terminé" };
+const ORDER = ["todo", "playing", "done"]; // le tour que fait la coche
+const STATUSES = ["todo", "playing", "paused", "done"];
+const STATUS_LABEL = { todo: "À faire", playing: "En cours", paused: "En pause", done: "Terminé" };
 
 const CATEGORIES = [
   { key: "jeux", label: "Jeux", Icon: Gamepad2 },
@@ -332,13 +336,13 @@ function nextStep(games) {
   const flat = flatten(games);
   const playing = flat.find((g) => g.status === "playing");
   if (playing) return playing;
-  return flat.find((g) => g.status === "todo") || null;
+  return flat.find((g) => g.status === "todo") || flat.find((g) => g.status === "paused") || null;
 }
 
 function followUpOf(games, currentId) {
   const flat = flatten(games);
   const idx = flat.findIndex((g) => g.id === currentId);
-  for (let i = idx + 1; i < flat.length; i++) if (flat[i].status !== "done") return flat[i];
+  for (let i = idx + 1; i < flat.length; i++) if (flat[i].status !== "done" && flat[i].status !== "paused") return flat[i];
   return null;
 }
 
@@ -377,7 +381,7 @@ function cleanCollection(data) {
       format: buy && buyFrom === "Physique" ? "Physique" : FORMATS.includes(g.format) ? g.format : "Physique",
       note: g.note ? String(g.note) : undefined,
       cover: g.cover ? String(g.cover) : undefined,
-      status: ORDER.includes(g.status) ? g.status : undefined,
+      status: STATUSES.includes(g.status) ? g.status : undefined,
       want: FORMATS.includes(g.want) ? g.want : buy === true ? "Physique" : undefined, // format à acheter ; avant la 3.10, « buy » voulait dire en physique
     }));
 }
@@ -410,7 +414,7 @@ function mergeSync(base, local, remote) {
   const known = new Set((base.collection || []).map((g) => g.id));
   const exact = new Map([...local.collection, ...tidy(remote).collection].filter((g) => g.console && !isVague(g.console)).map((g) => [collectionKey(g), g.console]));
   const collection = merged.collection.map((g) => (!known.has(g.id) && isVague(g.console) && exact.has(collectionKey(g)) ? { ...g, console: exact.get(collectionKey(g)) } : g));
-  return { ...merged, collection, supports: mergeSupports(base.supports, local.supports, remote.supports) };
+  return { ...merged, collection, supports: mergeSupports(base.supports, local.supports, remote.supports), journal: mergeJournal(base.journal, local.journal, remote.journal) };
 }
 const SYNC_ERRORS = {
   offline: "Pas de connexion : ça partira au retour du réseau",
@@ -999,16 +1003,20 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint,
   );
 });
 
-// Coche d'un jeu : grise à faire, orange en cours, verte terminé. Chaque appui passe à la suivante
+// Coche d'un jeu : grise à faire, orange en cours, verte terminé. Chaque appui passe à la suivante.
+// En pause (bleue, à part) se choisit dans la fiche du jeu ; un appui la remet en cours
 const PLAYING = "#FFB35C";
 const ON_PLAYING = "#452700";
-const nextOf = (status) => ORDER[(ORDER.indexOf(status) + 1) % ORDER.length];
+const PAUSED = "#8AB4F8";
+const ON_PAUSED = "#062E6F";
+const nextOf = (status) => (status === "paused" ? "playing" : ORDER[(ORDER.indexOf(status) + 1) % ORDER.length]);
 // La même coche en petit, pour les filtres
 function StatusMark({ status, T, size = 18, color }) {
-  const [bg, fg] = { todo: ["#6A6870", "#FFFFFF"], playing: [PLAYING, ON_PLAYING], done: [T.success, T.onSuccess] }[status];
+  const [bg, fg] = { todo: ["#6A6870", "#FFFFFF"], playing: [PLAYING, ON_PLAYING], paused: [PAUSED, ON_PAUSED], done: [T.success, T.onSuccess] }[status];
+  const Icon = status === "paused" ? Pause : Check;
   return (
     <span className="shrink-0 flex items-center justify-center" style={{ width: size, height: size, borderRadius: size, background: color ? "transparent" : bg, color: color || fg }}>
-      <Check size={Math.round(size * (color ? 1.05 : 0.74))} />
+      <Icon size={Math.round(size * (color ? 1.05 : 0.74))} />
     </span>
   );
 }
@@ -1016,6 +1024,7 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
   const desktop = useContext(Desktop);
   const done = status === "done";
   const playing = status === "playing";
+  const paused = status === "paused";
   const label = STATUS_LABEL[status];
   const next = nextOf(status);
   const size = 24;
@@ -1027,7 +1036,7 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
         onToggle(g);
       }}
       role="checkbox"
-      aria-checked={playing ? "mixed" : done}
+      aria-checked={playing || paused ? "mixed" : done}
       aria-label={`${g.name} : ${label.toLowerCase()}`}
       title={desktop ? `${label} · un clic : ${lower(STATUS_LABEL[next])}` : undefined}
       className="done-check shrink-0 flex items-end justify-end"
@@ -1039,13 +1048,13 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
           width: size,
           height: size,
           borderRadius: size,
-          background: done ? T.success : playing ? PLAYING : inset ? "rgba(66,66,72,0.88)" : T.surfaceContainerHighest,
-          color: done ? T.onSuccess : playing ? ON_PLAYING : inset ? "#C2C2C8" : "#A3A3AA",
+          background: done ? T.success : playing ? PLAYING : paused ? PAUSED : inset ? "rgba(66,66,72,0.88)" : T.surfaceContainerHighest,
+          color: done ? T.onSuccess : playing ? ON_PLAYING : paused ? ON_PAUSED : inset ? "#C2C2C8" : "#A3A3AA",
           boxShadow: inset ? "0 1px 5px rgba(0,0,0,0.45)" : "none",
           transition: `background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}`,
         }}
       >
-        <Check size={17} />
+        {paused ? <Pause size={16} /> : <Check size={17} />}
       </span>
     </button>
   );
@@ -1224,10 +1233,10 @@ const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpper
 
 // Téléphone : les trois statuts (compteur et filtre à la fois), et le tirage au sort
 function StatusTiles({ T, counts, value, onPick, onRandom }) {
-  const look = { todo: ["#DAD7DE", "#1D1B20"], playing: [PLAYING, ON_PLAYING], done: [T.success, T.onSuccess] };
+  const look = { todo: ["#DAD7DE", "#1D1B20"], playing: [PLAYING, ON_PLAYING], paused: [PAUSED, ON_PAUSED], done: [T.success, T.onSuccess] };
   const base = { height: 56, gap: 1, fontSize: 12, lineHeight: "16px", fontWeight: 600 };
   return (
-    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, padding: "0 16px 14px" }}>
+    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6, padding: "0 16px 14px" }}>
       {counts.map(([st, n]) => {
         const on = st === value;
         const [bg, fg] = look[st];
@@ -1243,7 +1252,7 @@ function StatusTiles({ T, counts, value, onPick, onRandom }) {
       })}
       <button onClick={onRandom} aria-label="Je joue à quoi ?" className="m3-btn morph flex flex-col items-center justify-center" style={{ ...base, borderRadius: 28, background: T.primaryContainer, color: T.onPrimaryContainer }}>
         <Dices size={22} />
-        Au hasard
+        Hasard
       </button>
     </div>
   );
@@ -1404,9 +1413,9 @@ function useColumns(min = 158, gap = 16) {
 // --- Progression : des licences en jaquettes, et une page par licence ---
 // Une case par jeu, dans l'ordre : vert terminé, orange en cours, gris à faire
 function SegBar({ games, T, height = 4 }) {
-  const color = { done: T.success, playing: PLAYING, todo: "rgba(255,255,255,0.22)" };
+  const color = { done: T.success, playing: PLAYING, paused: PAUSED, todo: "rgba(255,255,255,0.22)" };
   const n = (st) => games.filter((g) => g.status === st).length;
-  const parts = games.length > 24 ? [["done", n("done")], ["playing", n("playing")], ["todo", n("todo")]].filter(([, k]) => k) : games.map((g) => [g.status, 1]);
+  const parts = games.length > 24 ? [["done", n("done")], ["playing", n("playing")], ["paused", n("paused")], ["todo", n("todo")]].filter(([, k]) => k) : games.map((g) => [g.status, 1]);
   return (
     <span aria-hidden="true" className="flex w-full" style={{ gap: 3, height }}>
       {parts.map(([st, k], i) => (
@@ -1503,7 +1512,7 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
           </span>
           <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: 12, lineHeight: "18px", color: full ? T.success : T.onSurfaceVariant }}>
             {now && now.status === "playing" && !hit && <span className="shrink-0" style={{ width: 7, height: 7, borderRadius: 4, background: PLAYING }} />}
-            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "playing" ? now.name : `Ensuite : ${now.name}`) : full ? "Terminée" : "Vide pour l'instant"}</span>
+            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "playing" ? now.name : now.status === "paused" ? `En pause : ${now.name}` : `Ensuite : ${now.name}`) : full ? "Terminée" : "Vide pour l'instant"}</span>
           </span>
         </span>
       </button>
@@ -1661,6 +1670,8 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
   const heads = groups.length > 1 || (groups[0] && groups[0].key !== "jeux");
   const muted = "rgba(255,255,255,0.72)";
   const playing = now && now.status === "playing";
+  const paused = now && now.status === "paused";
+  const waiting = now && flat.some((g) => g.status === "paused" && g.id !== now.id);
   const pct = flat.length ? Math.round((done / flat.length) * 100) : 0;
   return (
     <>
@@ -1673,13 +1684,13 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
               <Cover cover={covers.get(show.id)} T={T} radius={desktop ? 10 : 14} tint={lc} Icon={catIcon(show.category)} />
             </span>
             <div className="flex flex-col flex-1 min-w-0 items-start">
-              <span className="flex items-center" style={{ gap: 6, fontSize: 13, lineHeight: "18px", fontWeight: 600, color: now ? (playing ? PLAYING : muted) : T.success }}>
+              <span className="flex items-center" style={{ gap: 6, fontSize: 13, lineHeight: "18px", fontWeight: 600, color: now ? (playing ? PLAYING : paused ? PAUSED : muted) : T.success }}>
                 <StatusMark status={now ? now.status : "done"} T={T} size={16} />
-                {now ? (playing ? "En cours" : done ? "À suivre" : "Pour commencer") : "Licence terminée"}
+                {now ? (playing ? "En cours" : paused ? "En pause" : done ? "À suivre" : "Pour commencer") : "Licence terminée"}
               </span>
               <span style={{ marginTop: 6, fontSize: desktop ? 24 : 19, lineHeight: desktop ? "30px" : "24px", fontWeight: 700, letterSpacing: "-0.2px", overflowWrap: "anywhere" }}>{now ? now.name : f.name}</span>
               <span style={{ marginTop: 4, fontSize: 13, lineHeight: "18px", color: muted }}>
-                {now ? (follow ? `Ensuite : ${follow.name}` : "C'est le dernier de la licence") : `${flat.length} sur ${flat.length}, bravo !`}
+                {now ? (follow ? `Ensuite : ${follow.name}` : waiting ? "Il restera ceux en pause" : "C'est le dernier de la licence") : `${flat.length} sur ${flat.length}, bravo !`}
               </span>
               {now && own.get(now.id) === "missing" && (
                 <span className="flex items-center" style={{ marginTop: 6, gap: 6, fontSize: 13, lineHeight: "18px", color: BUY_BG }}>
@@ -1691,7 +1702,7 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
                 <span className="flex flex-wrap" style={{ gap: 8 }}>
                   <button onClick={() => (playing ? act.advance(f.id, now.id) : act.cycle(f.id, now.id))} className="m3-btn press flex items-center" style={{ ...BUTTON(desktop), gap: 6, padding: desktop ? "0 14px 0 10px" : "0 18px 0 14px", background: T.primary, color: T.onPrimary }}>
                     {playing ? <Check size={18} /> : <Play size={18} />}
-                    {playing ? "Terminé" : "Commencer"}
+                    {playing ? "Terminé" : paused ? "Reprendre" : "Commencer"}
                   </button>
                   {now.link && (
                     <button onClick={() => openLink(now.link)} className="m3-btn press flex items-center" style={{ ...BUTTON(desktop), gap: 6, padding: "0 14px", background: "rgba(255,255,255,0.16)", color: "#fff" }}>
@@ -1820,7 +1831,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const toggle = useMemo(() => (g) => toggleRef.current(g), []);
   const matching = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
   const shown = held ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held) : matching;
-  const statusCounts = ORDER.map((st) => [st, inGroup.filter((x) => statusOf(x) === st).length]);
+  const statusCounts = STATUSES.map((st) => [st, inGroup.filter((x) => statusOf(x) === st).length]);
   const pickStatus = (st) => setStatus(st === status ? null : st);
   const scope = [active, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
   let prev = "";
@@ -1920,7 +1931,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         )}
         {items.length > 0 && shown.length === 0 && inGroup.length > 0 && (
           <div className="flex flex-col items-center text-center" style={{ gap: 14, padding: "40px 16px", fontSize: 14, color: T.onSurfaceVariant }}>
-            {dq.trim() ? `Tu l'as, mais pas dans « ${STATUS_LABEL[status]} ».` : { todo: "Plus rien à faire ici.", playing: "Aucun jeu en cours.", done: "Aucun jeu terminé pour l'instant." }[status]}
+            {dq.trim() ? `Tu l'as, mais pas dans « ${STATUS_LABEL[status]} ».` : { todo: "Plus rien à faire ici.", playing: "Aucun jeu en cours.", paused: "Aucun jeu en pause.", done: "Aucun jeu terminé pour l'instant." }[status]}
             <Btn T={T} kind="tonal" onClick={() => setStatus(null)}>{dq.trim() ? "Le voir" : "Voir tous les jeux"}</Btn>
           </div>
         )}
@@ -2171,6 +2182,156 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
 
 const NONE = [];
 
+const monthOf = (e) => (e.day ? new Date(e.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "");
+
+// Un jeu fini : même jaquette que dans Collection, avec son numéro dans l'année
+const JournalTile = memo(function JournalTile({ e, n, cover, showYear, T, query, onEdit, onMenu }) {
+  const desktop = useContext(Desktop);
+  useSupports();
+  const info = [monthOf(e), showYear && yearOf(e)].filter(Boolean).join(" ");
+  return (
+    <div data-entry={e.id} data-flip="scale" className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
+      <button onClick={() => onEdit(e)} onContextMenu={(ev) => onMenu(ev, e)} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
+        <span className="relative block w-full">
+          <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
+          <span className="flex items-center justify-center" style={{ position: "absolute", left: 8, top: 8, minWidth: 24, height: 24, padding: "0 6px", boxSizing: "border-box", borderRadius: 12, background: "rgba(0,0,0,0.72)", color: "#fff", fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums", boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>{n}</span>
+          {e.console && (
+            <Tag T={T} look={consoleColor(e.console)} onCover title={e.console} style={{ position: "absolute", left: 8, bottom: 8, minWidth: `min(${TAG_W}px, calc(100% - 16px))`, maxWidth: "calc(100% - 16px)" }}>
+              {e.console}
+            </Tag>
+          )}
+        </span>
+        <span className="flex flex-col min-w-0" style={{ padding: "0 2px", minHeight: 34 }}>
+          <span style={{ fontSize: 13, lineHeight: "17px", fontWeight: 500, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
+            {highlightMatch(e.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
+          </span>
+          {info && <span style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant }}>{info}</span>}
+        </span>
+      </button>
+    </div>
+  );
+});
+
+// Les jeux finis, une année à la fois : au 1er janvier, une nouvelle page blanche
+function JournalView({ entries, collection, loaded, T, scrolled, query, setQuery, year, setYear, onEdit, onMenu, onAdd, onSettings }) {
+  const desktop = useContext(Desktop);
+  const columns = useColumns();
+  const thisYear = new Date().getFullYear();
+  const shownYear = year || thisYear;
+  const q = searchForms(query);
+  const searching = !!query.trim();
+  const rank = useMemo(() => {
+    const count = new Map();
+    return new Map(entries.map((e) => [e.id, count.set(yearOf(e), (count.get(yearOf(e)) || 0) + 1).get(yearOf(e))]));
+  }, [entries]);
+  const years = [...new Set([thisYear, ...entries.map(yearOf)])].sort((a, b) => b - a);
+  const inYear = (y) => entries.filter((e) => yearOf(e) === y);
+  const shown = (searching ? entries.filter((e) => matchesGame(searchForms(e.name), q)) : inYear(shownYear)).slice().reverse();
+  const covers = useMemo(() => new Map(collection.filter((g) => !noCover(g.cover)).map((g) => [keyOf(g.name), g.cover])), [collection]);
+  const coverOf = (e) => (noCover(e.cover) ? covers.get(keyOf(e.name)) : e.cover);
+  const plural = (n) => `${n} ${n > 1 ? "jeux finis" : "jeu fini"}`;
+  return (
+    <div>
+      <ScreenHeader
+        T={T}
+        title="Journal"
+        sub={searching ? `${shown.length} ${shown.length > 1 ? "résultats" : "résultat"}` : shown.length ? `${plural(shown.length)} en ${shownYear}` : String(shownYear)}
+        scrolled={scrolled}
+        query={query}
+        setQuery={setQuery}
+        placeholder="Est-ce que je l'ai fini ?"
+        searchLabel="Rechercher dans le journal"
+        wide
+        onAdd={onAdd}
+        addLabel="Ajouter"
+        actions={
+          !desktop && (
+            <IconBtn onClick={onSettings} label="Paramètres" T={T}>
+              <Settings size={24} />
+            </IconBtn>
+          )
+        }
+      />
+      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
+        {years.length > 1 && !searching && (
+          <div className="no-scrollbar overflow-x-auto" style={desktop ? { marginBottom: 16 } : { margin: "0 -16px 14px", padding: "0 16px" }}>
+            <ButtonGroup T={T} value={shownYear} onPick={(y) => setYear(y === thisYear ? null : y)} options={years.map((y) => [y, String(y), inYear(y).length])} />
+          </div>
+        )}
+        {loaded && !shown.length && (
+          <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: "64px 24px" }}>
+            <Trophy size={48} color={T.primary} />
+            <span style={{ fontSize: 18, fontWeight: 600 }}>{searching ? "Pas dans ton journal" : `Aucun jeu fini en ${shownYear} pour l'instant`}</span>
+            {!searching && <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, maxWidth: 420 }}>Les jeux que tu passes en « Terminé » arrivent ici tout seuls. Tu peux aussi en ajouter un que tu n'as pas dans ta collection.</span>}
+          </div>
+        )}
+        <div className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
+          {shown.map((e) => (
+            <JournalTile key={e.id} e={e} n={rank.get(e.id)} cover={coverOf(e)} showYear={searching} T={T} query={query} onEdit={onEdit} onMenu={onMenu} />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function JournalSheet({ initial, T, onSave, onDelete, onClose }) {
+  const desktop = useContext(Desktop);
+  const editing = !!initial.id;
+  const [name, setName] = useState(initial.name || "");
+  const [cons, setCons] = useState(initial.console || "");
+  const [cover, setCover] = useState(noCover(initial.cover) ? undefined : initial.cover);
+  const [year, setYear] = useState(initial.year);
+  useEffect(() => {
+    if (cover) loadCovers([cover]);
+  }, [cover]);
+  const thisYear = new Date().getFullYear();
+  const years = [...new Set([...Array.from({ length: 6 }, (_, i) => thisYear - i), initial.year])].sort((a, b) => b - a).map(String);
+  const names = (editing ? [name] : name.split("\n")).map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+  const save = () => names.length && onSave({ id: initial.id, names, console: cons || undefined, cover, year });
+  return (
+    <div className="flex flex-col gap-3 px-6 pt-2">
+      <SheetTitle>{editing ? "Modifier le jeu fini" : "Ajouter au journal"}</SheetTitle>
+      {editing ? (
+        <>
+          <CoverPicker name={name} cover={cover} onPick={setCover} T={T} />
+          <Field value={name} onChange={setName} placeholder="Nom" T={T} autoFocus={!!desktop} onEnter={save} />
+        </>
+      ) : (
+        <textarea
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+          }}
+          autoFocus={!!desktop}
+          rows={desktop ? 4 : 3}
+          placeholder={"Nom du jeu\n(ou une liste, du premier fini au dernier)"}
+          aria-label="Jeux finis à ajouter"
+          className={desktop ? "px-2.5 py-2 outline-none" : "px-5 py-3 outline-none"}
+          style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: desktop ? 13 : 16, lineHeight: desktop ? "19px" : "24px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, resize: desktop ? "vertical" : "none" }}
+        />
+      )}
+      <FieldLabel T={T}>Fini en</FieldLabel>
+      <PlatformChips plain value={String(year)} presets={years} onPick={(y) => y && setYear(Number(y))} T={T} />
+      <FieldLabel T={T}>Console</FieldLabel>
+      <PlatformChips value={cons} onPick={setCons} T={T} presets={[...new Set([...getSupports().map((x) => x.name), initial.console])].filter(Boolean)} />
+      <div className="flex items-center gap-2 pt-3">
+        {editing && (
+          <Btn T={T} kind="danger" onClick={() => onDelete(initial)} style={desktop ? undefined : { marginLeft: -16 }}>
+            Enlever
+          </Btn>
+        )}
+        <span className="flex-1" />
+        <Btn T={T} onClick={onClose}>Annuler</Btn>
+        <Btn T={T} kind="primary" onClick={save} disabled={!names.length}>
+          {editing ? "Enregistrer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
 // Jeux enregistrés « PS4/PS5 » : Wikipédia range d'office ceux sortis sur une seule des deux, le reste se choisit
 function SortSheet({ T, games, onSave, onClose }) {
   const desktop = useContext(Desktop);
@@ -2353,7 +2514,7 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
           {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
         </span>
       )}
-      {editing && <ButtonGroup options={ORDER.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} fill />}
+      {editing && <ButtonGroup options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} fill />}
       {pick("Console", consoles, cons, setCons)}
       {buyRow}
       {pick(buy ? "Format à acheter" : "Format", FORMATS, format, (v) => v && setFormat(v))}
@@ -2531,7 +2692,7 @@ function ButtonGroup({ options, value, onPick, T, fill, movable, onOrder }) {
     );
   }
   return (
-    <div ref={drag.ref} className="flex" style={{ gap: 8, width: fill ? "100%" : "max-content" }}>
+    <div ref={drag.ref} className="flex" style={{ gap: fill && options.length > 3 ? 4 : 8, width: fill ? "100%" : "max-content" }}>
       {options.map(([key, label, n, color]) => {
         const on = key === value;
         return (
@@ -2544,7 +2705,8 @@ function ButtonGroup({ options, value, onPick, T, fill, movable, onOrder }) {
             style={{
               ...BUTTON(false),
               gap: 6,
-              padding: fill ? "0 6px" : "0 14px",
+              padding: fill ? "0 2px" : "0 14px",
+              whiteSpace: "nowrap",
               background: on ? (color ? color.bg : T.primary) : T.surfaceContainerHigh,
               color: on ? (color ? color.fg : T.onPrimary) : T.onSurface,
             }}
@@ -2560,7 +2722,7 @@ function ButtonGroup({ options, value, onPick, T, fill, movable, onOrder }) {
 }
 
 // Barre latérale des grands écrans. Repliée ou non, chaque icône garde sa place : seuls les noms s'effacent
-function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
+function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle }) {
   const drag = useReorder({ buzz, lift: (key) => (key === filter && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const [consolesOpen, foldConsoles] = useFold("consoles");
   const [statusOpen, foldStatus] = useFold("avancement");
@@ -2619,6 +2781,8 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
           {rail ? <PanelOpen size={20} /> : <PanelClose size={20} />}
         </button>
       </div>
+      {/* Fenêtre basse : le menu défile, les Paramètres restent en bas */}
+      <div className="no-scrollbar flex-1 flex flex-col" style={{ minHeight: 0, gap: 2, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain" }}>
       <div className="shrink-0" style={{ position: "relative" }}>
         {page("c", Library, "Collection", total, all, () => onCollection(null))}
         {groups.length > 0 && (
@@ -2670,9 +2834,10 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
       )}
       {line}
       {page("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
+      {page("j", Trophy, "Journal", finished || null, view === "journal", onJournal)}
       {missingCount > 0 && page("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
       {total > 0 && page("r", Dices, "Je joue à quoi ?", null, false, onPick)}
-      <span className="flex-1" />
+      </div>
       {sync && <span style={{ fontSize: 12, lineHeight: "16px", height: 24, boxSizing: "border-box", overflow: "hidden", whiteSpace: "nowrap", color: T.onSurfaceVariant, padding: "4px 12px", ...fade }}>{sync}</span>}
       {page("s", Settings, "Paramètres", null, view === "settings", onSettings)}
     </aside>
@@ -2702,6 +2867,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
         {[
           { key: "collection", label: "Collection", Icon: Library },
           { key: "home", label: "Progression", Icon: ListChecks },
+          { key: "journal", label: "Journal", Icon: Trophy },
         ].map(({ key, label, Icon }) => {
           const on = tab === key;
           return (
@@ -2709,11 +2875,12 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
               key={key}
               onClick={() => onTab(key)}
               aria-current={on ? "page" : undefined}
-              className="m3-btn morph flex items-center"
-              style={{ height: 48, gap: 8, padding: "0 16px", borderRadius: 24, fontSize: 14, fontWeight: 600, background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : T.onSurfaceVariant }}
+              aria-label={label}
+              className="m3-btn morph flex items-center justify-center"
+              style={{ height: 48, minWidth: 56, gap: 8, padding: on ? "0 18px 0 16px" : 0, borderRadius: 24, fontSize: 14, fontWeight: 600, background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : T.onSurfaceVariant }}
             >
-              <Icon size={20} />
-              {label}
+              <Icon size={on ? 20 : 22} />
+              {on && <span style={{ animation: "homeIn 240ms ease" }}>{label}</span>}
             </button>
           );
         })}
@@ -2881,13 +3048,54 @@ export default function App() {
     saveTimer.current = setTimeout(flushSave, 200);
     queueSync();
   }
-  function persist(next) {
+  // --- Journal des jeux finis ---
+  const [journal, setJournal] = useState([]);
+  const journalRef = useRef(journal);
+  const [journalQuery, setJournalQuery] = useState("");
+  const [journalYear, setJournalYear] = useState(null); // null : l'année en cours
+  const [journalSheet, setJournalSheet] = useState(null);
+  function persistJournal(next) {
+    if (next === journalRef.current) return;
+    journalRef.current = next;
+    setJournal(next);
+    store.set("rota-journal", JSON.stringify(next));
+    queueSync();
+  }
+  // Un jeu passe en « Terminé » : il entre au journal. describe : ce qu'on y écrit
+  function logFinished(before, after, describe) {
+    const old = new Map(before.map((g) => [g.id, g]));
+    let next = journalRef.current;
+    for (const g of after) {
+      const was = old.get(g.id);
+      if (!was || (was.status === "done") === (g.status === "done")) continue;
+      if (g.status === "done") next = withEntries(next, [{ ...describe(g), auto: true }], new Date().getFullYear());
+      else next = withoutRecent(next, describe(was).name);
+    }
+    persistJournal(next);
+  }
+  const ownEntry = (g) => ({ name: g.name, console: g.console, cover: noCover(g.cover) || g.cover.startsWith("data:") ? undefined : g.cover });
+  function licenceEntry(f, g) {
+    // Le même jeu dans la collection : son nom complet et sa console
+    const twin = [...(linksRef.current.linked || [])].find(([, l]) => l.length === 1 && l[0].gid === g.id);
+    const owned = twin && collectionRef.current.find((c) => c.id === twin[0]);
+    if (owned) return ownEntry(owned);
+    const cover = licenceCover(f, g);
+    return { name: searchName(f, g), console: g.platform || undefined, cover: noCover(cover) || cover.startsWith("data:") ? undefined : cover };
+  }
+
+  // quiet : sans passer par le journal (fichier importé)
+  function persist(next, quiet) {
+    if (!quiet) {
+      const games = (list) => list.flatMap((f) => f.games.filter((g) => normalizeCategory(g.category) === "jeux"));
+      logFinished(games(franchisesRef.current), games(next), (g) => licenceEntry(next.find((f) => f.games.some((x) => x.id === g.id)) || next[0], g));
+    }
     franchisesRef.current = next;
     setFranchises(next);
     scheduleSave();
   }
 
-  function persistCollection(next) {
+  function persistCollection(next, quiet) {
+    if (!quiet) logFinished(collectionRef.current, next, ownEntry);
     collectionRef.current = next;
     setCollection(next);
     store.set("rota-collection", JSON.stringify(next));
@@ -3007,6 +3215,52 @@ export default function App() {
     if (misses) setTimeout(findLicenceCovers, 60000);
   }
 
+  // --- Jaquettes du journal : celle notée, sinon celle de la collection, sinon cherchée ---
+  const journalBusy = useRef(false);
+  async function findJournalCovers() {
+    if (journalBusy.current) return;
+    journalBusy.current = true;
+    const words = (t) => searchForms(t).digits.split(" ").filter((w) => !["the", "of", "and", "a"].includes(w));
+    const next = () => journalRef.current.find((e) => !e.cover && !collectionRef.current.some((g) => keyOf(g.name) === keyOf(e.name) && !noCover(g.cover)));
+    let misses = 0;
+    for (let e = next(); e && misses < 3 && navigator.onLine !== false; e = next()) {
+      try {
+        const cover = (await findCover(e.name, words)) || "?";
+        persistJournal(journalRef.current.map((x) => (x.id === e.id && !x.cover ? { ...x, cover } : x)));
+        misses = 0;
+      } catch (err) {
+        misses++;
+      }
+    }
+    journalBusy.current = false;
+    if (misses) setTimeout(findJournalCovers, 60000);
+  }
+  useEffect(() => {
+    if (!collectionLoaded || view !== "journal" || !journal.length) return;
+    loadCovers(journal.map((e) => e.cover));
+    findJournalCovers();
+  }, [journal, collectionLoaded, view]);
+  function saveJournalSheet({ id, names, console: cons, cover, year }) {
+    const before = journalRef.current;
+    if (id) persistJournal(withEdit(before, id, { name: names[0], console: cons, cover, year }));
+    else {
+      persistJournal(withEntries(before, names.map((name) => ({ name, console: cons })), year));
+      const added = journalRef.current.length - before.length;
+      offerUndo(added ? () => persistJournal(before) : null, added > 1 ? `${added} jeux ajoutés au journal` : added ? `« ${names[0]} » ajouté au journal` : `Déjà dans ton journal ${year}`);
+      setJournalQuery("");
+    }
+    setJournalYear(year === new Date().getFullYear() ? null : year);
+    setJournalSheet(null);
+  }
+  function deleteFromJournal(e) {
+    const before = journalRef.current;
+    persistJournal(before.filter((x) => x.id !== e.id));
+    offerUndo(() => persistJournal(before), `« ${e.name} » enlevé du journal`);
+    setJournalSheet(null);
+  }
+  const openAddJournal = () => setJournalSheet({ key: uid(), name: journalQuery.trim(), year: journalYear || new Date().getFullYear() });
+  const editJournal = useMemo(() => (e) => setJournalSheet({ ...e, key: e.id, year: yearOf(e) }), []);
+
   // --- Synchronisation entre appareils ---
   function queueSync(delay = 1500) {
     const s = syncRef.current;
@@ -3032,7 +3286,7 @@ export default function App() {
         token,
         state: s.state,
         merge: mergeSync,
-        getLocal: () => ({ licences: franchisesRef.current, collection: collectionRef.current, supports: savedSupports() }),
+        getLocal: () => ({ licences: franchisesRef.current, collection: collectionRef.current, supports: savedSupports(), journal: journalRef.current }),
         applyLocal: (d) => {
           if (s.token !== token) return;
           franchisesRef.current = d.licences;
@@ -3042,6 +3296,11 @@ export default function App() {
           if (d.supports) {
             putSupports(d.supports);
             store.set("rota-supports", JSON.stringify(savedSupports()));
+          }
+          if (d.journal) {
+            journalRef.current = d.journal;
+            setJournal(d.journal);
+            store.set("rota-journal", JSON.stringify(d.journal));
           }
           setUndo(null); // l'annulation remettrait l'état d'avant la synchro
           store.set("licences-data", JSON.stringify(d.licences));
@@ -3179,6 +3438,13 @@ export default function App() {
         if (at > 0) setSyncStatus((x) => ({ ...x, at }));
         setSyncToken(token);
       }
+      try {
+        const kept = cleanJournal(JSON.parse(await store.get("rota-journal")));
+        if (kept) {
+          journalRef.current = kept;
+          setJournal(kept);
+        }
+      } catch (e) {}
       let list = cleanCollection(data);
       // Avant la 3.8, une recherche ratée comptait comme « sans jaquette » pour toujours : on les recherche une fois
       if (list.length && (await store.get("rota-covers-again")) !== "1") {
@@ -3198,9 +3464,10 @@ export default function App() {
         }
       } catch (e) {}
       setCollectionLoaded(true);
-      if ((await store.get("rota-tab")) === "home") {
-        setTab("home");
-        setView("home");
+      const last = await store.get("rota-tab");
+      if (last === "home" || last === "journal") {
+        setTab(last);
+        setView(last);
       }
     })();
     (async () => {
@@ -3282,6 +3549,7 @@ export default function App() {
   backRef.current = () => {
     if (menu) return setMenu(null), true;
     if (collectionSheet) return setCollectionSheet(null), true;
+    if (journalSheet) return setJournalSheet(null), true;
     if (playPicker) return setPlayPicker(false), true;
     if (showMissing) return setShowMissing(false), true;
     if (showSupports) return setShowSupports(false), true;
@@ -3297,6 +3565,11 @@ export default function App() {
     }
     if (view === "collection") {
       if (collectionQuery || collectionFilter || collectionStatus) return setCollectionQuery(""), setCollectionFilter(null), setCollectionStatus(null), true;
+      return false;
+    }
+    if (view === "journal") {
+      if (journalQuery) return setJournalQuery(""), true;
+      if (journalYear) return setJournalYear(null), true;
       return false;
     }
     if (searchQuery) return setSearchQuery(""), true;
@@ -3358,7 +3631,7 @@ export default function App() {
   }
   function menuGame(e, fid, g) {
     openMenu(e, [
-      ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: g.status === st, go: () => setStatus(fid, g.id, st) })),
+      ...STATUSES.map((st) => ({ label: STATUS_LABEL[st], on: g.status === st, go: () => setStatus(fid, g.id, st) })),
       "-",
       ...(g.link ? [{ label: "Ouvrir le lien", go: () => openLink(g.link) }] : []),
       { label: "Modifier…", go: () => openEditGame(fid, g) },
@@ -3438,7 +3711,7 @@ export default function App() {
   tileMenuRef.current = (e, g) => {
     if (!desktop) return;
     openMenu(e, [
-      ...ORDER.map((st) => ({ label: STATUS_LABEL[st], on: links.statuses.get(g.id) === st, go: () => setOwnedStatus(g.id, st) })),
+      ...STATUSES.map((st) => ({ label: STATUS_LABEL[st], on: links.statuses.get(g.id) === st, go: () => setOwnedStatus(g.id, st) })),
       "-",
       { label: "Modifier…", go: () => setCollectionSheet({ ...g, key: g.id }) },
       ...FORMATS.map((x) => ({ label: x, on: g.format === x && !notOwned(g), go: () => persistCollection(collectionRef.current.map((c) => (c.id === g.id ? { ...c, format: x, want: c.want === x ? undefined : c.want } : c))) })),
@@ -3528,7 +3801,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -3547,9 +3820,10 @@ export default function App() {
         const el = document.querySelector("[data-search]");
         if (el) el.focus(), el.select();
       },
-      n: () => (view !== "home" ? openAddSheet() : page ? openAddGame(page.id) : openNewFranchise()),
+      n: () => (view === "journal" ? openAddJournal() : view !== "home" ? openAddSheet() : page ? openAddGame(page.id) : openNewFranchise()),
       1: () => openTab("collection"),
       2: () => openTab("home"),
+      3: () => openTab("journal"),
       j: openPicker,
       ",": openSettings,
       b: toggleRail,
@@ -3635,7 +3909,7 @@ export default function App() {
   // --- Export / import ---
   async function handleExport() {
     flushSave();
-    const ok = await exportFile("rota-sauvegarde.json", JSON.stringify({ licences: franchisesRef.current, collection: collectionRef.current, supports: savedSupports() }, null, 2));
+    const ok = await exportFile("rota-sauvegarde.json", JSON.stringify({ licences: franchisesRef.current, collection: collectionRef.current, supports: savedSupports(), journal: journalRef.current }, null, 2));
     if (ok) {
       const now = Date.now();
       setLastBackup(now);
@@ -3661,6 +3935,8 @@ export default function App() {
     const incoming = [];
     const images = {};
     const palette = [];
+    const finished = [];
+    const details = []; // console et statut de jeux déjà dans la collection
     let bad = 0;
     for (const file of files) {
       try {
@@ -3673,6 +3949,8 @@ export default function App() {
           incoming.push(...cleanCollection(parsed.collection));
           Object.assign(images, parsed.images);
           palette.push(...(cleanSupports(parsed.supports) || []));
+          finished.push(...(cleanJournal(parsed.journal) || []));
+          if (Array.isArray(parsed.details)) details.push(...cleanCollection(parsed.details));
         }
       } catch (err) {
         console.error("Import invalide", err);
@@ -3698,7 +3976,7 @@ export default function App() {
               ? f.games.map((g) => ({
                   id: uid(),
                   name: g && g.name ? String(g.name) : "Sans titre",
-                  status: g && ORDER.includes(g.status) ? g.status : "todo",
+                  status: g && STATUSES.includes(g.status) ? g.status : "todo",
                   category: normalizeCategory(g && g.category),
                   link: normalizeLink(g && g.link),
                   platform: (g && g.platform) || null,
@@ -3708,8 +3986,27 @@ export default function App() {
                 }))
               : [],
           }));
-        if (cleaned.length) persist([...current, ...cleaned]);
-        if (merged.added || merged.fixed || merged.marked || merged.bought) persistCollection(merged.list);
+        const beforeJournal = journalRef.current;
+        const known = new Set(beforeJournal.map((e) => e.id));
+        const logged = cleanJournal([...beforeJournal, ...finished]).length - known.size;
+        if (logged) persistJournal(cleanJournal([...beforeJournal, ...finished]));
+        // Complète sans rien écraser : une console encore floue, un jeu encore « à faire »
+        let owned = merged.list;
+        let licences = cleaned.length ? [...current, ...cleaned] : current;
+        const completed = new Set();
+        for (const d of details) {
+          for (const g of owned.filter((x) => keyOf(x.name) === keyOf(d.name))) {
+            const cons = choicesFor(g.console) && !choicesFor(d.console) && placesOf(g.console).includes(placesOf(d.console)[0]) ? d.console : g.console;
+            const status = d.status && (links.statuses.get(g.id) || g.status || "todo") === "todo" ? d.status : undefined;
+            if (cons === g.console && !status) continue;
+            completed.add(g.id);
+            owned = owned.map((x) => (x.id === g.id ? { ...x, console: cons, ...(status ? { status } : {}) } : x));
+            const linked = links.linked.get(g.id) || [];
+            if (status && linked.length === 1) licences = licences.map((f) => (f.id !== linked[0].fid ? f : { ...f, games: f.games.map((x) => (x.id === linked[0].gid ? { ...x, status } : x)) }));
+          }
+        }
+        if (licences !== current) persist(licences, true);
+        if (merged.added || merged.fixed || merged.marked || merged.bought || completed.size) persistCollection(owned, true);
         // Couleurs du fichier : toutes si on n'a rien réglé ici, sinon seulement les supports inconnus
         const beforeSupports = savedSupports() || null;
         const base = beforeSupports ? getSupports() : palette.reduce((l, x) => (findSupport(x.name, l) ? l.map((y) => (y.id === x.id ? x : y)) : l), getSupports());
@@ -3723,14 +4020,17 @@ export default function App() {
           fixed ? `${fixed} ${fixed > 1 ? "jaquettes" : "jaquette"}` : null,
           cleaned.length ? `${cleaned.length} ${cleaned.length > 1 ? "licences" : "licence"}` : null,
           tinted ? `${tinted} ${tinted > 1 ? "supports" : "support"}` : null,
+          logged ? `${logged} ${logged > 1 ? "jeux finis" : "jeu fini"}` : null,
+          completed.size ? `${completed.size} ${completed.size > 1 ? "jeux complétés" : "jeu complété"}` : null,
         ].filter(Boolean);
         if (!parts.length) {
           loadCovers(collectionRef.current.map((g) => g.cover)); // réimporter relance au moins les jaquettes ratées
           return offerUndo(null, files.length > 1 ? "Rien de nouveau dans ces fichiers" : "Rien de nouveau dans ce fichier");
         }
         offerUndo(() => {
-          persist(current);
-          persistCollection(beforeCollection);
+          persist(current, true);
+          persistCollection(beforeCollection, true);
+          persistJournal(beforeJournal);
           if (tinted) saveSupports(beforeSupports);
         }, `Importé : ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0]}${bad ? ` (${bad} ${bad > 1 ? "fichiers illisibles" : "fichier illisible"})` : ""}`);
     }
@@ -3904,7 +4204,7 @@ export default function App() {
     const newId = uid();
     const licence = franchisesRef.current.find((f) => f.id === fid);
     const copies = category === "jeux" && licence ? ownedCopies(indexCollection(collectionRef.current), licence.name, name).filter((c) => !links.linked.has(c.id)) : [];
-    const known = ["done", "playing"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
+    const known = ["done", "playing", "paused"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
     const game = withStatus({ id: newId, name, category, link: link || null, platform: platform || null }, known);
     persist(franchisesRef.current.map((f) => (f.id === fid ? { ...f, games: [...f.games, game] } : f)));
     setNewGameInputs((s) => ({ ...s, [fid]: "" }));
@@ -3943,8 +4243,7 @@ export default function App() {
             ...f,
             games: f.games.map((g) => {
               if (g.id !== gid) return g;
-              const st = ORDER[(ORDER.indexOf(g.status) + 1) % ORDER.length];
-              return withStatus(g, st);
+              return withStatus(g, nextOf(g.status));
             }),
           }
     );
@@ -4081,7 +4380,7 @@ export default function App() {
   );
   const missingCount = missing.reduce((n, x) => n + x.games.length, 0);
   const statusCounts = useMemo(
-    () => ORDER.map((st) => [st, collection.filter((g) => links.statuses.get(g.id) === st && inFilter(g, collectionFilter)).length]),
+    () => STATUSES.map((st) => [st, collection.filter((g) => links.statuses.get(g.id) === st && inFilter(g, collectionFilter)).length]),
     [collection, links, collectionFilter, supports]
   );
   const collectionGroups = useMemo(() => {
@@ -4244,6 +4543,32 @@ export default function App() {
             onMenu={openTileMenu}
             onToggleDone={toggleDone}
             onToggleGrid={() => toggleSetting("rota-collection-grid", !collectionGrid, setCollectionGrid)}
+          />
+        </div>
+      ) : view === "journal" ? (
+        <div key="journal" style={{ animation: "homeIn 240ms ease" }}>
+          <JournalView
+            entries={journal}
+            collection={collection}
+            loaded={collectionLoaded}
+            T={T}
+            scrolled={scrolled}
+            query={journalQuery}
+            setQuery={setJournalQuery}
+            year={journalYear}
+            setYear={setJournalYear}
+            onEdit={editJournal}
+            onMenu={(e, x) =>
+              desktop &&
+              openMenu(e, [
+                { label: "Modifier…", go: () => editJournal(x) },
+                { label: "Copier le nom", go: () => navigator.clipboard && navigator.clipboard.writeText(x.name).catch(() => {}) },
+                "-",
+                { label: "Enlever du journal", danger: true, go: () => deleteFromJournal(x) },
+              ])
+            }
+            onAdd={openAddJournal}
+            onSettings={openSettings}
           />
         </div>
       ) : view === "home" ? (
@@ -4693,7 +5018,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 4.1 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 4.2 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4728,12 +5053,14 @@ export default function App() {
             openTab("collection");
           }}
           onProgress={() => openTab("home")}
+          onJournal={() => openTab("journal")}
+          finished={journal.filter((e) => yearOf(e) === new Date().getFullYear()).length}
           onMissing={() => setShowMissing(true)}
           onSettings={openSettings}
           sync={syncToken ? (syncStatus.error ? "Synchronisation en attente" : syncStatus.busy ? "Synchronisation…" : "Synchronisé") : null}
         />
       )}
-      {!desktop && view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : page ? () => openAddGame(page.id) : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : page ? "Ajouter un jeu" : "Nouvelle licence"} T={T} />}
+      {!desktop && view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : view === "journal" ? openAddJournal : page ? () => openAddGame(page.id) : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : view === "journal" ? "Ajouter au journal" : page ? "Ajouter un jeu" : "Nouvelle licence"} T={T} />}
 
       {/* Ajout ou modification d'un jeu de la collection */}
       <Overlay open={!!collectionSheet} onClose={() => setCollectionSheet(null)} T={T} kind="sheet">
@@ -4770,6 +5097,11 @@ export default function App() {
             onClose={() => setShowAccent(false)}
           />
         )}
+      </Overlay>
+
+      {/* Ajout ou modification d'un jeu fini */}
+      <Overlay open={!!journalSheet} onClose={() => setJournalSheet(null)} T={T} kind="sheet">
+        {journalSheet && <JournalSheet key={journalSheet.key} initial={journalSheet} T={T} onSave={saveJournalSheet} onDelete={deleteFromJournal} onClose={() => setJournalSheet(null)} />}
       </Overlay>
 
       {/* Supports : en ajouter, choisir leur couleur */}
@@ -4971,7 +5303,7 @@ export default function App() {
             )}
             {sheet.type === "editGame" && (
               <>
-                <ButtonGroup fill T={T} value={editStatus} onPick={setEditStatus} options={ORDER.map((st) => [st, STATUS_LABEL[st]])} />
+                <ButtonGroup fill T={T} value={editStatus} onPick={setEditStatus} options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} />
                 <Field
                   icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />}
                   value={editNote}

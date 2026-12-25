@@ -100,7 +100,7 @@ export const notOwned = (g) => !!g.want && g.want === g.format;
 
 // games : pour chaque jeu des licences, { state: "owned", consoles } ou { state: "missing" }
 // linked : pour chaque jeu de la collection, les jeux de licences qui lui correspondent
-// statuses : statut de chaque jeu de la collection (todo, playing, done)
+// statuses : statut de chaque jeu de la collection (todo, playing, paused, done)
 export function linkAll(franchises, collection, isGame) {
   const index = indexCollection(collection);
   const games = new Map();
@@ -141,7 +141,7 @@ function statusOf(c, links = []) {
   if (links.length === 1) return links[0].status;
   if (c.status) return c.status;
   if (links.length && links.every((x) => x.status === "done")) return "done";
-  return links.some((x) => x.status === "playing") ? "playing" : "todo";
+  return ["playing", "paused"].find((st) => links.some((x) => x.status === st)) || "todo";
 }
 
 // Premiers mots trop vagues pour former une licence à eux seuls
