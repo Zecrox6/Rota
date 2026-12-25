@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useDeferredValue, useContext, createContext, memo, Children } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   Plus,
   X,
@@ -61,6 +61,7 @@ import { systemColors } from "./dynamic.js";
 import { searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
 import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, inMenu, menuFamilies, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withoutSupport } from "./supports.js";
+import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
 import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
@@ -75,6 +76,7 @@ const FONT = MAC
 // Grand écran avec souris : barre latérale au lieu de la barre flottante
 const DESKTOP_QUERY = "(min-width: 880px) and (hover: hover) and (pointer: fine)";
 const Desktop = createContext(false);
+const Rail = createContext(false); // à part : replier la barre ne redessine pas toute la page
 function useDesktopLayout() {
   const [on, setOn] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
   useEffect(() => {
@@ -87,6 +89,7 @@ function useDesktopLayout() {
 }
 const SIDEBAR_W = 232;
 const RAIL_W = 64; // barre repliée : icônes seules
+const FOLD_MS = 280;
 const CMD = MAC ? "⌘" : "Ctrl ";
 const DESKTOP_HELP = [
   [`${CMD}F`, "Rechercher"],
@@ -543,6 +546,40 @@ function Collapse({ open, children, ms = 280 }) {
   );
 }
 
+// Section pliable, gardée d'une fois sur l'autre sur cet appareil
+function useFold(name) {
+  const key = `rota-fold-${name}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== "0";
+    } catch (e) {
+      return true;
+    }
+  });
+  const toggle = () => {
+    try {
+      localStorage.setItem(key, open ? "0" : "1");
+    } catch (e) {}
+    setOpen(!open);
+  };
+  return [open, toggle];
+}
+const Chevron = ({ open, size = 18 }) => <ChevronRight size={size} className="shrink-0" style={{ transform: open ? "rotate(90deg)" : "none", transition: `transform ${FOLD_MS}ms ${EASE}` }} />;
+
+// Titre d'une section de filtres sur téléphone. Repliée, elle dit quel filtre est actif
+function FilterHead({ T, label, open, onToggle, value, children }) {
+  return (
+    <div className="mx-auto w-full max-w-5xl flex items-center" style={{ height: 40, padding: "0 8px 0 0" }}>
+      <button onClick={onToggle} aria-expanded={open} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ height: 40, gap: 4, padding: "0 12px 0 20px", borderRadius: "0 20px 20px 0", fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant }}>
+        {label}
+        <Chevron open={open} size={20} />
+        <span className="flex-1 truncate text-right" style={{ color: T.primary, opacity: open ? 0 : 1, transition: "opacity 200ms ease" }}>{value}</span>
+      </button>
+      {children}
+    </div>
+  );
+}
+
 function Overlay({ open, onClose, T, kind = "dialog", children }) {
   const desktop = useContext(Desktop);
   const [mounted, shown] = useMountTransition(open, 240);
@@ -899,7 +936,7 @@ const GameRow = memo(function GameRow({ g, fid, catKey, lc, T, query, dragging, 
   }, [g.status]);
   const playing = g.status === "playing";
   const done = g.status === "done";
-  const nextStatus = ORDER[(ORDER.indexOf(g.status) + 1) % ORDER.length];
+  const nextStatus = nextOf(g.status);
   const NextIcon = nextStatus === "done" ? Check : nextStatus === "playing" ? Play : RotateCcw;
   const fgMin = compact ? 34 : desktop ? (playing ? 42 : 36) : playing ? 48 : 40;
   const hl = { bg: lc.c3, fg: lc.text };
@@ -1533,14 +1570,25 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28 }) {
   );
 });
 
-// Coche d'un jeu : grise à faire, orange en cours, verte terminé
+// Coche d'un jeu : grise à faire, orange en cours, verte terminé. Chaque appui passe à la suivante
 const PLAYING = "#FFB35C";
 const ON_PLAYING = "#452700";
+const nextOf = (status) => ORDER[(ORDER.indexOf(status) + 1) % ORDER.length];
+// La même coche en petit, pour les filtres
+function StatusMark({ status, T, size = 18, color }) {
+  const [bg, fg] = { todo: ["#6A6870", "#FFFFFF"], playing: [PLAYING, ON_PLAYING], done: [T.success, T.onSuccess] }[status];
+  return (
+    <span className="shrink-0 flex items-center justify-center" style={{ width: size, height: size, borderRadius: size, background: color ? "transparent" : bg, color: color || fg }}>
+      <Check size={Math.round(size * (color ? 1.05 : 0.74))} />
+    </span>
+  );
+}
 function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
   const desktop = useContext(Desktop);
   const done = status === "done";
   const playing = status === "playing";
   const label = STATUS_LABEL[status];
+  const next = nextOf(status);
   const size = 24;
   const hit = desktop ? 36 : 44;
   return (
@@ -1552,9 +1600,9 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
       role="checkbox"
       aria-checked={playing ? "mixed" : done}
       aria-label={`${g.name} : ${label.toLowerCase()}`}
-      title={desktop ? `${label} · cliquer pour ${done ? "décocher" : "marquer terminé"}` : undefined}
+      title={desktop ? `${label} · un clic : ${lower(STATUS_LABEL[next])}` : undefined}
       className="done-check shrink-0 flex items-end justify-end"
-      style={{ width: hit, height: hit, padding: inset, boxSizing: "border-box", pointerEvents: "auto", alignItems: inset ? undefined : "center", justifyContent: inset ? undefined : "center" }}
+      style={{ "--next": next === "done" ? T.success : next === "playing" ? PLAYING : "#8E8B94", width: hit, height: hit, padding: inset, boxSizing: "border-box", pointerEvents: "auto", alignItems: inset ? undefined : "center", justifyContent: inset ? undefined : "center" }}
     >
       <span
         className="shrink-0 flex items-center justify-center"
@@ -1604,7 +1652,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
   const desktop = useContext(Desktop);
   useSupports();
   return (
-    <div className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
+    <div data-flip="scale" className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
       <button onClick={() => onEdit(g)} onContextMenu={(e) => onMenu(e, g)} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
           <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
@@ -1700,7 +1748,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
   const desktop = useContext(Desktop);
   useSupports();
   return (
-    <div className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0 }}>
+    <div className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0, contentVisibility: "auto", containIntrinsicSize: `auto ${desktop ? 46 : 72}px` }}>
       <span className={`shrink-0 flex items-center ${desktop ? "" : "justify-center"}`} style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
         {letter}
       </span>
@@ -1750,14 +1798,14 @@ function StatusTiles({ T, counts, value, onPick, onRandom }) {
   const look = { todo: ["#DAD7DE", "#1D1B20"], playing: [PLAYING, ON_PLAYING], done: [T.success, T.onSuccess] };
   const base = { height: 56, gap: 1, fontSize: 12, lineHeight: "16px", fontWeight: 600 };
   return (
-    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, padding: "2px 16px 14px" }}>
+    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, padding: "0 16px 14px" }}>
       {counts.map(([st, n]) => {
         const on = st === value;
         const [bg, fg] = look[st];
         return (
           <button key={st} onClick={() => onPick(st)} aria-pressed={on} aria-label={`${STATUS_LABEL[st]} : ${n}`} className="m3-btn morph flex flex-col items-center justify-center" style={{ ...base, borderRadius: 28, background: on ? bg : T.surfaceContainer, color: on ? fg : T.onSurfaceVariant }}>
             <span className="flex items-center" style={{ gap: 6, fontSize: 18, lineHeight: "22px", fontWeight: 700, color: on ? fg : T.onSurface, fontVariantNumeric: "tabular-nums" }}>
-              {!on && <span style={{ width: 8, height: 8, borderRadius: 4, background: st === "todo" ? "#8E8B94" : bg }} />}
+              <StatusMark status={st} T={T} size={16} color={on ? fg : undefined} />
               {n}
             </span>
             {STATUS_LABEL[st]}
@@ -1911,10 +1959,25 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   );
 }
 
+// Colonnes de jaquettes sur ordinateur, comptées menu ouvert : replier le menu agrandit les jaquettes sans les changer de place
+const columnsFor = () => Math.max(3, Math.floor((window.innerWidth - SIDEBAR_W - 48 + 16) / (158 + 16)));
+function useColumns() {
+  const [n, setN] = useState(columnsFor);
+  useEffect(() => {
+    const read = () => setN(columnsFor());
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+  return n;
+}
+
 function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone, onOrder }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
+  const columns = useColumns();
+  const [consolesOpen, foldConsoles] = useFold("consoles");
+  const [statusOpen, foldStatus] = useFold("avancement");
   const dq = useDeferredValue(query);
   const sorted = useMemo(
     () =>
@@ -1940,7 +2003,23 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const buyCount = found.filter((x) => x.g.want && (!status || statusOf(x) === status)).length;
   const active = (filter === BUY && hasBuy) || groups.some(([n]) => n === filter) ? filter : null;
   const inGroup = active ? found.filter((x) => inFilter(x.g, active)) : found;
-  const shown = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
+  // Un jeu qu'on vient de cocher reste un instant à l'écran, le temps d'appuyer encore
+  const [held, setHeld] = useState(null);
+  const holdTimer = useRef(0);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
+  useEffect(() => setHeld(null), [status, filter]);
+  const toggleRef = useRef(null);
+  toggleRef.current = (g) => {
+    clearTimeout(holdTimer.current);
+    if (status) {
+      setHeld(g.id);
+      holdTimer.current = setTimeout(() => setHeld(null), 1800);
+    }
+    onToggleDone(g);
+  };
+  const toggle = useMemo(() => (g) => toggleRef.current(g), []);
+  const matching = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
+  const shown = held ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held) : matching;
   const statusCounts = ORDER.map((st) => [st, inGroup.filter((x) => statusOf(x) === st).length]);
   const pickStatus = (st) => setStatus(st === status ? null : st);
   const scope = [active, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
@@ -1950,7 +2029,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       <ScreenHeader
         T={T}
         title="Collection"
-        sub={items.length > 0 ? (desktop && (scope || dq.trim()) ? `${scope ? `${scope} · ` : ""}${shown.length} ${shown.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}${covers ? ` · jaquettes ${covers.done}/${covers.total}` : ""}`) : null}
+        sub={items.length > 0 ? (desktop && (scope || dq.trim()) ? `${scope ? `${scope} · ` : ""}${matching.length} ${matching.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}${covers ? ` · jaquettes ${covers.done}/${covers.total}` : ""}`) : null}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
@@ -1979,8 +2058,10 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </>
         }
       >
+        {items.length > 0 && !desktop && <FilterHead T={T} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={active} />}
         {items.length > 0 && (
-          <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12 }}>
+          <Collapse open={desktop || consolesOpen} ms={FOLD_MS}>
+          <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12, animation: desktop ? `homeIn ${FOLD_MS}ms ease` : undefined }}>
             <ButtonGroup
               T={T}
               value={active}
@@ -1991,9 +2072,23 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             />
             {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
           </div>
+          </Collapse>
         )}
       </ScreenHeader>
-      {!desktop && items.length > 0 && <StatusTiles T={T} counts={statusCounts} value={status} onPick={pickStatus} onRandom={onPick} />}
+      {!desktop && items.length > 0 && (
+        <>
+          <FilterHead T={T} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]}>
+            {!statusOpen && (
+              <button onClick={onPick} aria-label="Je joue à quoi ?" className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(false), color: T.primary, animation: `homeIn ${FOLD_MS}ms ease` }}>
+                <Dices size={22} />
+              </button>
+            )}
+          </FilterHead>
+          <Collapse open={statusOpen} ms={FOLD_MS}>
+            <StatusTiles T={T} counts={statusCounts} value={status} onPick={pickStatus} onRandom={onPick} />
+          </Collapse>
+        </>
+      )}
 
       <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
         {loaded && items.length === 0 && (
@@ -2018,9 +2113,9 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </p>
         )}
         {grid ? (
-          <div className="grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(30%, ${desktop ? 158 : 150}px), 1fr))`, gap: desktop ? "20px 16px" : "16px 10px" }}>
+          <div className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
             {shown.map(({ g }) => (
-              <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} />
+              <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} />
             ))}
           </div>
         ) : (
@@ -2030,7 +2125,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             const first = l !== prev;
             prev = l;
             const last = i === shown.length - 1 || letterOf(shown[i + 1].forms) !== l;
-            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} />;
+            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} />;
           })}
         </div>
         )}
@@ -2356,9 +2451,10 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
 // Grand titre qui défile, puis barre de recherche qui reste en haut
 function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, addIcon, children }) {
   const desktop = useContext(Desktop);
+  const narrow = useContext(Rail);
   const width = wide ? "max-w-5xl" : "max-w-md";
   if (desktop) {
-    const rail = desktop === "rail";
+    const rail = narrow;
     return (
       <header
         className="sticky top-0 z-30 titlebar"
@@ -2373,8 +2469,8 @@ function ScreenHeader({ T, title, sub, scrolled, query, setQuery, placeholder, s
           paddingRight: "max(24px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px))",
         }}
       >
-        <h1 className="m-0 shrink-0" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
-        {sub && <span className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
+        <h1 data-flip="move" className="m-0 shrink-0" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.2px" }}>{title}</h1>
+        {sub && <span data-flip="move" className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
         <span className="flex-1" />
         <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: SHAPE.mac, background: T.surfaceContainerHigh }}>
           <Search size={18} color={T.onSurfaceVariant} className="shrink-0" />
@@ -2506,81 +2602,119 @@ function ButtonGroup({ options, value, onPick, T, fill, movable, onOrder }) {
   );
 }
 
-// Barre latérale des grands écrans
+// Barre latérale des grands écrans. Repliée ou non, chaque icône garde sa place : seuls les noms s'effacent
 function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onMissing, onSettings, sync, rail, onToggle }) {
   const drag = useReorder({ buzz, lift: (key) => (key === filter && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
-  const item = (key, Icon, label, n, on, go, sub) => (
+  const [consolesOpen, foldConsoles] = useFold("consoles");
+  const [statusOpen, foldStatus] = useFold("avancement");
+  const move = (...props) => props.map((p) => `${p} ${FOLD_MS}ms ${EASE}`).join(", ");
+  const fade = { opacity: rail ? 0 : 1, transition: `opacity ${rail ? 120 : FOLD_MS}ms ease` };
+  const inCollection = view === "collection";
+  const line = <div className="shrink-0" style={{ height: 1, margin: "8px 10px", background: T.outlineVariant, opacity: 0.7 }} />;
+  // mark : icône, pastille de console ou coche d'avancement, toutes centrées sur le même axe
+  const item = ({ key, mark, label, n, on, go, menu, soft }) => (
     <button
       key={key}
-      {...(sub && key !== BUY ? { "data-order": key, onPointerDown: (e) => drag.onDown(e, key) } : null)}
       onClick={go}
-      onContextMenu={sub ? (e) => onConsoleMenu(e, label) : undefined}
-      aria-current={on ? "page" : undefined}
+      onContextMenu={menu}
+      aria-current={on && !soft ? "page" : undefined}
+      aria-pressed={soft ? on : undefined}
       aria-label={rail ? label : undefined}
       title={rail ? (n !== null && n !== undefined ? `${label} · ${n}` : label) : undefined}
-      className={`side-item w-full shrink-0 flex items-center text-left ${rail ? "justify-center" : ""}`}
-      style={{ height: rail ? 40 : 34, gap: 10, padding: rail ? 0 : sub ? "0 10px 0 15px" : "0 10px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.primaryContainer : undefined, color: on ? T.onPrimaryContainer : T.onSurface }}
+      className="side-item w-full shrink-0 flex items-center text-left"
+      style={{ height: 34, gap: 10, padding: "0 10px 0 12px", overflow: "hidden", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? (soft ? T.surfaceContainerHighest : T.primaryContainer) : undefined, color: on && !soft ? T.onPrimaryContainer : T.onSurface }}
     >
-      {Icon && <Icon size={rail ? 22 : 20} color={on ? T.onPrimaryContainer : T.primary} />}
-      {sub && <ConsoleDot color={sub.bg} size={10} />}
-      {!rail && <span className="flex-1 min-w-0 truncate" style={sub ? { paddingLeft: 5 } : undefined}>{label}</span>}
-      {!rail && n !== null && n !== undefined && <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>}
+      <span className="shrink-0 flex items-center justify-center" style={{ width: 20, height: 20 }}>{mark}</span>
+      <span className="flex-1 min-w-0" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: menu && !rail ? "ellipsis" : "clip", ...fade }}>{label}</span>
+      {n !== null && n !== undefined && <span className="shrink-0" style={{ fontSize: 12, fontVariantNumeric: "tabular-nums", ...fade, opacity: rail ? 0 : 0.65 }}>{n}</span>}
     </button>
   );
-  const inCollection = view === "collection";
-  const toggle = (
-    <button
-      onClick={onToggle}
-      aria-label={rail ? "Déplier la barre latérale" : "Replier la barre latérale"}
-      aria-expanded={!rail}
-      title={`${rail ? "Déplier" : "Replier"} (${CMD}B)`}
-      className="side-item shrink-0 flex items-center justify-center"
-      style={{ width: rail ? "100%" : 34, height: rail ? 40 : 34, borderRadius: 8, color: T.onSurfaceVariant }}
-    >
-      {rail ? <PanelOpen size={22} /> : <PanelClose size={20} />}
+  const page = (key, Icon, label, n, on, go) => item({ key, label, n, on, go, mark: <Icon size={20} color={on ? T.onPrimaryContainer : T.primary} /> });
+  const foldButton = (open, onFold, name, color) => (
+    <button onClick={onFold} aria-expanded={open} aria-label={`${open ? "Replier" : "Déplier"} ${name}`} title={open ? "Replier" : "Déplier"} tabIndex={rail ? -1 : undefined} className="side-item shrink-0 flex items-center justify-center" style={{ width: 24, height: 24, borderRadius: 6, color, ...fade, pointerEvents: rail ? "none" : "auto" }}>
+      <Chevron open={open} />
     </button>
   );
+  const all = inCollection && !filter && !status;
+  const consoles = !rail && consolesOpen;
+  const progress = !rail && statusOpen;
+  // Une section repliée garde visible le filtre en cours
+  const rows = (open, list) => (
+    <div className="flex flex-col shrink-0" style={{ gap: open ? 2 : 0, transition: move("gap") }}>{list}</div>
+  );
+  const logoLeft = rail ? "9px" : "max(9px, env(titlebar-area-x, 0px) - 10px)";
   return (
     <aside
       className="fixed left-0 top-0 bottom-0 z-40 flex flex-col"
-      style={{ width: rail ? RAIL_W : SIDEBAR_W, boxSizing: "border-box", padding: "0 10px 12px", gap: rail ? 4 : 2, overflow: "hidden", transition: `width 240ms ${EASE}`, background: T.surfaceContainerLow, borderRight: `1px solid ${glass(T.outlineVariant, 0.6)}` }}
+      style={{ width: rail ? RAIL_W : SIDEBAR_W, boxSizing: "border-box", padding: "0 10px 12px", gap: 2, overflow: "hidden", contain: "layout paint", transition: move("width"), background: T.surfaceContainerLow, borderRight: `1px solid ${glass(T.outlineVariant, 0.6)}` }}
     >
-      <div className="titlebar flex items-center shrink-0" style={{ height: rail ? "max(12px, env(titlebar-area-height, 0px))" : 60, gap: 10, paddingLeft: "max(10px, env(titlebar-area-x, 0px))" }}>
-        <img src={LOGO_DATA_URI} alt="" width={26} height={26} draggable={false} style={{ borderRadius: 7, display: rail ? "none" : undefined }} />
-        <span className="flex-1" style={{ fontSize: 16, fontWeight: 700, display: rail ? "none" : undefined }}>Rota</span>
-        {!rail && toggle}
+      <div className="titlebar shrink-0" style={{ position: "relative", height: rail ? "max(100px, env(titlebar-area-height, 0px) + 84px)" : "60px", transition: move("height") }}>
+        <img src={LOGO_DATA_URI} alt="Rota" width={26} height={26} draggable={false} style={{ position: "absolute", left: logoLeft, top: rail ? "max(17px, env(titlebar-area-height, 0px) + 4px)" : "17px", borderRadius: 7, transition: move("left", "top") }} />
+        <span aria-hidden="true" style={{ position: "absolute", left: `calc(${logoLeft} + 36px)`, top: 18, fontSize: 16, lineHeight: "24px", fontWeight: 700, ...fade }}>Rota</span>
+        <button
+          onClick={onToggle}
+          aria-label={rail ? "Déplier la barre latérale" : "Replier la barre latérale"}
+          aria-expanded={!rail}
+          title={`${rail ? "Déplier" : "Replier"} (${CMD}B)`}
+          className="side-item flex items-center justify-center"
+          style={{ position: "absolute", right: rail ? 4 : 0, top: rail ? "max(56px, env(titlebar-area-height, 0px) + 40px)" : "13px", width: 34, height: 34, borderRadius: SHAPE.mac, color: T.onSurfaceVariant, transition: move("right", "top") }}
+        >
+          {rail ? <PanelOpen size={20} /> : <PanelClose size={20} />}
+        </button>
       </div>
-      {rail && (
-        <>
-          <img src={LOGO_DATA_URI} alt="Rota" width={32} height={32} draggable={false} className="shrink-0" style={{ borderRadius: 9, margin: "2px auto 8px", display: "block" }} />
-          {toggle}
-          <div className="shrink-0" style={{ height: 6 }} />
-        </>
-      )}
-      {item("c", Library, "Collection", total, inCollection && !filter && !status, () => onCollection(null))}
-      {!rail && groups.length > 0 && (
-        <div ref={drag.ref} className="flex flex-col shrink-0" style={{ gap: 2 }}>
-          {groups.map(([name, n]) => item(name, null, name, n, inCollection && filter === name, () => onCollection(name), filterColor(name)))}
+      <div className="shrink-0" style={{ position: "relative" }}>
+        {page("c", Library, "Collection", total, all, () => onCollection(null))}
+        {groups.length > 0 && (
+          <div className="flex items-center" style={{ position: "absolute", inset: 0, paddingLeft: 42, gap: 4, pointerEvents: "none", overflow: "hidden" }}>
+            <span aria-hidden="true" style={{ visibility: "hidden", fontSize: 14, fontWeight: all ? 600 : 500 }}>Collection</span>
+            {foldButton(consolesOpen, foldConsoles, "les consoles", all ? T.onPrimaryContainer : T.onSurfaceVariant)}
+          </div>
+        )}
+      </div>
+      <div ref={drag.ref} className="shrink-0">
+        {rows(
+          consoles,
+          groups.map(([name, n]) => {
+            const on = inCollection && filter === name;
+            return (
+              <div key={name} {...(consoles && name !== BUY ? { "data-order": name, onPointerDown: (e) => drag.onDown(e, name) } : null)} style={{ borderRadius: SHAPE.mac }}>
+                <Collapse open={consoles || (on && !rail)} ms={FOLD_MS}>
+                  {item({ key: name, label: name, n, on, go: () => onCollection(name), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={10} /> })}
+                </Collapse>
+              </div>
+            );
+          })
+        )}
+      </div>
+      {total > 0 && (
+        <div className="shrink-0">
+          <Collapse open={!rail} ms={FOLD_MS}>
+            {line}
+            <button onClick={foldStatus} aria-expanded={statusOpen} className="side-item w-full flex items-center text-left" style={{ height: 28, gap: 4, marginBottom: 2, padding: "0 12px", borderRadius: SHAPE.mac, fontSize: 12, fontWeight: 600, color: T.onSurfaceVariant }}>
+              Avancement
+              <span className="flex items-center justify-center" style={{ width: 24, height: 24 }}><Chevron open={statusOpen} /></span>
+            </button>
+          </Collapse>
+          {rows(
+            progress,
+            statusCounts.map(([st, n]) => {
+              const on = inCollection && status === st;
+              return (
+                <Collapse key={st} open={progress || (on && !rail)} ms={FOLD_MS}>
+                  {item({ key: st, soft: true, label: STATUS_LABEL[st], n, on, go: () => onStatus(on ? null : st), mark: <StatusMark status={st} T={T} /> })}
+                </Collapse>
+              );
+            })
+          )}
         </div>
       )}
-      {!rail && total > 0 && <div style={{ height: 6 }} />}
-      {!rail && total > 0 && statusCounts.map(([st, n]) => {
-        const on = inCollection && status === st;
-        return (
-          <button key={st} onClick={() => onStatus(on ? null : st)} aria-pressed={on} className="side-item w-full shrink-0 flex items-center text-left" style={{ height: 34, gap: 10, padding: "0 10px 0 15px", borderRadius: 8, fontSize: 14, fontWeight: on ? 600 : 500, background: on ? T.surfaceContainerHighest : undefined }}>
-            <span className="shrink-0" style={{ width: 10, height: 10, borderRadius: 5, background: { todo: "#8E8B94", playing: PLAYING, done: T.success }[st] }} />
-            <span className="flex-1" style={{ paddingLeft: 5 }}>{STATUS_LABEL[st]}</span>
-            <span style={{ fontSize: 12, opacity: 0.65, fontVariantNumeric: "tabular-nums" }}>{n}</span>
-          </button>
-        );
-      })}
-      <div style={{ height: 10 }} />
-      {item("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
-      {missingCount > 0 && item("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
-      {total > 0 && item("r", Dices, "Je joue à quoi ?", null, false, onPick)}
+      {line}
+      {page("p", ListChecks, "Progression", stats.totalGames ? `${stats.pct} %` : null, view === "home", onProgress)}
+      {missingCount > 0 && page("m", ShoppingBag, "Il me manque", missingCount, false, onMissing)}
+      {total > 0 && page("r", Dices, "Je joue à quoi ?", null, false, onPick)}
       <span className="flex-1" />
-      {!rail && sync && <span className="truncate" style={{ fontSize: 12, color: T.onSurfaceVariant, padding: "4px 10px" }}>{sync}</span>}
-      {item("s", Settings, "Paramètres", null, view === "settings", onSettings)}
+      {sync && <span style={{ fontSize: 12, lineHeight: "16px", height: 24, boxSizing: "border-box", overflow: "hidden", whiteSpace: "nowrap", color: T.onSurfaceVariant, padding: "4px 12px", ...fade }}>{sync}</span>}
+      {page("s", Settings, "Paramètres", null, view === "settings", onSettings)}
     </aside>
   );
 }
@@ -2737,9 +2871,14 @@ export default function App() {
     }
   });
   const sideW = rail ? RAIL_W : SIDEBAR_W;
+  const pageRef = useRef(null);
+  // La grille de jaquettes coûte cher à recalculer : elle change d'un coup, puis chaque jaquette glisse à sa place
+  const tiles = view === "collection" && collectionGrid;
   function toggleRail() {
     store.set("rota-rail", rail ? "0" : "1");
-    setRail(!rail);
+    const change = () => flushSync(() => setRail(!rail));
+    if (tiles) flip(pageRef.current, change, { ms: FOLD_MS, ease: EASE });
+    else change();
   }
 
   const T = useMemo(
@@ -3318,11 +3457,21 @@ export default function App() {
     }, message);
   }
   const toggleDoneRef = useRef(null);
+  const tapsRef = useRef(null);
   toggleDoneRef.current = (g) => {
-    const next = links.statuses.get(g.id) === "done" ? "todo" : "done";
-    // Avec un filtre actif le jeu quitte l'écran : on laisse de quoi revenir en arrière
-    if (collectionStatus) changeOwned(g, next, `« ${g.name} » : ${STATUS_LABEL[next].toLowerCase()}`);
-    else setOwnedStatus(g.id, next);
+    const next = nextOf(links.statuses.get(g.id) || "todo");
+    // Plusieurs appuis de suite sur le même jeu : « Annuler » revient avant le premier
+    const same = tapsRef.current && tapsRef.current.id === g.id && Date.now() - tapsRef.current.at < 4500;
+    const taps = (tapsRef.current = { ...(same ? tapsRef.current : { id: g.id, owned: collectionRef.current, licences: franchisesRef.current }), at: Date.now() });
+    setOwnedStatus(g.id, next);
+    // Avec un filtre actif le jeu va quitter l'écran : on laisse de quoi revenir en arrière
+    if (collectionStatus && next !== collectionStatus) {
+      offerUndo(() => {
+        tapsRef.current = null;
+        persistCollection(taps.owned);
+        persist(taps.licences);
+      }, `« ${g.name} » : ${lower(STATUS_LABEL[next])}`);
+    } else if (collectionStatus) setUndo(null);
     buzz("light");
   };
   const toggleDone = useMemo(() => (g) => toggleDoneRef.current(g), []);
@@ -4249,8 +4398,9 @@ export default function App() {
   );
 
   return (
-    <Desktop.Provider value={desktop && (rail ? "rail" : "full")}>
-    <div className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? "clip" : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop ? `margin-left 240ms ${EASE}` : undefined }}>
+    <Desktop.Provider value={desktop}>
+    <Rail.Provider value={desktop && rail}>
+    <div ref={pageRef} className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? undefined : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop && !tiles ? `margin-left ${FOLD_MS}ms ${EASE}` : undefined }}>
       <style>{`
         html, body { background: ${T.surface}; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
         .rota-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
@@ -4264,13 +4414,17 @@ export default function App() {
         .press { transition: transform 120ms ease; }
         .press:active { transform: scale(0.96); }
         .side-item:hover:not([aria-current]) { background: rgba(255,255,255,0.06); }
+        .desk.rota-root { overflow-x: clip; }
+        .desk.rota-root.flipping { overflow-x: visible; }
+        .desk.rota-root.flipping, .flipping header.titlebar { box-shadow: -${SIDEBAR_W - RAIL_W}px 0 0 ${T.surface}; }
+        html.flipping-page { overflow-x: hidden; }
         .titlebar { -webkit-app-region: drag; app-region: drag; }
         .titlebar button, .titlebar input { -webkit-app-region: no-drag; app-region: no-drag; }
         .on-hover { opacity: 0; transition: opacity 120ms ease; }
         .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
         .desk .tile:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
         .done-check:active > span { transform: scale(0.82); }
-        .desk .done-check:hover > span { box-shadow: 0 0 0 2px ${T.success} !important; }
+        .desk .done-check:hover > span { box-shadow: 0 0 0 2px var(--next) !important; }
         ${desktop ? "html { color-scheme: dark; }" : ""}
         .desk button, .desk [role="button"], .desk .row-main { cursor: default !important; }
         .desk .press:active, .desk .morph:active { transform: none; }
@@ -4812,7 +4966,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 3.16 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 3.17 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -5279,6 +5433,7 @@ export default function App() {
         )}
       </Overlay>
     </div>
+    </Rail.Provider>
     </Desktop.Provider>
   );
 }
