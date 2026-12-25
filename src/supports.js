@@ -5,7 +5,7 @@ import { mergeLists } from "./sync.js";
 const GREY = "#6B6F76";
 const DARK = "#1B1B1F";
 const START = [
-  ["PS5", "#1F69E0"], ["PS4", "#1F69E0"], ["Switch 2", "#D92B34"], ["Switch", "#D92B34"], ["3DS", "#3DD6D0"], ["DS", "#FFD23F"],
+  ["PS5", "#1F69E0"], ["PS4", "#6EC1FF"], ["Switch 2", "#D92B34"], ["Switch", "#D92B34"], ["3DS", "#3DD6D0"], ["DS", "#FFD23F"],
   ["Xbox", "#107C10"], ["GOG", "#8A3FD1"], ["PC", GREY], ["Mobile", GREY],
 ];
 // Trois rangées de sept, du plus vif au plus calme
@@ -17,15 +17,19 @@ export const PALETTE = [
 
 const idOf = (name) => String(name).trim().toLowerCase();
 // menu : true ou false si l'utilisateur a choisi, sinon le support apparaît dès qu'il a un jeu
-const make = (name, color, menu) => ({ id: idOf(name), name: String(name).trim(), color, ...(typeof menu === "boolean" ? { menu } : {}) });
+// group : la même clé pour les supports assemblés dans une seule catégorie
+const make = (name, color, menu, group) => ({ id: idOf(name), name: String(name).trim(), color, ...(typeof menu === "boolean" ? { menu } : {}), ...(group ? { group: String(group) } : {}) });
 const starting = () => START.map(([name, color]) => make(name, color));
 
 export function cleanSupports(data) {
   if (!Array.isArray(data)) return undefined;
   const seen = new Set();
-  return data
-    .filter((s) => s && idOf(s.name || "") && !seen.has(idOf(s.name)) && seen.add(idOf(s.name)))
-    .map((s) => make(s.name, /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : GREY, s.menu));
+  const kept = data.filter((s) => s && idOf(s.name || "") && !seen.has(idOf(s.name)) && seen.add(idOf(s.name)));
+  // Une catégorie assemblée dont il ne reste qu'un support redevient ce support
+  const alone = (s) => !s.group || kept.filter((x) => x.group === s.group).length < 2;
+  const out = kept.map((s) => make(s.name, /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : GREY, s.menu, alone(s) ? undefined : s.group));
+  // Les supports assemblés restent côte à côte, même quand l'ordre vient de l'autre appareil
+  return out.flatMap((s, i) => (!s.group ? [s] : out.findIndex((x) => x.group === s.group) === i ? out.filter((x) => x.group === s.group) : []));
 }
 
 let list = starting();
@@ -48,6 +52,13 @@ export function putSupports(next) {
 // --- Modifications : chacune renvoie la nouvelle liste ---
 const free = (from) => PALETTE.find((c) => !from.some((s) => s.color.toLowerCase() === c.toLowerCase())) || GREY;
 export const findSupport = (name, from = list) => from.find((s) => s.id === idOf(name));
+// « PS4 Pro » compte comme PS4, « Nintendo Switch » comme Switch
+const supportFor = (name) => {
+  const id = idOf(name).replace(/^nintendo (?=switch)/, "");
+  const hit = findSupport(id);
+  if (hit || !/^(ps\d|3?ds|switch|xbox)\b/.test(id)) return hit;
+  return list.filter((s) => id.startsWith(`${s.id} `)).sort((a, b) => b.id.length - a.id.length)[0];
+};
 export const withSupport = (name, from = list, color) => (!idOf(name) || findSupport(name, from) ? from : [...from, make(name, color || free(from))]);
 export const withColor = (id, color) => list.map((s) => (s.id === id ? { ...s, color } : s));
 export const withoutSupport = (id) => list.filter((s) => s.id !== id);
@@ -57,8 +68,60 @@ export const withStartColors = () => {
   return [...list.map((s) => ({ ...s, color: (first.find((x) => x.id === s.id) || s).color })), ...first.filter((s) => !findSupport(s.name))];
 };
 
+// --- Catégories : un support chacune, ou plusieurs supports assemblés au choix de l'utilisateur ---
+const mates = (s, from = list) => (s.group ? from.filter((x) => x.group === s.group) : [s]);
+const categoryOf = (s) => mates(s).map((x) => x.name).join("/");
+const partsOf = (name) => String(name).split("/").map((n) => n.trim()).filter(Boolean);
+export function consoleGroup(name) {
+  if (!name) return "Autre";
+  const own = supportFor(name);
+  if (own) return categoryOf(own);
+  const all = partsOf(name).map((n) => (supportFor(n) ? categoryOf(supportFor(n)) : n));
+  return all.length > 1 && new Set(all).size === 1 ? all[0] : name;
+}
+// Les consoles précises d'un jeu : « PS4/PS5 » donne ps4 et ps5
+export const placesOf = (name) => (supportFor(name || "") ? [supportFor(name).id] : partsOf(name || "").map((n) => (supportFor(n) || { id: idOf(n) }).id));
+// « PS4/PS5 » alors que PS4 et PS5 sont séparées : les consoles entre lesquelles choisir, sinon null
+export function choicesFor(name) {
+  if (!name || supportFor(name) || !String(name).includes("/")) return null;
+  const all = partsOf(name).map(supportFor);
+  return all.length > 1 && all.every(Boolean) && consoleGroup(name) === name && new Set(all.map(categoryOf)).size > 1 ? [...new Set(all.map((s) => s.name))] : null;
+}
+export const categoryMembers = (id) => mates(findSupport(id) || {}).filter((s) => s.id);
+const regroup = (from, ids) => from.map((s) => (ids.includes(s.id) ? { ...s, group: ids.length > 1 ? ids.join("+") : undefined } : s));
+// Assemble la catégorie de `id` avec celle de `other`, ou en sort `other` s'il y est déjà
+export function withTogether(id, other) {
+  const me = findSupport(id);
+  const it = findSupport(other);
+  if (!me || !it || me.id === it.id) return list;
+  const mine = mates(me).map((s) => s.id);
+  if (mine.includes(it.id)) {
+    const out = regroup(list, mine.filter((x) => x !== it.id)).map((s) => (s.id === it.id ? { ...s, group: undefined } : s));
+    // Celui qui part se range juste après les autres
+    const rest = out.filter((s) => s.id !== it.id);
+    const last = Math.max(...mine.filter((x) => x !== it.id).map((x) => rest.findIndex((s) => s.id === x)));
+    return [...rest.slice(0, last + 1), out.find((s) => s.id === it.id), ...rest.slice(last + 1)];
+  }
+  const ids = list.map((s) => s.id).filter((x) => mine.includes(x) || mates(it).some((s) => s.id === x));
+  const menus = ids.map((x) => findSupport(x).menu);
+  const menu = menus.includes(true) ? true : menus.every((m) => m === false) ? false : undefined;
+  const next = regroup(list, ids).map((s) => (ids.includes(s.id) ? { ...s, menu } : s));
+  const at = list.findIndex((s) => mine.includes(s.id));
+  const apart = (part) => part.filter((s) => !ids.includes(s.id));
+  return [...apart(next.slice(0, at)), ...next.filter((s) => ids.includes(s.id)), ...apart(next.slice(at))];
+}
+export const withApart = (id) => {
+  const ids = categoryMembers(id).map((s) => s.id);
+  return list.map((s) => (ids.includes(s.id) ? { ...s, group: undefined } : s));
+};
+// Avant la 4.1, PS4 et PS5 allaient toujours ensemble et partaient du même bleu : on les distingue une fois
+export const withTwoBlues = () => {
+  const [a, b] = [findSupport("PS4"), findSupport("PS5")];
+  return a && b && a.color.toUpperCase() === "#1F69E0" && b.color.toUpperCase() === "#1F69E0" ? withColor("ps4", "#6EC1FF") : null;
+};
+
 // --- Menu de Collection : barre latérale sur ordinateur, filtres sur téléphone ---
-// familyOf range PS4 et PS5 sous « PS4/PS5 » : ils se montrent et se cachent ensemble
+// Les supports assemblés se montrent et se cachent ensemble
 const choice = (family, familyOf) => (list.find((s) => s.menu !== undefined && familyOf(s.name) === family) || {}).menu;
 export function inMenu(family, count, familyOf) {
   const wanted = choice(family, familyOf);
@@ -74,7 +137,7 @@ export function menuFamilies(counts, familyOf) {
     .sort((a, b) => supportRank(a[0]) - supportRank(b[0]) || a[0].localeCompare(b[0]));
 }
 
-// --- Ordre : une famille (PS4 et PS5) reste toujours groupée ---
+// --- Ordre : des supports assemblés restent toujours côte à côte ---
 // Place un support à la position `to` ; le reste de sa famille le suit
 export function withMoved(id, to, familyOf) {
   const from = list.findIndex((s) => s.id === id);
@@ -135,7 +198,6 @@ function colorOf(name) {
 }
 // « PS4/PS5 » : les deux couleurs, côte à côte si elles sont différentes
 export const supportLook = (name) => (name ? look(findSupport(name) ? [colorOf(name)] : String(name).split("/").map(colorOf)) : null);
-export const groupLook = (name) => (name === "Switch" && findSupport("Switch 2") && findSupport("Switch") ? look([colorOf("Switch"), colorOf("Switch 2")]) : supportLook(name));
 
 export function supportRank(name) {
   const at = String(name).split("/").map((n) => list.findIndex((s) => s.id === idOf(n))).filter((i) => i >= 0);

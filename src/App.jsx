@@ -59,10 +59,10 @@ import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
 import { fullName, searchForms, linkAll, suggestSeries, indexCollection, ownedCopies, notOwned } from "./links.js";
 import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
-import { PALETTE, cleanSupports, findSupport, getSupports, groupLook, inMenu, menuFamilies, mergeSupports, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withoutSupport } from "./supports.js";
+import { PALETTE, categoryMembers, choicesFor, cleanSupports, consoleGroup, findSupport, getSupports, inMenu, menuFamilies, mergeSupports, placesOf, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withApart, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withTogether, withTwoBlues, withoutSupport } from "./supports.js";
 import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
-import { useCover, useCoverProgress, loadCovers, searchCovers, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
+import { useCover, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -346,8 +346,9 @@ function followUpOf(games, currentId) {
 const FORMATS = ["Physique", "Démat"];
 const NAV_H = 64;
 
-// Les consoles d'une même famille partagent un filtre (PS4 et PS5, DS et 3DS)
-function consoleGroup(c) {
+// Pour reconnaître un même jeu entre deux appareils : « PS4/PS5 » d'un côté peut être « PS5 » de l'autre.
+// Ne dépend pas des catégories choisies, sinon les assembler changerait l'identité des jeux
+function consoleKin(c) {
   if (/^PS[45]/i.test(c)) return "PS4/PS5";
   if (/^3?DS\b/i.test(c)) return "DS/3DS";
   if (/^(nintendo )?switch/i.test(c)) return "Switch";
@@ -387,7 +388,7 @@ const BUY_BG = "#FFB1C8";
 const BUY_FG = "#5E1133";
 const lower = (format) => format.toLowerCase();
 // Un filtre porte la couleur de sa console, ou le rose des jeux à acheter
-const filterColor = (name) => (name === BUY ? { bg: BUY_BG, fg: BUY_FG } : groupLook(name));
+const filterColor = (name) => (name === BUY ? { bg: BUY_BG, fg: BUY_FG } : consoleColor(name));
 const inFilter = (g, filter) => !filter || (filter === BUY ? !!g.want : consoleGroup(g.console) === filter);
 
 // Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
@@ -396,13 +397,21 @@ function ownLabel(link) {
 }
 
 function collectionKey(g) {
-  return `${searchForms(g.name).digits}|${consoleGroup(g.console)}`;
+  return `${searchForms(g.name).digits}|${consoleKin(g.console)}`;
 }
 
 const merger = createMerger(collectionKey);
 // L'autre appareil peut avoir une version plus ancienne : ses données passent par le même nettoyage
 const tidy = (d) => ({ ...d, collection: cleanCollection(d.collection) });
-const mergeSync = (base, local, remote) => ({ ...merger(tidy(base), local, tidy(remote)), supports: mergeSupports(base.supports, local.supports, remote.supports) });
+const isVague = (c) => String(c || "").includes("/");
+function mergeSync(base, local, remote) {
+  const merged = merger(tidy(base), local, tidy(remote));
+  // Première synchro : un jeu rangé d'un seul côté reste rangé
+  const known = new Set((base.collection || []).map((g) => g.id));
+  const exact = new Map([...local.collection, ...tidy(remote).collection].filter((g) => g.console && !isVague(g.console)).map((g) => [collectionKey(g), g.console]));
+  const collection = merged.collection.map((g) => (!known.has(g.id) && isVague(g.console) && exact.has(collectionKey(g)) ? { ...g, console: exact.get(collectionKey(g)) } : g));
+  return { ...merged, collection, supports: mergeSupports(base.supports, local.supports, remote.supports) };
+}
 const SYNC_ERRORS = {
   offline: "Pas de connexion : ça partira au retour du réseau",
   auth: "Clé refusée ou expirée : déconnecte puis remets une clé",
@@ -416,27 +425,35 @@ const noCover = (c) => !c || c === "none" || c === "?";
 // Ajoute les jeux absents et renvoie le nombre d'ajouts
 // « byHand » : ajouté à la main, donc un jeu à acheter qu'on ajoute est un jeu acheté
 function mergeCollection(current, incoming, byHand) {
-  const seen = new Set(current.map(collectionKey));
+  const known = new Map(); // nom -> [{ places, ref }] ; ref : le jeu déjà là, ou celui qu'on vient d'ajouter
+  const note = (g) => known.set(searchForms(g.name).digits, [...(known.get(searchForms(g.name).digits) || []), { places: placesOf(g.console), ref: g }]);
+  const twin = (g) => {
+    const places = placesOf(g.console);
+    // Sur PS4 et sur PS5, ce sont deux exemplaires ; « PS4/PS5 » correspond aux deux
+    const hit = (known.get(searchForms(g.name).digits) || []).find((x) => (!places.length && !x.places.length) || x.places.some((p) => places.includes(p)));
+    return hit && hit.ref;
+  };
+  current.forEach(note);
   const added = [];
   const covers = new Map(); // jaquettes du fichier pour des jeux déjà là qui n'en ont pas
   const toBuy = new Map();
   const owned = new Map();
   for (const g of incoming) {
-    const k = collectionKey(g);
-    if (seen.has(k)) {
+    const k = twin(g);
+    if (k) {
       if (!noCover(g.cover)) covers.set(k, g.cover);
       if (g.want) toBuy.set(k, g.want);
       else owned.set(k, g.format);
       continue;
     }
-    seen.add(k);
+    note(g);
     added.push({ ...g, id: uid() });
   }
   let fixed = 0;
   let marked = 0;
   let bought = 0;
   const kept = current.map((g) => {
-    const k = collectionKey(g);
+    const k = g;
     let next = g;
     const cover = (noCover(g.cover) || coverFailed(g.cover)) && covers.get(k);
     if (cover && cover !== g.cover) {
@@ -800,12 +817,12 @@ function PlatformChips({ value, onPick, T, presets, plain, rest }) {
   return (
     <div className="flex flex-wrap" style={{ gap: desktop ? 6 : 8 }}>
       {(presets || supports.map((x) => x.name)).map((p) => {
-        const on = value === p;
+        const on = Array.isArray(value) ? value.includes(p) : value === p;
         const color = plain ? null : consoleColor(p);
         return (
           <button
             key={p}
-            onClick={() => onPick(on ? "" : p)}
+            onClick={() => onPick(on && !Array.isArray(value) ? "" : p)}
             aria-pressed={on}
             className="m3-btn morph flex items-center gap-1.5"
             style={{
@@ -1754,7 +1771,7 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone, onOrder }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -1767,7 +1784,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       [...items]
         .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base", numeric: true }))
         .map((g) => ({ g, forms: searchForms(g.name), group: consoleGroup(g.console) })),
-    [items]
+    [items, supports]
   );
   const found = useMemo(() => {
     const q = searchForms(dq);
@@ -1850,7 +1867,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
               value={active}
               onPick={(v) => setFilter(v === active ? null : v)}
               options={[[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
-              movable={groups.map(([name]) => name)}
+              movable={groups.map(([name]) => name).filter((name) => !choicesFor(name))}
               onOrder={onOrder}
             />
             {desktop && <ButtonGroup T={T} value={status} onPick={pickStatus} options={statusCounts.map(([st, n]) => [st, STATUS_LABEL[st], n])} />}
@@ -1882,6 +1899,23 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             <Btn T={T} kind="primary" onClick={onImport} style={desktop ? { marginTop: 4 } : { ...WIDE(false), marginTop: 8 }}>
               Importer un fichier
             </Btn>
+          </div>
+        )}
+        {unsorted.length > 0 && !dq.trim() && (
+          <div className="flex items-center gap-3" style={{ marginBottom: desktop ? 16 : 14, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, padding: desktop ? "6px 6px 6px 14px" : "10px 6px 10px 18px" }}>
+            <Gamepad2 size={20} color={T.primary} className="shrink-0" />
+            <div className="flex flex-col flex-1 min-w-0">
+              <span style={{ fontSize: desktop ? 13 : 14, fontWeight: 600 }}>{unsorted.length} {unsorted.length > 1 ? "jeux" : "jeu"} à ranger</span>
+              <span style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant }}>{[...new Set(unsorted.map((g) => choicesFor(g.console).join(" ou ")))].join(", ")} ?</span>
+            </div>
+            <button onClick={onSort} className="m3-btn shrink-0 px-3" style={{ ...BUTTON(desktop), color: T.primary }}>
+              Ranger
+            </button>
+            {onSortLater && (
+              <button onClick={onSortLater} aria-label="Plus tard" title={desktop ? "Plus tard" : undefined} className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(desktop), color: T.onSurfaceVariant }}>
+                <X size={18} />
+              </button>
+            )}
           </div>
         )}
         {items.length > 0 && shown.length === 0 && inGroup.length > 0 && (
@@ -2015,7 +2049,8 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
     const m = new Map();
     collection.forEach((g) => m.set(consoleGroup(g.console), (m.get(consoleGroup(g.console)) || 0) + 1));
     return m;
-  }, [collection]);
+  }, [collection, supports]);
+  const together = (x) => categoryMembers(x.id).filter((y) => y.id !== x.id).map((y) => y.name);
   const place = (id, to) => onSave(withMoved(id, to, consoleGroup));
   const drag = useReorder({ buzz, lift: () => ({ background: desktop ? T.outlineVariant : T.surfaceContainerHighest, borderRadius: `${desktop ? SHAPE.mac : SHAPE.card}px` }), onDrop: place });
   const add = () => {
@@ -2090,7 +2125,7 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
                 </button>
                 <button onClick={() => setOpen(on ? null : x.id)} aria-expanded={on} aria-label={`${x.name}, changer la couleur`} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ minHeight: desktop ? 40 : 56, gap: 10, padding: "0 12px 0 0", borderRadius: 0 }}>
                   <Tag T={T} look={color}>{x.name}</Tag>
-                  <span className="flex-1 shrink-0 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{n ? `${n} ${n > 1 ? "jeux" : "jeu"}` : ""}</span>
+                  <span className="flex-1 min-w-0 truncate text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>{[together(x).length > 0 && `avec ${together(x).join(", ")}`, n > 0 && `${n} ${n > 1 ? "jeux" : "jeu"}`].filter(Boolean).join(" · ")}</span>
                 </button>
                 <button onClick={() => onMenu(family, !visible)} role="switch" aria-checked={visible} aria-label={`Montrer ${family} ${desktop ? "dans le menu" : "dans les filtres"}`} title={desktop && family !== x.name ? `Règle aussi ${supports.filter((y) => y.id !== x.id && consoleGroup(y.name) === family).map((y) => y.name).join(", ")}` : undefined} className="shrink-0 flex items-center" style={{ height: desktop ? 40 : 56 }}>
                   <Switch on={visible} T={T} />
@@ -2102,6 +2137,12 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
               <Collapse open={on} ms={240}>
                 <div className="flex flex-col" style={{ gap: 12, padding: desktop ? "6px 12px 14px" : "6px 16px 18px" }}>
                   <ColorGrid T={T} label={`Couleur de ${x.name}`} colors={PALETTE.map((c) => [c, c, `Couleur ${c}`])} value={PALETTE.find((c) => c.toLowerCase() === x.color.toLowerCase())} onPick={(c) => onSave(withColor(x.id, c))} />
+                  {supports.length > 1 && (
+                    <div className="flex flex-col" style={{ gap: 8 }}>
+                      <span style={{ fontSize: desktop ? 12 : 13, lineHeight: "18px", color: T.onSurfaceVariant }}>Assembler {x.name} avec</span>
+                      <PlatformChips T={T} value={together(x)} presets={supports.filter((y) => y.id !== x.id).map((y) => y.name)} onPick={(v) => onSave(withTogether(x.id, v))} rest={desktop ? T.surfaceContainerHigh : T.surfaceContainerHighest} />
+                    </div>
+                  )}
                   {(desktop || n === 0) && <div className="flex items-center" style={{ gap: 8, minHeight: desktop ? 30 : 40 }}>
                     {desktop && (
                       <OtherColor T={T} label={`Autre couleur pour ${x.name}`} value={x.color} onPick={(c) => onSave(withColor(x.id, c))} />
@@ -2123,6 +2164,118 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
         <Btn T={T} onClick={() => onSave(withStartColors())} style={desktop ? undefined : { marginLeft: -16 }}>Couleurs de départ</Btn>
         <span className="flex-1" />
         <Btn T={T} kind="primary" onClick={onClose}>Terminé</Btn>
+      </div>
+    </div>
+  );
+}
+
+const NONE = [];
+
+// Jeux enregistrés « PS4/PS5 » : Wikipédia range d'office ceux sortis sur une seule des deux, le reste se choisit
+function SortSheet({ T, games, onSave, onClose }) {
+  const desktop = useContext(Desktop);
+  const [list] = useState(() => [...games].sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base", numeric: true })));
+  const [picks, setPicks] = useState(() => new Map());
+  const [found, setFound] = useState(null); // null pendant la recherche, puis les jeux reconnus
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const page = (g) => (g.cover && g.cover.startsWith("wiki:") ? g.cover.slice(5) : g.name.replace(/ :/g, ":"));
+    const ids = [...new Set(list.flatMap((g) => placesOf(g.console)))];
+    findConsoles(list.map(page), ids)
+      .then((known) => {
+        const sure = new Map();
+        for (const g of list) {
+          const on = choicesFor(g.console).filter((c) => (known.get(page(g)) || []).some((id) => placesOf(c).includes(id)));
+          if (on.length === 1) sure.set(g.id, on[0]);
+        }
+        if (!live) return;
+        setPicks((now) => new Map([...sure, ...now]));
+        setFound(new Set(sure.keys()));
+      })
+      .catch(() => live && (setOffline(true), setFound(new Set())));
+    return () => {
+      live = false;
+    };
+  }, [list]);
+  const pick = (g, v) => {
+    buzz("light");
+    setPicks((now) => {
+      const next = new Map(now);
+      if (v) next.set(g.id, v);
+      else next.delete(g.id);
+      return next;
+    });
+  };
+  const mine = found ? list.filter((g) => !found.has(g.id)) : list;
+  const sure = found ? list.filter((g) => found.has(g.id)) : NONE;
+  const kinds = [...new Set(mine.map((g) => g.console))];
+  const left = mine.filter((g) => !picks.has(g.id));
+  const small = { fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant };
+  const rows = (items) => (
+    <div className="flex flex-col" style={{ gap: desktop ? 1 : 2 }}>
+      {items.map((g, i) => (
+        <div key={g.id} data-sort={g.id} className="flex items-center" style={{ minHeight: desktop ? 40 : 56, gap: desktop ? 10 : 12, padding: desktop ? "4px 5px 4px 12px" : "8px 8px 8px 16px", background: desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh, borderRadius: groupShape(desktop, i === 0, i === items.length - 1) }}>
+          <span className="flex-1 min-w-0" style={{ fontSize: desktop ? 13 : 15, lineHeight: "20px", overflowWrap: "anywhere" }}>{g.name}</span>
+          <div className="shrink-0" role="group" aria-label={`Console de ${g.name}`}>
+            <PlatformChips T={T} value={picks.get(g.id)} presets={choicesFor(g.console) || NONE} onPick={(v) => pick(g, v)} rest={desktop ? T.surfaceContainerHigh : T.surfaceContainerHighest} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+  const head = (label, n) => (
+    <span style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, padding: "0 4px" }}>
+      {label} <span style={{ fontWeight: 400, color: T.onSurfaceVariant }}>{n}</span>
+    </span>
+  );
+  const back = desktop ? T.surfaceContainerHigh : T.surfaceContainer;
+  return (
+    <div className="flex flex-col px-6 pt-2" style={{ gap: desktop ? 12 : 14 }}>
+      <SheetTitle style={{ marginBottom: 0 }}>Ranger par console</SheetTitle>
+      <span aria-live="polite" style={small}>
+        {!found
+          ? "Rota cherche la console de tes jeux…"
+          : offline
+            ? "Pas de réponse de Wikipédia : choisis toi-même, ou réessaie plus tard."
+            : sure.length
+              ? `Rota a reconnu ${sure.length} ${sure.length > 1 ? "jeux sortis" : "jeu sorti"} sur une seule console.${mine.length ? " Choisis pour les autres, ou garde-les pour plus tard." : ""}`
+              : "Ces jeux sont sortis sur plusieurs consoles : choisis la tienne."}
+      </span>
+      {mine.length > 0 && (
+        <>
+          {head("À toi de choisir", mine.length)}
+          {left.length > 1 &&
+            kinds.filter((k) => left.some((g) => g.console === k)).map((k) => (
+              <div key={k} className="flex items-center" style={{ gap: 10, padding: "0 4px", marginTop: -4 }}>
+                <span className="flex-1 min-w-0" style={small}>Tout le reste{kinds.length > 1 ? ` (${k})` : ""} sur</span>
+                <PlatformChips
+                  T={T}
+                  presets={choicesFor(k) || NONE}
+                  onPick={(v) => {
+                    buzz("light");
+                    setPicks((now) => new Map([...now, ...left.filter((g) => g.console === k).map((g) => [g.id, v])]));
+                  }}
+                  rest={desktop ? T.surfaceContainerHighest : undefined}
+                />
+              </div>
+            ))}
+          {rows(mine)}
+        </>
+      )}
+      {sure.length > 0 && (
+        <>
+          <span style={{ height: 0 }} />
+          {head("Reconnus par Rota", sure.length)}
+          {rows(sure)}
+        </>
+      )}
+      <div className="flex items-center gap-2" style={{ position: "sticky", bottom: desktop ? -20 : "calc(-16px - env(safe-area-inset-bottom))", margin: "0 -24px", padding: `10px 24px ${desktop ? "20px" : "calc(16px + env(safe-area-inset-bottom))"}`, marginBottom: desktop ? -20 : "calc(-16px - env(safe-area-inset-bottom))", background: back, zIndex: 1 }}>
+        <span className="flex-1" />
+        <Btn T={T} onClick={onClose}>Annuler</Btn>
+        <Btn T={T} kind="primary" onClick={() => onSave(picks)} disabled={!picks.size}>
+          {picks.size ? `Ranger ${picks.size} ${picks.size > 1 ? "jeux" : "jeu"}` : "Ranger"}
+        </Btn>
       </div>
     </div>
   );
@@ -2481,7 +2634,7 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
           groups.map(([name, n]) => {
             const on = inCollection && filter === name;
             return (
-              <div key={name} {...(consoles && name !== BUY ? { "data-order": name, onPointerDown: (e) => drag.onDown(e, name) } : null)} style={{ borderRadius: SHAPE.mac }}>
+              <div key={name} {...(consoles && name !== BUY && !choicesFor(name) ? { "data-order": name, onPointerDown: (e) => drag.onDown(e, name) } : null)} style={{ borderRadius: SHAPE.mac }}>
                 <Collapse open={consoles || (on && !rail)} ms={FOLD_MS}>
                   {item({ key: name, label: name, n, on, go: () => onCollection(name), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={10} /> })}
                 </Collapse>
@@ -2652,6 +2805,8 @@ export default function App() {
   const [backupReminder, setBackupReminder] = useState(true);
   const supports = useSupports();
   const [showSupports, setShowSupports] = useState(false);
+  const [showSort, setShowSort] = useState(false);
+  const [sortSnooze, setSortSnooze] = useState(false);
   const [showAccent, setShowAccent] = useState(false);
   const [openSetting, setOpenSetting] = useState(null);
   const [navDir, setNavDir] = useState("none");
@@ -2999,8 +3154,16 @@ export default function App() {
         // Avant la 3.12, une simple liste de noms : on garde ceux que l'utilisateur avait ajoutés
         const names = saved ? [] : JSON.parse(await store.get("rota-platforms")) || [];
         const extra = names.filter((n) => typeof n === "string" && !findSupport(n));
-        if (saved) putSupports(saved);
-        else if (extra.length) putSupports(extra.reduce((l, n) => withSupport(n, l), getSupports()));
+        if (saved) {
+          putSupports(saved);
+          if ((await store.get("rota-two-blues")) !== "1" && withTwoBlues()) {
+            putSupports(withTwoBlues());
+            store.set("rota-supports", JSON.stringify(savedSupports()));
+          }
+        }
+        store.set("rota-two-blues", "1");
+        setSortSnooze((await store.get("rota-sort-later")) === "1");
+        if (!saved && extra.length) putSupports(extra.reduce((l, n) => withSupport(n, l), getSupports()));
       } catch (e) {}
       const token = await store.get("rota-sync-token");
       if (token) {
@@ -3122,6 +3285,7 @@ export default function App() {
     if (playPicker) return setPlayPicker(false), true;
     if (showMissing) return setShowMissing(false), true;
     if (showSupports) return setShowSupports(false), true;
+    if (showSort) return setShowSort(false), true;
     if (showAccent) return setShowAccent(false), true;
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
@@ -3218,6 +3382,17 @@ export default function App() {
     persistCollection(before.map((c) => (c.id === g.id ? { ...c, want, format: want && notOwned(c) ? want : c.format } : c)));
     offerUndo(() => persistCollection(before), want ? `« ${g.name} » : à acheter en ${lower(want)}` : `« ${g.name} » n'est plus à acheter`);
   }
+  // Jeux « PS4/PS5 » rangés. picks : jeu -> console choisie
+  function sortGames(picks) {
+    const before = collectionRef.current;
+    persistCollection(before.map((g) => (picks.has(g.id) ? { ...g, console: picks.get(g.id) } : g)));
+    setShowSort(false);
+    offerUndo(() => persistCollection(before), picks.size > 1 ? `${picks.size} jeux rangés` : "1 jeu rangé");
+  }
+  function sortLater() {
+    setSortSnooze(true);
+    store.set("rota-sort-later", "1");
+  }
   // Montre ou cache une console dans le menu de Collection
   function setInMenu(family, on) {
     const before = savedSupports() || null;
@@ -3232,9 +3407,23 @@ export default function App() {
     offerUndo(() => saveSupports(before), "Ordre des consoles changé");
   }
   function menuConsole(e, family) {
+    if (choicesFor(family)) return openMenu(e, [{ label: "Ranger ces jeux…", go: () => setShowSort(true) }]);
     const mine = supports.filter((x) => consoleGroup(x.name) === family);
     if (!mine.length) return;
     openMenu(e, [
+      { label: "Assembler avec…", go: () => setShowSupports(mine[0].id) },
+      ...(mine.length > 1
+        ? [
+            {
+              label: `Séparer ${mine.map((x) => x.name).join(" et ")}`,
+              go: () => {
+                const before = savedSupports() || null;
+                saveSupports(withApart(mine[0].id));
+                offerUndo(() => saveSupports(before), `${mine.map((x) => x.name).join(" et ")} séparées`);
+              },
+            },
+          ]
+        : []),
       {
         label: "Masquer du menu",
         go: () => {
@@ -3339,7 +3528,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showAccent || sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || playPicker || showMissing || showOptions || confirmDelete || randomPick;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -3893,7 +4082,7 @@ export default function App() {
   const missingCount = missing.reduce((n, x) => n + x.games.length, 0);
   const statusCounts = useMemo(
     () => ORDER.map((st) => [st, collection.filter((g) => links.statuses.get(g.id) === st && inFilter(g, collectionFilter)).length]),
-    [collection, links, collectionFilter]
+    [collection, links, collectionFilter, supports]
   );
   const collectionGroups = useMemo(() => {
     const m = new Map();
@@ -3901,6 +4090,13 @@ export default function App() {
     const buy = collection.filter((g) => g.want).length;
     return (collection.length ? menuFamilies(m, consoleGroup) : []).concat(buy ? [[BUY, buy]] : []);
   }, [collection, supports]);
+  // Une catégorie assemblée ou séparée change de nom : le filtre ouvert la suit
+  useEffect(() => {
+    if (!collectionFilter || collectionFilter === BUY || collectionGroups.some(([n]) => n === collectionFilter)) return;
+    const next = consoleGroup(collectionFilter.split("/")[0]);
+    setCollectionFilter(collectionGroups.some(([n]) => n === next) ? next : null);
+  }, [collectionGroups, collectionFilter]);
+  const unsorted = useMemo(() => collection.filter((g) => choicesFor(g.console)), [collection, supports]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
 
   const playingItems = useMemo(() => {
@@ -3951,7 +4147,7 @@ export default function App() {
       T={T}
       icon={<Gamepad2 size={20} />}
       title="Supports et couleurs"
-      sub={`${supports.length} ${supports.length > 1 ? "supports" : "support"} · ajoute les tiens`}
+      sub={`${supports.length} ${supports.length > 1 ? "supports" : "support"} · couleurs, ordre et catégories`}
       right={
         <span style={{ color: T.onSurfaceVariant, display: "flex", marginRight: -6 }}>
           <ChevronRight size={20} />
@@ -4025,6 +4221,9 @@ export default function App() {
         <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
           <CollectionView
             onOrder={orderConsoles}
+            unsorted={(collectionFilter ? choicesFor(collectionFilter) : !collectionStatus && !sortSnooze) ? unsorted : NONE}
+            onSort={() => setShowSort(true)}
+            onSortLater={sortSnooze ? undefined : sortLater}
             items={collection}
             loaded={collectionLoaded}
             T={T}
@@ -4494,7 +4693,7 @@ export default function App() {
                 T={T}
                 icon={<Info size={20} />}
                 title="Rota"
-                sub={`Version 4.0 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+                sub={`Version 4.1 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
               />
             </SettingsSection>
           </main>
@@ -4576,6 +4775,11 @@ export default function App() {
       {/* Supports : en ajouter, choisir leur couleur */}
       <Overlay open={showSupports} onClose={() => setShowSupports(false)} T={T} kind="sheet">
         {showSupports && <SupportsSheet T={T} start={typeof showSupports === "string" ? showSupports : null} onMenu={setInMenu} collection={collection} franchises={franchises} onSave={saveSupports} onClose={() => setShowSupports(false)} />}
+      </Overlay>
+
+      {/* Jeux « PS4/PS5 » : choisir la console de chacun */}
+      <Overlay open={showSort} onClose={() => setShowSort(false)} T={T} kind="sheet">
+        {showSort && <SortSheet T={T} games={unsorted} onSave={sortGames} onClose={() => setShowSort(false)} />}
       </Overlay>
 
       {/* Quel jeu possédé lancer */}

@@ -2,7 +2,8 @@
 // l'image vient de Wikipédia et reste ensuite sur l'appareil pour marcher hors connexion.
 import { useSyncExternalStore } from "react";
 
-const API = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=330&pilimit=50";
+const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1";
+const API = `${WIKI}&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=330&pilimit=50`;
 const urls = new Map(); // référence -> adresse affichable
 const watchers = new Set();
 
@@ -92,8 +93,8 @@ async function get(url) {
   }
 }
 
-async function pages(params) {
-  const data = await (await get(API + params)).json();
+async function pages(params, api = API) {
+  const data = await (await get(api + params)).json();
   if (data.error) throw new Error(data.error.code);
   return data.query || {};
 }
@@ -257,6 +258,27 @@ export async function findCover(name, words, kind) {
     if (score >= 0.6 && (!best || score > best.score)) best = { ref: r.ref, score };
   }
   return best ? best.ref : null;
+}
+
+// Wikipédia range les jeux par console (« Category:PlayStation 4 games ») : dit sur lesquelles chaque page est sortie
+const SHELVES = { ps3: "PlayStation 3", ps4: "PlayStation 4", ps5: "PlayStation 5", ds: "Nintendo DS", "3ds": "Nintendo 3DS", switch: "Nintendo Switch", "switch 2": "Nintendo Switch 2" };
+export async function findConsoles(titles, ids) {
+  const shelf = new Map(ids.filter((id) => SHELVES[id]).map((id) => [`Category:${SHELVES[id]} games`, id]));
+  const found = new Map(); // titre demandé -> consoles
+  const all = [...new Set(titles)];
+  if (!shelf.size) return found;
+  for (let i = 0; i < all.length; i += 40) {
+    const part = all.slice(i, i + 40);
+    const q = await pages(`&cllimit=500&clcategories=${encodeURIComponent([...shelf.keys()].join("|"))}&titles=${encodeURIComponent(part.join("|"))}`, `${WIKI}&prop=categories`);
+    const moved = new Map([...(q.normalized || []), ...(q.redirects || [])].map((m) => [m.from, m.to]));
+    const byTitle = new Map((q.pages || []).map((p) => [p.title, (p.categories || []).map((c) => shelf.get(c.title)).filter(Boolean)]));
+    for (const asked of part) {
+      let t = asked;
+      for (let n = 0; n < 4 && moved.has(t); n++) t = moved.get(t);
+      found.set(asked, byTitle.get(t) || []);
+    }
+  }
+  return found;
 }
 
 // Image de l'appareil, réduite pour rester légère à synchroniser
