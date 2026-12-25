@@ -236,8 +236,8 @@ export async function loadCovers(refs) {
 }
 
 // --- Recherche ---
-export async function searchCovers(name) {
-  const q = await pages(`&generator=search&gsrlimit=8&gsrsearch=${encodeURIComponent(`${name} video game`)}`);
+export async function searchCovers(name, kind = "video game") {
+  const q = await pages(`&generator=search&gsrlimit=8&gsrsearch=${encodeURIComponent(`${name} ${kind}`)}`);
   return (q.pages || [])
     .filter((p) => p.thumbnail)
     .sort((a, b) => a.index - b.index)
@@ -245,10 +245,10 @@ export async function searchCovers(name) {
 }
 
 // Ne choisit seul que si le titre de la page correspond vraiment au nom du jeu
-export async function findCover(name, words) {
+export async function findCover(name, words, kind) {
   const want = words(name);
   let best = null;
-  for (const r of await searchCovers(name)) {
+  for (const r of await searchCovers(name, kind)) {
     const got = words(r.title.replace(/\([^)]*\)/g, ""));
     const common = want.filter((w) => got.includes(w)).length;
     const numbers = (list) => list.filter((w) => /^\d+$/.test(w) && w !== "1").sort().join();

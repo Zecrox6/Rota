@@ -105,12 +105,15 @@ export function linkAll(franchises, collection, isGame) {
   const index = indexCollection(collection);
   const games = new Map();
   const linked = new Map();
+  const covers = new Map(); // jaquette d'un jeu de licence, reprise de la collection
   for (const f of franchises) {
     for (const g of f.games) {
       if (!isGame(g)) continue;
       const copies = ownedCopies(index, f.name, g.name);
       copies.forEach((c) => linked.set(c.id, [...(linked.get(c.id) || []), { fid: f.id, gid: g.id, status: g.status || "todo" }]));
       const mine = copies.filter((c) => !notOwned(c));
+      const shown = [...mine, ...copies].find((c) => c.cover && c.cover !== "none" && c.cover !== "?");
+      if (shown) covers.set(g.id, shown.cover);
       if (g.own === "no") games.set(g.id, { state: "missing" });
       else if (mine.length) games.set(g.id, { state: "owned", consoles: [...new Set(mine.map((c) => c.console).filter(Boolean))] });
       else if (g.own === "yes") games.set(g.id, { state: "owned", consoles: [] });
@@ -118,7 +121,18 @@ export function linkAll(franchises, collection, isGame) {
     }
   }
   const statuses = new Map(collection.map((c) => [c.id, statusOf(c, linked.get(c.id))]));
-  return { games, linked, statuses };
+  return { games, linked, statuses, covers };
+}
+
+// Nom complet d'un jeu de licence, pour le chercher : « DMC5 » ou « 5 » dans Devil May Cry s'écrit « Devil May Cry 5 »
+export function fullName(licence, name) {
+  const L = searchForms(licence);
+  const G = searchForms(name);
+  if (G.plain.includes(L.plain)) return name;
+  const short = name.match(/^([a-z]{2,5})\s*[-:]?\s*(\d.*)$/i) || name.match(/^([a-z]{2,5})\s+(.+)$/i);
+  if (short && short[1].toLowerCase() === L.initials) return `${licence} ${short[2]}`;
+  const own = new Set(L.plain.split(" ").filter((w) => w.length > 3 && !NEUTRAL.has(w)));
+  return G.plain.split(" ").some((w) => own.has(w)) ? name : `${licence} ${name}`;
 }
 
 // Un seul jeu correspondant : son statut fait foi. Aucun ou plusieurs (compilation) : le statut choisi
