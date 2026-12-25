@@ -2816,6 +2816,15 @@ function ButtonGroup({ options, value, onPick, T, movable, onOrder, onMenu, star
   const rest = desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh;
   const drag = useReorder({ axis: "x", buzz, lift: (key) => (key === value ? {} : { background: desktop ? T.outlineVariant : T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const grab = (key) => (onOrder && movable.includes(key) ? { "data-order": key, onPointerDown: (e) => drag.onDown(e, key) } : null);
+  // Le choix en cours reste visible quand il change ailleurs (un avancement remet « Tous »)
+  useEffect(() => {
+    const on = drag.ref.current && drag.ref.current.querySelector("[aria-pressed=true]");
+    const row = drag.ref.current && drag.ref.current.parentElement;
+    if (!on || !row) return;
+    const [a, b] = [on.getBoundingClientRect(), row.getBoundingClientRect()];
+    const by = a.left < b.left + 16 ? a.left - b.left - 16 : a.right > b.right - 16 ? a.right - b.right + 16 : 0;
+    if (by) row.scrollBy({ left: by, behavior: "smooth" });
+  }, [value]);
   return (
     <div ref={drag.ref} className="flex" style={{ gap: desktop ? 6 : 8, width: "max-content" }}>
       {start}
