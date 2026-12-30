@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useDeferredValue, useContext, createContext, memo, Children } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useDeferredValue, useContext, createContext, memo, startTransition, Children } from "react";
 import { createPortal, flushSync } from "react-dom";
 import {
   Plus,
@@ -1100,7 +1100,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
   const desktop = useContext(Desktop);
   useSupports();
   return (
-    <div data-flip="scale" data-order={grab ? g.id : undefined} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 210px" }}>
+    <div data-flip="scale" data-order={grab ? g.id : undefined} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }}>
       <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
           <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
@@ -1421,6 +1421,39 @@ function useColumns(min = 158, gap = 16) {
   }, [min, gap]);
   return n;
 }
+
+// Longue page : ce qui est à l'écran s'affiche tout de suite, le reste arrive juste après par petits paquets.
+// upTo(y) : combien d'éléments pour remplir la page jusqu'à y. key : la liste repart de zéro quand elle change.
+function useGradual(total, key, upTo, step, startY = 0) {
+  const [saved, setSaved] = useState(() => ({ key, n: upTo(startY + window.innerHeight) }));
+  let now = saved;
+  if (saved.key !== key) {
+    now = { key, n: upTo(window.scrollY + window.innerHeight) };
+    setSaved(now);
+  }
+  const started = useRef(null);
+  useEffect(() => {
+    if (now.n >= total) return;
+    const wait = started.current === key ? 0 : 60; // le temps que la page apparaisse
+    started.current = key;
+    const t = setTimeout(() => startTransition(() => setSaved((was) => (was.key === key ? { key, n: was.n + step } : was))), wait);
+    return () => clearTimeout(t);
+  }, [now.n, key, total, step]);
+  return now.n;
+}
+// Hors de l'écran, une case n'est pas dessinée : on lui donne sa vraie hauteur (jaquette et titre), pour retomber au bon endroit
+function useTileHeight(ref, ...deps) {
+  useLayoutEffect(() => {
+    const tile = ref.current && ref.current.querySelector(".tile");
+    if (tile) ref.current.style.setProperty("--tile", `${Math.round((tile.offsetWidth * 4) / 3) + 40}px`);
+  }, deps);
+}
+// Jaquettes en grille : la hauteur d'une rangée dépend de la largeur
+const tilesUpTo = (desktop, columns) => (y) => {
+  const page = window.innerWidth - (desktop ? 280 : 32);
+  const n = desktop ? columns : Math.max(1, Math.floor((page + 10) / (Math.min(page * 0.3, 150) + 10)));
+  return n * (Math.ceil(y / ((page / n - 16) * 1.33 + 48)) + 1);
+};
 
 // --- Progression : des licences en jaquettes, et une page par licence ---
 // Une case par jeu, dans l'ordre : vert terminé, orange en cours, gris à faire
@@ -1781,7 +1814,8 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
   );
 }
 
-const byName = (a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base", numeric: true });
+const alphabet = new Intl.Collator("fr", { sensitivity: "base", numeric: true }); // bien plus rapide que localeCompare
+const byName = (a, b) => alphabet.compare(a.name, b.name);
 
 // Les trois façons de voir la collection, avec le code gardé sur l'appareil
 const LAYOUTS = [
@@ -1839,7 +1873,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
   const size = one ? 13 : g.name.length * 3.3 <= room ? 11.5 : 10.5;
   const face = Math.round(H * 0.75);
   return (
-    <div data-order={grab ? g.id : undefined} data-spine={g.id} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex" style={{ height: H, perspective: 1100 }}>
+    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex" style={{ height: H, perspective: out ? 1100 : undefined }}>
       <button
         onClick={() => onPick(g.id)}
         onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())}
@@ -1850,6 +1884,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
         style={{
           width: W,
           height: H,
+          contentVisibility: "auto", // hors de l'écran, une tranche ne coûte rien
           borderRadius: open ? "4px 0 0 4px" : 4,
           background: g.want ? "transparent" : tint ? tint.bg : T.surfaceContainerHighest,
           color: g.want || !tint ? T.onSurface : tint.fg,
@@ -1872,8 +1907,9 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
           </span>
         )}
       </button>
-      {out && (
-        <div className="relative shrink-0" style={{ width: shown ? face : 0, transition: `width 320ms ${EASE}` }}>
+      {/* La place est prise d'un coup : ce sont les voisines qui glissent (voir pick dans Shelves) */}
+      {(open || out) && (
+        <div className="relative shrink-0" style={{ width: open ? face : 0 }}>
           <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}` }}>
             <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="block w-full" style={{ height: H }}>
               <Cover cover={g.cover} T={T} radius="0 8px 8px 0" icon={40} />
@@ -1894,7 +1930,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
 });
 
 // Une planche et ses boîtes. Trop longue, elle défile de gauche à droite
-function Plank({ children, T, opened, scrollRef, contained, full }) {
+function Plank({ children, T, opened, scrollRef, contained, full, tall }) {
   const desktop = useContext(Desktop);
   const own = useRef(null);
   const box = scrollRef || own;
@@ -1913,7 +1949,7 @@ function Plank({ children, T, opened, scrollRef, contained, full }) {
   }, [opened]);
   return (
     <div style={{ borderRadius: `${desktop ? SHAPE.macCard : SHAPE.row}px ${desktop ? SHAPE.macCard : SHAPE.row}px 0 0`, background: `linear-gradient(${T.surfaceContainerLow}, ${T.surfaceContainer})` }}>
-      <div ref={box} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, overflowX: contained && opened ? "auto" : undefined, justifyContent: full && !opened ? "space-between" : undefined }}>
+      <div ref={box} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ minHeight: tall ? tall + 18 : undefined, boxSizing: "border-box", gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, overflowX: contained && opened ? "auto" : undefined, justifyContent: full && !opened ? "space-between" : undefined }}>
         {children}
       </div>
       <div style={{ position: "relative", height: 9, borderRadius: "0 0 4px 4px", background: T.surfaceContainerHighest, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.4)" }} />
@@ -1922,7 +1958,7 @@ function Plank({ children, T, opened, scrollRef, contained, full }) {
 }
 
 // Toutes les consoles : une planche par console
-function ConsoleShelf({ name, list, opened, spine, onOrder, onOpen, T }) {
+function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
   const desktop = useContext(Desktop);
   const drag = useReorder({ axis: "x", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
   const down = useRef(null);
@@ -1943,7 +1979,7 @@ function ConsoleShelf({ name, list, opened, spine, onOrder, onOpen, T }) {
       el.removeEventListener("scroll", read);
       watch.disconnect();
     };
-  }, [list.length, opened]);
+  }, [list.length, many, opened]);
   const slide = (way) => drag.ref.current.scrollBy({ left: way * drag.ref.current.clientWidth * 0.8, behavior: "smooth" });
   const look = consoleColor(name);
   return (
@@ -1962,15 +1998,15 @@ function ConsoleShelf({ name, list, opened, spine, onOrder, onOpen, T }) {
           </button>
         ))}
       </div>
-      <Plank T={T} opened={opened} scrollRef={drag.ref}>
-        {list.map(({ g }) => spine(g, grab))}
+      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[0]))}>
+        {list.slice(0, many).map(({ g }) => spine(g, grab))}
       </Plank>
     </section>
   );
 }
 
 // Une seule console : ses jeux remplissent autant de planches qu'il faut
-function FullShelf({ list, opened, spine, onOrder, T }) {
+function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   const desktop = useContext(Desktop);
   const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
   const down = useRef(null);
@@ -2001,9 +2037,10 @@ function FullShelf({ list, opened, spine, onOrder, T }) {
     }
     return out;
   }, [list, width, desktop]);
+  const many = useGradual(rows.length, scope, (y) => Math.ceil(y / 240) + 1, 1, startY);
   return (
     <div ref={drag.ref} className="flex flex-col" style={{ gap: desktop ? 20 : 16 }}>
-      {rows.map((row, i) => (
+      {rows.slice(0, many).map((row, i) => (
         <Plank key={i} T={T} contained full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
           {row.map(({ g }) => spine(g, grab))}
         </Plank>
@@ -2012,10 +2049,11 @@ function FullShelf({ list, opened, spine, onOrder, T }) {
   );
 }
 
-function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen }) {
+function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
   const desktop = useContext(Desktop);
   const [opened, setOpened] = useState(null); // la boîte sortie
-  const pick = useMemo(() => (id) => setOpened((was) => (was === id ? null : id)), []);
+  const root = useRef(null);
+  const pick = useMemo(() => (id) => flip(root.current, () => flushSync(() => setOpened((was) => (was === id ? null : id))), { ms: 320, ease: EASE }), []);
   const spine = (g, grab) => <Spine key={g.id} g={g} status={statuses.get(g.id) || "todo"} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
   // Ce qui reste à acheter va au bout de la planche, tant que l'ordre n'est pas choisi à la main
   const rowed = useMemo(() => (manual ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, manual]);
@@ -2025,17 +2063,26 @@ function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, on
     rowed.forEach((x) => (by.has(x.group) ? by.get(x.group).push(x) : by.set(x.group, [x])));
     return [...by].filter(([, games]) => games.length);
   }, [rowed, groups]);
-  if (single || shelves.length === 1) return <FullShelf list={rowed} opened={opened} spine={spine} onOrder={onOrder} T={T} />;
+  const full = single || shelves.length === 1;
+  const inView = Math.ceil(window.innerWidth / (desktop ? 38 : 42)) + 1; // tranches visibles sur une planche
+  const many = useGradual(full ? 0 : Math.max(...shelves.map(([, games]) => games.length), inView + 1), scope, () => inView, 12);
+  if (full)
+    return (
+      <div ref={root}>
+        <FullShelf list={rowed} opened={opened} spine={spine} onOrder={onOrder} T={T} scope={scope} startY={startY} />
+      </div>
+    );
+  const near = ((startY || 0) + window.innerHeight) / 300; // planches visibles à l'ouverture
   return (
-    <div className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
-      {shelves.map(([name, games]) => (
-        <ConsoleShelf key={name || "?"} name={name} list={games} opened={games.some((x) => x.g.id === opened) ? opened : null} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
+    <div ref={root} className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
+      {shelves.map(([name, games], i) => (
+        <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} list={games} opened={games.some((x) => x.g.id === opened) ? opened : null} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
       ))}
     </div>
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, manual, onAlpha, onOrderGames }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, manual, onAlpha, onOrderGames, startY }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -2083,11 +2130,14 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const toggle = useMemo(() => (g) => toggleRef.current(g), []);
   const matching = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
   const shown = held ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held) : matching;
+  const rowed = layout === "grid" ? tilesUpTo(desktop, columns) : (y) => Math.ceil(y / (desktop ? 46 : 72)) + 1;
+  const many = useGradual(layout === "shelf" ? 0 : shown.length, `${layout} ${active} ${status}`, rowed, desktop ? 24 : 15, startY);
   const statusCounts = STATUSES.map((st) => [st, found.filter((x) => statusOf(x) === st).length]);
   const pickStatus = (st) => setStatus(st === status ? null : st);
   const scope = [active, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
   let prev = "";
   const drag = useReorder({ axis: "grid", buzz, lift: () => ({ contentVisibility: "visible", borderRadius: `${desktop ? SHAPE.macCard : SHAPE.card}px` }), onDrop: (key, to, keys) => onOrderGames(moveKey(keys, key, to)) });
+  useTileHeight(drag.ref, layout, columns, shown.length > 0);
   const down = useRef(null);
   down.current = drag.onDown;
   const hold = useMemo(() => (e, id) => down.current(e, id), []);
@@ -2158,7 +2208,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         </>
       )}
 
-      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px` }}>
+      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px`, willChange: desktop ? undefined : "transform" /* plier un filtre déplace les jeux sans les redessiner */ }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -2209,16 +2259,16 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </p>
         )}
         {layout === "shelf" ? (
-          <Shelves list={shown} groups={groups} manual={manual} single={!!active} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={setFilter} />
+          <Shelves list={shown} groups={groups} manual={manual} single={!!active} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={setFilter} scope={`${active} ${status}`} startY={startY} />
         ) : layout === "grid" ? (
           <div ref={drag.ref} key="grid" className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
-            {shown.map(({ g }) => (
+            {shown.slice(0, many).map(({ g }) => (
               <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />
             ))}
           </div>
         ) : (
         <div ref={drag.ref} key="list" className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
-          {shown.map(({ g, forms }, i) => {
+          {shown.slice(0, many).map(({ g, forms }, i) => {
             const l = letterOf(forms);
             const first = manual ? i === 0 : l !== prev;
             prev = l;
@@ -2461,7 +2511,7 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
   const info = [monthOf(e), showYear && yearOf(e)].filter(Boolean).join(" ");
   const room = status ? 42 : 16;
   return (
-    <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto 210px" }) }}>
+    <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }) }}>
       <button onClick={() => onEdit(e, list)} onContextMenu={(ev) => (desktop ? onMenu(ev, e, list) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
           <span className="block" style={{ opacity: status === "done" ? 0.5 : 1, transition: "opacity 200ms ease" }}>
@@ -2491,7 +2541,7 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
 });
 
 // Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main
-function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings }) {
+function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY }) {
   const desktop = useContext(Desktop);
   const columns = useColumns();
   const thisYear = new Date().getFullYear();
@@ -2507,12 +2557,14 @@ function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled
   const inYear = (y) => entries.filter((e) => yearOf(e) === y);
   const dated = list ? [] : searching ? entries.filter((e) => matchesGame(searchForms(e.name), q)) : inYear(shownYear);
   const shown = list ? list.items : oldest ? dated : [...dated].reverse();
+  const many = useGradual(shown.length, `${list ? list.id : shownYear} ${oldest}`, tilesUpTo(desktop, columns), desktop ? 24 : 15, startY);
   const covers = useMemo(() => new Map(collection.filter((g) => !noCover(g.cover)).map((g) => [keyOf(g.name), g.cover])), [collection]);
   const coverOf = (e) => (noCover(e.cover) ? covers.get(keyOf(e.name)) : e.cover);
   const finished = list ? list.items.filter((x) => statusOf(x) === "done").length : 0;
   const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => (list ? onOrder(list.id, moveKey(keys, key, to)) : onOrderYear(key, moveKey(keys, key, to))) });
   const down = useRef(null);
   down.current = drag.onDown;
+  useTileHeight(drag.ref, list ? list.id : shownYear, columns, shown.length > 0);
   const grab = useMemo(() => (e, id) => down.current(e, id), []);
   const calls = useRef(null);
   calls.current = { onEdit, onMenu, onToggle };
@@ -2595,7 +2647,7 @@ function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled
           </div>
         )}
         <div ref={drag.ref} key={list ? list.id : shownYear} className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
-          {shown.map((e, i) => (
+          {shown.slice(0, many).map((e, i) => (
             <JournalTile key={e.id} e={e} n={list ? i + 1 : rank.get(e.id)} cover={coverOf(e)} showYear={searching} status={list ? statusOf(e) : undefined} list={list ? list.id : undefined} T={T} query={query} onEdit={act.onEdit} onMenu={act.onMenu} onToggle={act.onToggle} grab={searching ? undefined : grab} />
           ))}
         </div>
@@ -4891,7 +4943,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 4.6 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 4.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -4978,6 +5030,7 @@ export default function App() {
             manual={collectionManual}
             onAlpha={() => sortCollection(false)}
             onOrderGames={orderCollection}
+            startY={scrollPos.current.collection}
             unsorted={(collectionFilter ? choicesFor(collectionFilter) : !collectionStatus && !sortSnooze) ? unsorted : NONE}
             onSort={() => setShowSort(true)}
             onSortLater={sortSnooze ? undefined : sortLater}
@@ -5012,6 +5065,7 @@ export default function App() {
       ) : view === "journal" ? (
         <div key="journal" style={{ animation: "homeIn 240ms ease" }}>
           <JournalView
+            startY={scrollPos.current.journal}
             entries={journal}
             lists={lists}
             collection={collection}

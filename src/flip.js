@@ -7,7 +7,7 @@ export function flip(root, change, { ms, ease }) {
   const still = !root || !root.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (still) return change();
   const pick = () => [...root.querySelectorAll("[data-flip]")];
-  const seen = (r) => r.bottom > -80 && r.top < window.innerHeight + 80;
+  const seen = (r) => r.bottom > -80 && r.top < window.innerHeight + 80 && r.right > -80 && r.left < window.innerWidth + 80;
   const before = new Map(pick().map((el) => [el, el.getBoundingClientRect()]));
   change();
   const els = pick().filter((el) => before.has(el));

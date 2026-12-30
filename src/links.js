@@ -1,7 +1,17 @@
 // Lien entre la collection (ce qu'on possède) et les licences (ce qu'on veut finir)
 const ROMAN = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16 };
 
+// Gardé en mémoire : les mêmes noms reviennent à chaque coche et à chaque recherche
+const seenForms = new Map();
 export function searchForms(text) {
+  const known = seenForms.get(text);
+  if (known) return known;
+  if (seenForms.size > 4000) seenForms.clear();
+  const forms = Object.freeze(makeForms(text));
+  seenForms.set(text, forms);
+  return forms;
+}
+function makeForms(text) {
   const plain = String(text)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
