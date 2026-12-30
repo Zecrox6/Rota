@@ -47,6 +47,7 @@ import {
   Trophy,
   SwapVert,
   SortAZ,
+  Shelf,
 } from "./icons.jsx";
 import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, withoutRecent, yearOf } from "./journal.js";
 import { cleanLists, mergeMyLists, withItem, withItems, withList, withListName, withOrder, withoutItem } from "./lists.js";
@@ -57,7 +58,7 @@ import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
 import { PALETTE, categoryMembers, choicesFor, cleanSupports, consoleGroup, findSupport, getSupports, inMenu, menuFamilies, mergeSupports, placesOf, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withApart, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withTogether, withTwoBlues, withoutSupport } from "./supports.js";
 import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
-import { useCover, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
+import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -1782,7 +1783,259 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
 
 const byName = (a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base", numeric: true });
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, grid, onToggleGrid, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, manual, onAlpha, onOrderGames }) {
+// Les trois façons de voir la collection, avec le code gardé sur l'appareil
+const LAYOUTS = [
+  ["grid", "Afficher en grille", "1", LayoutGrid],
+  ["list", "Afficher en liste", "0", List],
+  ["shelf", "Afficher en étagère", "2", Shelf],
+];
+
+// Mac : les trois côte à côte. Téléphone : un bouton qui passe à la suivante
+function LayoutPick({ T, value, onPick }) {
+  const desktop = useContext(Desktop);
+  if (!desktop) {
+    const [id, label, , Icon] = LAYOUTS[(LAYOUTS.findIndex(([x]) => x === value) + 1) % LAYOUTS.length];
+    return (
+      <IconBtn onClick={() => onPick(id)} label={label} T={T}>
+        <Icon size={24} />
+      </IconBtn>
+    );
+  }
+  return (
+    <div role="group" aria-label="Affichage" className="shrink-0 flex" style={{ padding: 2, gap: 2, borderRadius: SHAPE.mac + 2, background: T.surfaceContainer }}>
+      {LAYOUTS.map(([id, label, , Icon]) => (
+        <button key={id} onClick={() => onPick(id)} aria-label={label} title={label} aria-pressed={id === value} className="m3-btn flex items-center justify-center" style={{ width: 34, height: 30, borderRadius: SHAPE.mac, background: id === value ? T.surfaceContainerHighest : "transparent", color: id === value ? T.onSurface : T.onSurfaceVariant }}>
+          <Icon size={20} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// --- Étagère : les jeux rangés sur la tranche, dans une boîte à la taille de leur console ---
+const SPINE_GAP = 4;
+const SHELF_PAD = 14;
+const BOX = { ds: [0.76, 1.12], "3ds": [0.76, 1], switch: [1, 0.85], "switch 2": [1, 0.85], gog: [1.06, 1], pc: [1.06, 1] }; // hauteur, épaisseur (boîte PS5 = 1)
+function boxOf(name, desktop) {
+  const support = findSupport(name || "");
+  const [h, w] = (support && BOX[support.id]) || [1, 1];
+  return [Math.round((desktop ? 270 : 288) * h), Math.round((desktop ? 34 : 38) * w)];
+}
+
+const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, onToggleDone, grab }) {
+  const desktop = useContext(Desktop);
+  useSupports();
+  const [out, shown] = useMountTransition(open, 320);
+  const url = useCover(g.cover);
+  const tint = useTint(g.cover);
+  const [H, W] = boxOf(g.console, desktop);
+  const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
+  const label = g.console || "";
+  const band = label.length > 3 ? 52 : 26;
+  const art = url ? W : 0;
+  const room = H - band - art - 18;
+  // Un titre court tient sur une ligne ; un long passe sur deux, en plus petit
+  const one = g.name.length * 7.1 <= room;
+  const size = one ? 13 : g.name.length * 3.3 <= room ? 11.5 : 10.5;
+  const face = Math.round(H * 0.75);
+  return (
+    <div data-order={grab ? g.id : undefined} data-spine={g.id} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex" style={{ height: H, perspective: 1100 }}>
+      <button
+        onClick={() => onPick(g.id)}
+        onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())}
+        aria-expanded={open}
+        aria-label={`${[g.name, g.console, g.want && "à acheter"].filter(Boolean).join(", ")} : ${lower(STATUS_LABEL[status])}`}
+        title={desktop ? g.name : undefined}
+        className="spine-box relative shrink-0 overflow-hidden text-left"
+        style={{
+          width: W,
+          height: H,
+          borderRadius: open ? "4px 0 0 4px" : 4,
+          background: g.want ? "transparent" : tint ? tint.bg : T.surfaceContainerHighest,
+          color: g.want || !tint ? T.onSurface : tint.fg,
+          boxShadow: g.want ? "none" : "0 2px 6px rgba(0,0,0,0.45)",
+        }}
+      >
+        <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700, opacity: g.want ? 0.75 : 1 }}>
+          <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
+        </span>
+        <span className="absolute flex items-center" style={{ left: W, top: band + 9, width: room, height: W, transform: "rotate(90deg)", transformOrigin: "0 0" }}>
+          <span style={{ fontSize: size, lineHeight: `${Math.round(size * 1.15)}px`, fontWeight: 600, display: "-webkit-box", WebkitLineClamp: one ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
+        </span>
+        {url && <span className="absolute" style={{ left: 0, right: 0, bottom: 0, height: art, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%", opacity: g.want ? 0.6 : 1 }} />}
+        {/* Le relief de la boîte : une arête claire à gauche, l'ombre à droite */}
+        {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />}
+        {g.want && <span className="absolute" style={{ inset: 0, borderRadius: 4, border: `1.5px dashed ${T.outline}` }} />}
+        {status !== "todo" && (
+          <span className="absolute flex items-center justify-center" style={{ left: "50%", bottom: 6, marginLeft: -9, width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: status === "done" ? T.success : status === "playing" ? PLAYING : PAUSED, color: status === "done" ? T.onSuccess : status === "playing" ? ON_PLAYING : ON_PAUSED }}>
+            {status === "paused" ? <Pause size={12} /> : <Check size={13} />}
+          </span>
+        )}
+      </button>
+      {out && (
+        <div className="relative shrink-0" style={{ width: shown ? face : 0, transition: `width 320ms ${EASE}` }}>
+          <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}` }}>
+            <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="block w-full" style={{ height: H }}>
+              <Cover cover={g.cover} T={T} radius="0 8px 8px 0" icon={40} />
+            </button>
+            {(g.want || g.format) && (
+              <span className="absolute" style={{ right: 8, top: 8, pointerEvents: "none" }}>
+                <FormatBadge format={g.want || g.format} T={T} onCover />
+              </span>
+            )}
+            <span className="absolute" style={{ right: 0, bottom: 0 }}>
+              <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} inset={8} />
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+
+// Une planche et ses boîtes. Trop longue, elle défile de gauche à droite
+function Plank({ children, T, opened, scrollRef, contained, full }) {
+  const desktop = useContext(Desktop);
+  const own = useRef(null);
+  const box = scrollRef || own;
+  // La boîte qu'on sort doit se voir en entier
+  useEffect(() => {
+    if (!opened) return;
+    const t = setTimeout(() => {
+      const view = box.current;
+      const el = view && view.querySelector(`[data-spine="${CSS.escape(opened)}"]`);
+      if (!el) return;
+      const [a, b] = [view.getBoundingClientRect(), el.getBoundingClientRect()];
+      const by = b.right > a.right - SHELF_PAD ? Math.min(b.right - a.right + SHELF_PAD, b.left - a.left - SHELF_PAD) : b.left < a.left + SHELF_PAD ? b.left - a.left - SHELF_PAD : 0;
+      if (by) view.scrollBy({ left: by, behavior: "smooth" });
+    }, 330);
+    return () => clearTimeout(t);
+  }, [opened]);
+  return (
+    <div style={{ borderRadius: `${desktop ? SHAPE.macCard : SHAPE.row}px ${desktop ? SHAPE.macCard : SHAPE.row}px 0 0`, background: `linear-gradient(${T.surfaceContainerLow}, ${T.surfaceContainer})` }}>
+      <div ref={box} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, overflowX: contained && opened ? "auto" : undefined, justifyContent: full && !opened ? "space-between" : undefined }}>
+        {children}
+      </div>
+      <div style={{ position: "relative", height: 9, borderRadius: "0 0 4px 4px", background: T.surfaceContainerHighest, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.4)" }} />
+    </div>
+  );
+}
+
+// Toutes les consoles : une planche par console
+function ConsoleShelf({ name, list, opened, spine, onOrder, onOpen, T }) {
+  const desktop = useContext(Desktop);
+  const drag = useReorder({ axis: "x", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
+  const down = useRef(null);
+  down.current = drag.onDown;
+  const grab = useMemo(() => (onOrder ? (e, id) => down.current(e, id) : undefined), [!onOrder]);
+  const [ends, setEnds] = useState([false, false]); // reste-t-il des jeux à gauche, à droite ?
+  useEffect(() => {
+    const el = drag.ref.current;
+    const read = () => {
+      const next = [el.scrollLeft > 4, el.scrollLeft + el.clientWidth < el.scrollWidth - 4];
+      setEnds((was) => (was[0] === next[0] && was[1] === next[1] ? was : next));
+    };
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => {
+      el.removeEventListener("scroll", read);
+      watch.disconnect();
+    };
+  }, [list.length, opened]);
+  const slide = (way) => drag.ref.current.scrollBy({ left: way * drag.ref.current.clientWidth * 0.8, behavior: "smooth" });
+  const look = consoleColor(name);
+  return (
+    <section aria-label={name || "Sans console"}>
+      <div className="flex items-center" style={{ height: desktop ? 34 : 44, gap: 2 }}>
+        <button onClick={() => name && onOpen(name)} disabled={!name} title={desktop && name ? "Voir toute l'étagère" : undefined} className="m3-btn flex items-center min-w-0" style={{ ...BUTTON(desktop), gap: 8, padding: "0 8px", color: T.onSurface }}>
+          {look && <ConsoleDot color={look.bg} size={10} />}
+          <span className="truncate" style={{ fontSize: desktop ? 14 : 16, fontWeight: 600 }}>{name || "Sans console"}</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: T.onSurfaceVariant }}>{list.length}</span>
+          {name && <ChevronRight size={18} color={T.onSurfaceVariant} />}
+        </button>
+        <span className="flex-1" />
+        {desktop && (ends[0] || ends[1]) && [[-1, "Reculer", ends[0]], [1, "Avancer", ends[1]]].map(([way, label, can]) => (
+          <button key={way} onClick={() => slide(way)} disabled={!can} aria-label={`${label} dans ${name || "l'étagère"}`} className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(true), color: T.onSurfaceVariant, opacity: can ? 1 : 0.35 }}>
+            <ChevronRight size={20} style={{ transform: way < 0 ? "scaleX(-1)" : undefined }} />
+          </button>
+        ))}
+      </div>
+      <Plank T={T} opened={opened} scrollRef={drag.ref}>
+        {list.map(({ g }) => spine(g, grab))}
+      </Plank>
+    </section>
+  );
+}
+
+// Une seule console : ses jeux remplissent autant de planches qu'il faut
+function FullShelf({ list, opened, spine, onOrder, T }) {
+  const desktop = useContext(Desktop);
+  const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
+  const down = useRef(null);
+  down.current = drag.onDown;
+  const grab = useMemo(() => (onOrder ? (e, id) => down.current(e, id) : undefined), [!onOrder]);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = drag.ref.current;
+    const read = () => setWidth(el.clientWidth);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const rows = useMemo(() => {
+    const out = [];
+    let left = 0;
+    if (width) {
+      list.forEach((x) => {
+        const w = boxOf(x.g.console, desktop)[1] + SPINE_GAP;
+        if (!out.length || left < w) {
+          out.push([]);
+          left = width - SHELF_PAD * 2 + SPINE_GAP;
+        }
+        out[out.length - 1].push(x);
+        left -= w;
+      });
+    }
+    return out;
+  }, [list, width, desktop]);
+  return (
+    <div ref={drag.ref} className="flex flex-col" style={{ gap: desktop ? 20 : 16 }}>
+      {rows.map((row, i) => (
+        <Plank key={i} T={T} contained full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
+          {row.map(({ g }) => spine(g, grab))}
+        </Plank>
+      ))}
+    </div>
+  );
+}
+
+function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen }) {
+  const desktop = useContext(Desktop);
+  const [opened, setOpened] = useState(null); // la boîte sortie
+  const pick = useMemo(() => (id) => setOpened((was) => (was === id ? null : id)), []);
+  const spine = (g, grab) => <Spine key={g.id} g={g} status={statuses.get(g.id) || "todo"} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
+  // Ce qui reste à acheter va au bout de la planche, tant que l'ordre n'est pas choisi à la main
+  const rowed = useMemo(() => (manual ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, manual]);
+  // Dans l'ordre du menu ; les consoles qu'on y a cachées viennent après
+  const shelves = useMemo(() => {
+    const by = new Map(groups.map(([name]) => [name, []]));
+    rowed.forEach((x) => (by.has(x.group) ? by.get(x.group).push(x) : by.set(x.group, [x])));
+    return [...by].filter(([, games]) => games.length);
+  }, [rowed, groups]);
+  if (single || shelves.length === 1) return <FullShelf list={rowed} opened={opened} spine={spine} onOrder={onOrder} T={T} />;
+  return (
+    <div className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
+      {shelves.map(([name, games]) => (
+        <ConsoleShelf key={name || "?"} name={name} list={games} opened={games.some((x) => x.g.id === opened) ? opened : null} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
+      ))}
+    </div>
+  );
+}
+
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, manual, onAlpha, onOrderGames }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -1865,11 +2118,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
                 <SortAZ size={24} />
               </IconBtn>
             )}
-            {items.length > 0 && (
-              <IconBtn onClick={onToggleGrid} label={grid ? "Afficher en liste" : "Afficher en grille"} T={T}>
-                {grid ? <List size={24} /> : <LayoutGrid size={24} />}
-              </IconBtn>
-            )}
+            {items.length > 0 && <LayoutPick T={T} value={layout} onPick={onLayout} />}
             {!desktop && (
               <IconBtn onClick={onSettings} label="Paramètres" T={T}>
                 <Settings size={24} />
@@ -1909,7 +2158,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         </>
       )}
 
-      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${grid ? 16 : 8}px` }}>
+      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px` }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -1959,7 +2208,9 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             {active === BUY ? "Pas dans tes jeux à acheter." : active && !dq.trim() ? `Aucun jeu ${active} pour l'instant. ${desktop ? `${CMD}N pour en ajouter.` : "Appuie sur + pour en ajouter."}` : <>Tu ne l'as pas{active ? ` sur ${active}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
           </p>
         )}
-        {grid ? (
+        {layout === "shelf" ? (
+          <Shelves list={shown} groups={groups} manual={manual} single={!!active} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={setFilter} />
+        ) : layout === "grid" ? (
           <div ref={drag.ref} key="grid" className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
             {shown.map(({ g }) => (
               <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />
@@ -3079,7 +3330,7 @@ export default function App() {
   const [collectionStatus, setCollectionStatus] = useState(null);
   const [playPicker, setPlayPicker] = useState(false);
   const [collectionSheet, setCollectionSheet] = useState(null);
-  const [collectionGrid, setCollectionGrid] = useState(true);
+  const [collectionLayout, setCollectionLayout] = useState("grid");
   const [showMissing, setShowMissing] = useState(false);
   const [series, setSeries] = useState(null); // licence proposée depuis la collection
   const coverSearch = useRef(false);
@@ -3126,7 +3377,7 @@ export default function App() {
   const sideW = rail ? RAIL_W : SIDEBAR_W;
   const pageRef = useRef(null);
   // La grille de jaquettes coûte cher à recalculer : elle change d'un coup, puis chaque jaquette glisse à sa place
-  const tiles = (view === "collection" && collectionGrid) || view === "home";
+  const tiles = (view === "collection" && collectionLayout === "grid") || view === "home";
   function toggleRail() {
     store.set("rota-rail", rail ? "0" : "1");
     const change = () => flushSync(() => setRail(!rail));
@@ -3619,7 +3870,9 @@ export default function App() {
       try {
         data = JSON.parse(await store.get("rota-collection"));
       } catch (e) {}
-      if ((await store.get("rota-collection-grid")) === "0") setCollectionGrid(false);
+      const saved = await store.get("rota-collection-grid");
+      const shape = LAYOUTS.find(([, , code]) => code === saved);
+      if (shape) setCollectionLayout(shape[0]);
       if ((await store.get("rota-collection-manual")) === "1") setCollectionManual(true);
       if ((await store.get("rota-journal-oldest")) === "1") setJournalOldest(true);
       try {
@@ -4638,7 +4891,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 4.5 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 4.6 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -4697,6 +4950,8 @@ export default function App() {
         .desk button:focus-visible, .desk [role="button"]:focus-visible { outline: 2px solid ${T.primary}; outline-offset: 2px; }
         .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
         .morph:active { transform: scale(0.97); }
+        .spine-box { transition: transform 220ms ${EASE}, background-color 200ms ease; }
+        .desk .spine-box:hover:not([aria-expanded=true]) { transform: translateY(-10px); }
         .tile .cover { transition: transform 360ms ${SPRING}; }
         .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
@@ -4743,12 +4998,15 @@ export default function App() {
             onEdit={editCollectionItem}
             onImport={() => fileInputRef.current && fileInputRef.current.click()}
             onSettings={openSettings}
-            grid={collectionGrid}
+            layout={collectionLayout}
             statuses={links.statuses}
             onAdd={openAddSheet}
             onMenu={openTileMenu}
             onToggleDone={toggleDone}
-            onToggleGrid={() => toggleSetting("rota-collection-grid", !collectionGrid, setCollectionGrid)}
+            onLayout={(id) => {
+              setCollectionLayout(id);
+              store.set("rota-collection-grid", LAYOUTS.find(([x]) => x === id)[2]);
+            }}
           />
         </div>
       ) : view === "journal" ? (

@@ -1,6 +1,6 @@
 // Jaquettes des jeux. La collection ne garde qu'une référence courte (« wiki:Titre de la page ») ;
 // l'image vient de Wikipédia et reste ensuite sur l'appareil pour marcher hors connexion.
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1";
 const API = `${WIKI}&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=330&pilimit=50`;
@@ -297,4 +297,63 @@ export async function coverFromFile(file) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// --- Couleur de la tranche, tirée de la jaquette ---
+const tints = new Map(); // adresse -> { bg, fg }, ou null si l'image ne se laisse pas lire
+let turn = Promise.resolve(); // une image après l'autre, pour ne pas figer l'écran
+const light = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+async function readTint(url) {
+  const img = new Image();
+  if (/^http/.test(url)) img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = 24;
+  c.height = 32;
+  const pen = c.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(img, 0, 0, 24, 32);
+  const px = pen.getImageData(0, 0, 24, 32).data;
+  // La teinte la plus présente, avec une préférence pour les couleurs franches
+  const bins = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    const rgb = [px[i], px[i + 1], px[i + 2]];
+    const key = rgb.map((v) => v >> 6).join();
+    const bin = bins.get(key) || { n: 0, sum: [0, 0, 0] };
+    bin.n++;
+    rgb.forEach((v, k) => (bin.sum[k] += v));
+    bins.set(key, bin);
+  }
+  let best = null;
+  for (const { n, sum } of bins.values()) {
+    const rgb = sum.map((v) => v / n);
+    const score = n * (0.25 + (1.5 * (Math.max(...rgb) - Math.min(...rgb))) / 255);
+    if (!best || score > best.score) best = { score, rgb };
+  }
+  // Ni noir complet, qui se perdrait sur le fond, ni gris moyen, où aucun texte ne se lit
+  let rgb = best.rgb;
+  const l = light(rgb);
+  if (l < 0.14) rgb = rgb.map((v) => v + (0.14 - l) * 255);
+  else if (l > 0.45 && l < 0.62) rgb = rgb.map((v) => (v * 0.45) / l);
+  const fg = light(rgb) > 0.55 ? "#17171A" : "#FFFFFF";
+  return { bg: `rgb(${rgb.map((v) => Math.min(255, Math.round(v))).join(" ")})`, fg };
+}
+
+export function useTint(ref) {
+  const url = useCover(ref);
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (!url || tints.has(url)) return;
+    let here = true;
+    turn = turn.then(async () => {
+      if (!here && !tints.has(url)) return;
+      if (!tints.has(url)) tints.set(url, await readTint(url).catch(() => null));
+      if (here) again((n) => n + 1);
+    });
+    return () => {
+      here = false;
+    };
+  }, [url]);
+  return (url && tints.get(url)) || null;
 }
