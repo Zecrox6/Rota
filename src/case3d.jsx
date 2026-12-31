@@ -7,18 +7,19 @@ import { placesOf } from "./supports.js";
 
 const TURN = "cubic-bezier(0.25,1.12,0.4,1)"; // arrive un rien trop loin, puis se pose
 const OUT = "cubic-bezier(0.2,0.7,0.2,1)";
-const DEEP = 1500; // distance de l'œil
+const DEEP = 2300; // distance de l'œil
 
 // Chaque famille : proportions (largeur et épaisseur pour une hauteur de 1), plastique dehors et dedans, contenu
-const DISC = { w: 0.74, d: 0.1, media: "disc", band: true };
+// Boîte PS4, PS5 et Xbox : 17 × 13,5 × 1,4 cm. Boîte Switch : 17 × 10,5 × 1,1 cm
+const DISC = { w: 0.79, d: 0.082, media: "disc", band: true };
 const CASES = {
   ps5: { ...DISC, shell: "#3B7DE0", tray: ["#174A9A", "#0C2B60"] },
   ps4: { ...DISC, shell: "#2458BE", tray: ["#143C85", "#0A2350"] },
   xbox: { ...DISC, shell: "#3C9A35", tray: ["#1E6A1E", "#0D3A10"] },
   gog: { ...DISC, w: 0.71, band: false, shell: "#2B2C32", tray: ["#2C2D33", "#141519"] },
   pc: { ...DISC, w: 0.71, band: false, shell: "#2B2C32", tray: ["#2C2D33", "#141519"] },
-  switch: { w: 0.64, d: 0.08, media: "card", band: true, shell: "#DCE0E6", tray: ["#EEF0F3", "#C5CAD2"], card: "#2D2E33" },
-  "switch 2": { w: 0.64, d: 0.08, media: "card", band: true, shell: "#D3303A", tray: ["#B9232D", "#6E1017"], card: "#C22630" },
+  switch: { w: 0.615, d: 0.062, art: true, media: "card", band: true, shell: "#DCE0E6", tray: ["#EEF0F3", "#C5CAD2"], card: "#2D2E33" },
+  "switch 2": { w: 0.615, d: 0.062, art: true, media: "card", band: true, shell: "#D3303A", tray: ["#B9232D", "#6E1017"], card: "#C22630" },
   ds: { w: 1.12, d: 0.13, media: "cart", shell: "#1D1E22", tray: ["#303138", "#18191C"], card: "#4A4B53" },
   "3ds": { w: 1.12, d: 0.12, media: "cart", shell: "#E3E6EA", tray: ["#EEF0F2", "#C9CDD4"], card: "#D5D7DB" },
 };
@@ -85,10 +86,11 @@ export function CaseStage({ g, url, tint, look, T, desktop, font, spine, shelf, 
   }, []);
   const [vw, vh] = size;
   const wide = vw >= 700;
-  const angle = wide ? 128 : 107; // ouverture du couvercle
-  const H = Math.round(Math.min((vh - 210) * 0.86, desktop ? 460 : 430, (vw - 32) / (wide ? 1.85 : 1.74) / kind.w));
+  const angle = wide ? 146 : 114; // ouverture du couvercle
+  const H = Math.round(Math.min((vh - 210) * 0.86, desktop ? 460 : 430, (vw - 32) / (wide ? 1.95 : 1.3) / kind.w));
   const W = Math.round(H * kind.w);
   const D = Math.round(H * kind.d);
+  const back = wide ? 1 : Math.min(1, (vw - 26) / (W * 1.76)); // téléphone : ouverte, elle recule pour tenir en entier
   const cy = Math.round((vh - 150) / 2 + (desktop ? 0 : 8));
   const cx = vw / 2;
 
@@ -243,12 +245,13 @@ export function CaseStage({ g, url, tint, look, T, desktop, font, spine, shelf, 
 
   const open = phase === 2;
   const away = phase === 0;
-  const spread = W * (wide ? 0.36 : 0.29); // ouverte, elle prend plus de place à gauche
+  const spread = W * (wide ? 0.42 : 0.35 * back); // ouverte, elle prend plus de place à gauche
   const wall = (dark) => ({ position: "absolute", background: `linear-gradient(${dark ? "180deg" : "90deg"}, ${kind.shell}, ${kind.tray[1]})` });
   const [mw, mh] = disc === "disc" ? [W * 0.86, W * 0.86] : disc === "voucher" ? [W * 0.7, W * 0.46] : disc === "card" ? [W * 0.36, W * 0.5] : [W * 0.34, W * 0.36];
   const [mx, my] = disc === "disc" || disc === "voucher" ? [(W - mw) / 2, (H - mh) / 2] : disc === "card" ? [W * 0.52, H * 0.12] : [W * 0.55, H * 0.13];
   const rise = `${open ? 620 : 240}ms ${open ? TURN : OUT} ${open ? 300 : 0}ms`;
   const ink = tint ? tint.fg : "#fff";
+  const rim = Math.max(3, Math.round(H * 0.011)); // le plastique qui dépasse autour de la jaquette
   const paper = tint ? tint.bg : "#2A2B30";
 
   return createPortal(
@@ -260,7 +263,7 @@ export function CaseStage({ g, url, tint, look, T, desktop, font, spine, shelf, 
       <div style={{ position: "absolute", left: cx - W / 2, top: cy - H / 2, width: W, height: H, pointerEvents: "none" }}>
         {/* Son ombre au sol */}
         <span style={{ position: "absolute", left: -W * 0.2, width: W * 1.4, top: H + 6, height: H * 0.13, background: "radial-gradient(closest-side, rgba(0,0,0,0.75), transparent)", opacity: away ? 0 : 1, transform: open ? `translateX(${spread * 0.4}px) scaleX(1.25)` : "none", transition: `opacity 360ms ease, transform 700ms ${OUT}` }} />
-        <div style={{ ...fill, perspective: DEEP, willChange: "transform", transform: away ? `translate3d(${home.x}px, ${home.y}px, 0) scale(${home.s})` : `translate3d(${open ? spread : 0}px, 0, 0) scale(1)`, transition: `transform ${away ? 440 : open ? 700 : 760}ms ${away ? "cubic-bezier(0.35,0,0.2,1)" : "cubic-bezier(0.22,0.9,0.25,1)"}` }}>
+        <div style={{ ...fill, perspective: DEEP, willChange: "transform", transform: away ? `translate3d(${home.x}px, ${home.y}px, 0) scale(${home.s})` : `translate3d(${open ? spread : 0}px, 0, 0) scale(${open ? back : 1})`, transition: `transform ${away ? 440 : open ? 700 : 760}ms ${away ? "cubic-bezier(0.35,0,0.2,1)" : "cubic-bezier(0.22,0.9,0.25,1)"}` }}>
           <div ref={turn} data-case-box={["shelf", "out", "open"][phase]} style={{ ...fill, transformStyle: "preserve-3d", willChange: "transform" }}>
             {/* Le dos */}
             <div style={{ ...fill, transform: `translateZ(${-D / 2}px) rotateY(180deg)`, backfaceVisibility: "hidden", borderRadius: "8px 3px 3px 8px", overflow: "hidden", background: kind.shell }}>
@@ -299,15 +302,20 @@ export function CaseStage({ g, url, tint, look, T, desktop, font, spine, shelf, 
             {/* Le couvercle : la jaquette dehors, le plastique dedans */}
             <div data-lid={open ? "open" : "shut"} style={{ ...fill, transformStyle: "preserve-3d", transformOrigin: "0 50%", transform: `translateZ(${D / 2}px) rotateY(${open ? -angle : 0}deg)`, transition: `transform ${open ? 860 : 300}ms ${open ? "cubic-bezier(0.3,1.18,0.45,1)" : OUT}` }}>
               <div style={{ ...fill, backfaceVisibility: "hidden", borderRadius: "2px 8px 8px 2px", overflow: "hidden", background: kind.shell }}>
-                <div style={{ position: "absolute", inset: kind.media === "cart" ? 0 : "2px 3px 3px 1px", borderRadius: "1px 6px 6px 1px", overflow: "hidden", display: "flex", flexDirection: "column", background: paper }}>
-                  {kind.band && <div style={{ height: "6.5%", flexShrink: 0, display: "flex", alignItems: "center", padding: "0 5%", background: look.bg, color: look.fg, fontSize: H * 0.034, fontWeight: 700 }}>{g.console}</div>}
+                <div style={{ position: "absolute", inset: kind.media === "cart" ? 0 : `${rim}px ${rim}px ${rim}px 1px`, borderRadius: "1px 7px 7px 1px", overflow: "hidden", display: "flex", flexDirection: "column", background: paper }}>
+                  {kind.band && <div style={{ height: "7%", flexShrink: 0, display: "flex", alignItems: "center", padding: "0 5%", background: look.bg, color: look.fg, fontSize: H * 0.034, fontWeight: 700 }}>{g.console}</div>}
                   {url ? <div style={{ flex: 1, ...art(url, "50% 35%") }} /> : <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 10%", color: ink, fontSize: W * 0.09, lineHeight: 1.2, fontWeight: 700 }}>{g.name}</div>}
                 </div>
                 <div style={{ ...fill, background: "linear-gradient(90deg, rgba(0,0,0,0.35), rgba(255,255,255,0.16) 1.5%, transparent 5%, transparent 96%, rgba(255,255,255,0.14))" }} />
                 <div ref={glare} style={{ ...fill, background: "linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.26) 47%, rgba(255,255,255,0.07) 56%, transparent 70%)" }} />
               </div>
               <div style={{ ...fill, transform: "rotateY(180deg)", backfaceVisibility: "hidden", borderRadius: "8px 2px 2px 8px", overflow: "hidden", background: `linear-gradient(255deg, ${kind.tray[1]}, ${kind.tray[0]} 50%, ${kind.tray[1]})` }}>
-                {url && <div style={{ position: "absolute", inset: "4% 4% 4% 5%", borderRadius: 4, ...art(url, "50% 35%"), opacity: 0.55 }} />}
+                {/* Switch : l'image imprimée au dos de la jaquette. Les autres : le papier, qu'on devine à travers le plastique teinté */}
+                {kind.art && url ? (
+                  <div style={{ position: "absolute", inset: "3% 3% 3% 4%", borderRadius: 4, ...art(url, "50% 35%"), opacity: 0.62 }} />
+                ) : (
+                  <div style={{ position: "absolute", inset: "2.5% 3% 2.5% 4%", borderRadius: 5, background: "linear-gradient(120deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1) 45%, rgba(255,255,255,0.16))", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.1), inset 0 0 40px rgba(0,0,0,0.12)" }} />
+                )}
                 <div style={{ ...fill, background: "linear-gradient(75deg, rgba(255,255,255,0.2), transparent 32%, rgba(0,0,0,0.4))", boxShadow: "inset 0 0 0 2px rgba(255,255,255,0.14)", borderRadius: "inherit" }} />
                 {["22%", "66%"].map((top) => (
                   <span key={top} style={{ position: "absolute", left: "2%", top, width: "9%", height: "10%", borderRadius: "0 40% 40% 0", background: kind.shell, boxShadow: "0 2px 5px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.4)" }} />

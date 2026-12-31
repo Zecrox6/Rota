@@ -2214,12 +2214,12 @@ function LayoutPick({ T, value, onPick }) {
 // --- Étagère : les jeux rangés sur la tranche, dans une boîte à la taille de leur console ---
 const SPINE_GAP = 4;
 const SHELF_PAD = 14;
-const BOX = { ds: [0.74, 1.12], "3ds": [0.74, 1], switch: [1, 0.85], "switch 2": [1, 0.85], gog: [1.06, 1], pc: [1.06, 1] }; // hauteur, épaisseur (boîte PS5 = 1)
+const BOX = { ds: [0.74, 1.12], "3ds": [0.74, 1], switch: [1, 0.76], "switch 2": [1, 0.76], gog: [1.06, 1], pc: [1.06, 1] }; // hauteur, épaisseur (boîte PS5 = 1)
 function boxOf(name, desktop) {
   const support = findSupport(name || "");
   const [h, w] = (support && BOX[support.id]) || (isCart(name) ? BOX["3ds"] : [1, 1]); // « DS/3DS », pas encore rangé, a la même boîte
   const tall = Math.round((desktop ? 270 : 288) * h);
-  return [tall, Math.round((desktop ? 34 : 38) * w), tall];
+  return [tall, Math.round((desktop ? 32 : 36) * w), tall];
 }
 // Les boîtes DS et 3DS : plus larges que hautes
 const isCart = (name) => /^3?DS\b/i.test(name || "");
@@ -2466,7 +2466,7 @@ function Shelves({ list, groups, heads, wantsLast, single, T, statuses, ranks, o
     return [...by].filter(([, games]) => games.length);
   }, [rowed, groups]);
   const full = !heads && (single || shelves.length === 1);
-  const inView = Math.ceil(window.innerWidth / (desktop ? 38 : 42)) + 1; // tranches visibles sur une planche
+  const inView = Math.ceil(window.innerWidth / (desktop ? 28 : 32)) + 1; // tranches visibles sur une planche
   const many = useGradual(full ? 0 : Math.max(...shelves.map(([, games]) => games.length), inView + 1), scope, () => inView, 12);
   if (full)
     return (
