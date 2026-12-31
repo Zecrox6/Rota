@@ -22,6 +22,8 @@ export function useCover(ref) {
   );
 }
 
+export const coverUrl = (ref) => (!ref || ref === "none" ? null : ref.startsWith("data:") ? ref : urls.get(ref) || null);
+
 // --- Images gardées sur l'appareil ---
 let dbPromise = null;
 function db() {

@@ -47,6 +47,7 @@ import {
   Trophy,
   SwapVert,
   Shelf,
+  PhotoWall,
 } from "./icons.jsx";
 import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, withoutRecent, yearOf } from "./journal.js";
 import { cleanLists, mergeMyLists, withItem, withItems, withList, withListName, withOrder, withoutItem } from "./lists.js";
@@ -57,6 +58,7 @@ import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
 import { PALETTE, categoryMembers, choicesFor, cleanSupports, consoleGroup, findSupport, getSupports, inMenu, menuFamilies, mergeSupports, placesOf, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withApart, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withTogether, withTwoBlues, withoutSupport } from "./supports.js";
 import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
+import { FinishFly, NowBackdrop, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
 import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
@@ -70,6 +72,7 @@ const FONT = MAC
 // Grand écran avec souris : barre latérale au lieu de la barre flottante
 const DESKTOP_QUERY = "(min-width: 880px) and (hover: hover) and (pointer: fine)";
 const Desktop = createContext(false);
+const ShelfLook = createContext("plain"); // bois, métal, verre
 const Rail = createContext(false); // à part : replier la barre ne redessine pas toute la page
 function useDesktopLayout() {
   const [on, setOn] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
@@ -101,7 +104,7 @@ const DESKTOP_HELP = [
   ["Clic droit", "Actions sur un jeu ou une licence"],
   [`${CMD}clic`, "Ajouter une console au filtre"],
   ["Glisser", "Ranger jeux, listes, licences et consoles"],
-  ["→", "Autre jeu dans « Je joue à quoi ? »"],
+  ["→", "Trois autres jeux dans « Je joue à quoi ? »"],
   [`${CMD}${MAC ? "↩" : "Entrée"}`, "Valider une liste de jeux collée"],
 ];
 const EASE = "cubic-bezier(0.2,0,0,1)";
@@ -278,6 +281,34 @@ async function exportFile(name, text) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
+}
+
+// Image : partagée depuis le téléphone, enregistrée sur ordinateur
+async function exportImage(name, blob) {
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    if (Capacitor.isNativePlatform()) {
+      const { Filesystem, Directory } = await import("@capacitor/filesystem");
+      const { Share } = await import("@capacitor/share");
+      const data = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(",")[1]);
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      });
+      const res = await Filesystem.writeFile({ path: name, data, directory: Directory.Cache });
+      await Share.share({ files: [res.uri], dialogTitle: "Partager l'image" });
+      return;
+    }
+  } catch (e) {
+    return; // partage fermé
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Geste / bouton retour Android : handler() renvoie true s'il a géré le retour
@@ -1280,6 +1311,7 @@ function StatusTiles({ T, counts, value, onPick, onRandom }) {
 }
 
 // « Je joue à quoi ? » : pioche parmi les jeux possédés et pas terminés
+const PICKS = 3;
 function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   const desktop = useContext(Desktop);
   useSupports();
@@ -1291,47 +1323,60 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   }, [pool]);
   const [group, setGroup] = useState(() => (groups.some(([n]) => n === startGroup) ? startGroup : null));
   const seen = useRef(new Set());
-  const draw = (grp, current) => {
+  // Trois jeux au hasard, sans revoir les mêmes tant qu'il en reste
+  const draw = (grp, before = NONE) => {
     const all = pool.filter((g) => !grp || consoleGroup(g.console) === grp);
-    let left = all.filter((g) => !seen.current.has(g.id));
-    if (!left.length) {
-      // Tout est passé : on recommence, sans retomber sur le même
+    const take = (from, n) => {
+      const list = [...from];
+      const out = [];
+      while (out.length < n && list.length) out.push(...list.splice(Math.floor(Math.random() * list.length), 1));
+      return out;
+    };
+    const out = take(all.filter((g) => !seen.current.has(g.id)), PICKS);
+    if (out.length < PICKS) {
       all.forEach((g) => seen.current.delete(g.id));
-      left = all.length > 1 ? all.filter((g) => g.id !== current) : all;
+      const rest = all.filter((g) => !out.includes(g));
+      const fresh = rest.filter((g) => !before.includes(g.id));
+      out.push(...take(fresh, PICKS - out.length));
+      if (out.length < PICKS) out.push(...take(rest.filter((g) => !out.includes(g)), PICKS - out.length));
     }
-    const g = left[Math.floor(Math.random() * left.length)];
-    if (g) seen.current.add(g.id);
-    return g ? g.id : null;
+    out.forEach((g) => seen.current.add(g.id));
+    return out.map((g) => g.id);
   };
-  const [turn, setTurn] = useState(() => ({ id: draw(group), n: 0 }));
-  const game = pool.find((g) => g.id === turn.id);
+  const [turn, setTurn] = useState(() => ({ ids: draw(group), n: 0 }));
+  const games = turn.ids.map((id) => pool.find((g) => g.id === id)).filter(Boolean);
+  const [choice, setChoice] = useState(null);
+  const game = games.length === 1 ? games[0] : games.find((g) => g.id === choice);
   const size = group ? (groups.find(([n]) => n === group) || [0, 0])[1] : pool.length;
+  const redraw = (grp) => {
+    setChoice(null);
+    setTurn((t) => ({ ids: draw(grp, t.ids), n: t.n + 1 }));
+  };
   const again = () => {
-    if (size < 2) return;
+    if (size <= PICKS) return;
     buzz("light");
-    setTurn((t) => ({ id: draw(group, t.id), n: t.n + 1 }));
+    redraw(group);
   };
   const pickGroup = (v) => {
     setGroup(v);
-    if (!game || (v && consoleGroup(game.console) !== v)) setTurn((t) => ({ id: draw(v, t.id), n: t.n + 1 }));
+    redraw(v);
   };
-  const againRef = useRef(null);
-  againRef.current = again;
+  const keys = useRef(null);
+  keys.current = { again, choose: (i) => games[i] && setChoice(games[i].id) };
   useEffect(() => {
-    if (game && game.cover) loadCovers([game.cover]);
-  }, [game]);
+    loadCovers(games.map((g) => g.cover));
+  }, [turn]);
   useEffect(() => {
     if (!desktop) return;
     const f = (e) => {
-      if (e.key !== "ArrowRight") return;
-      e.preventDefault();
-      againRef.current();
+      if (e.metaKey || e.ctrlKey) return;
+      if (e.key === "ArrowRight") e.preventDefault(), keys.current.again();
+      else if (/^[1-3]$/.test(e.key)) keys.current.choose(Number(e.key) - 1);
     };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   }, [desktop]);
-  const touch = useRef(null);
-  if (!game) {
+  if (!games.length) {
     return (
       <div className="flex flex-col items-center text-center" style={{ gap: 10, padding: desktop ? "16px 24px 4px" : "24px 24px 8px" }}>
         <Sparkles size={desktop ? 32 : 40} color={T.success} />
@@ -1341,79 +1386,55 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
       </div>
     );
   }
-  const playing = statuses.get(game.id) === "playing";
-  const filterRow = groups.length > 1 && (
-    <div className="no-scrollbar overflow-x-auto" style={desktop ? undefined : { margin: "0 -24px", padding: "0 24px" }}>
-      <ButtonGroup T={T} value={group} onPick={pickGroup} options={[[null, "Tous", desktop ? undefined : pool.length], ...groups.map(([name, n]) => [name, name, desktop ? undefined : n, filterColor(name)])]} />
-    </div>
-  );
-  const cover = (
-    <div key={turn.n} style={{ width: desktop ? 168 : "min(56vw, 30vh)", maxWidth: 240, flexShrink: 0, animation: `pickIn ${desktop ? 260 : 460}ms ${desktop ? EASE : SPRING}` }}>
-      <Cover key={game.id} cover={game.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={48} />
-    </div>
-  );
-  const facts = (
-    <span className="inline-flex items-center" style={{ gap: 8 }}>
-      {game.console && <Tag T={T} look={consoleColor(game.console)}>{game.console}</Tag>}
-      {game.format}
-    </span>
-  );
-  const state = playing && <span style={{ color: PLAYING, fontWeight: 600 }}>Déjà en cours</span>;
-  const go = playing ? onClose : () => onPlay(game);
-  if (desktop) {
-    return (
-      <div className="flex flex-col" style={{ gap: 14, padding: "8px 24px 0" }}>
-        <SheetTitle>Je joue à quoi ?</SheetTitle>
-        {filterRow}
-        <div className="flex" style={{ gap: 20 }}>
-          {cover}
-          <div className="flex-1 min-w-0 flex flex-col" style={{ gap: 4, paddingTop: 4 }}>
-            <span aria-live="polite" style={{ fontSize: 19, lineHeight: "25px", fontWeight: 700, overflowWrap: "anywhere" }}>{game.name}</span>
-            <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{facts}</span>
-            {state && <span style={{ fontSize: 13 }}>{state}</span>}
-            {game.note && <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant, marginTop: 6 }}>{game.note}</span>}
-          </div>
+  const playing = game && statuses.get(game.id) === "playing";
+  const go = () => game && (playing ? onClose() : onPlay(game));
+  const big = desktop ? undefined : { ...WIDE(false), flex: "1 1 0", padding: 0 };
+  const others = <Btn T={T} kind={desktop ? "plain" : "tonal"} onClick={again} disabled={size <= PICKS} icon={desktop ? undefined : <Dices size={22} />} style={big}>{desktop ? <>Trois autres <span style={{ opacity: 0.6 }}>→</span></> : "Trois autres"}</Btn>;
+  const play = <Btn T={T} kind="primary" onClick={go} disabled={!game} icon={desktop ? undefined : <Play size={22} />} style={big}>{playing ? "Je continue" : "J'y joue"}</Btn>;
+  return (
+    <div className="flex flex-col" style={{ gap: desktop ? 14 : 16, padding: "8px 24px 0" }}>
+      <SheetTitle>Je joue à quoi ?</SheetTitle>
+      {groups.length > 1 && (
+        <div className="no-scrollbar overflow-x-auto" style={{ margin: "0 -24px", padding: "0 24px" }}>
+          <ButtonGroup T={T} value={group} onPick={pickGroup} options={[[null, "Tous", desktop ? undefined : pool.length], ...groups.map(([name, n]) => [name, name, desktop ? undefined : n, filterColor(name)])]} />
         </div>
-        <div className="flex items-center" style={{ gap: 8, paddingTop: 4 }}>
+      )}
+      <div key={turn.n} role="radiogroup" aria-label="Trois propositions" className="grid" style={{ gridTemplateColumns: `repeat(${PICKS}, minmax(0, 1fr))`, gap: desktop ? 14 : 10 }}>
+        {games.map((g, i) => {
+          const on = game === g;
+          const st = statuses.get(g.id) || "todo";
+          return (
+            <button key={g.id} data-pick role="radio" aria-checked={on} aria-label={[g.name, g.console, st !== "todo" && lower(STATUS_LABEL[st])].filter(Boolean).join(", ")} onClick={() => (on ? go() : (buzz("light"), setChoice(g.id)))} className="flex flex-col text-left min-w-0" style={{ gap: 8, animation: `pickIn ${desktop ? 260 : 420}ms ${desktop ? EASE : SPRING} ${i * 60}ms backwards`, opacity: game && !on ? 0.5 : 1, transition: "opacity 180ms ease" }}>
+              <span className="relative block w-full" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, boxShadow: on ? `0 0 0 3px ${T.primary}` : "none", transition: "box-shadow 160ms ease" }}>
+                <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={36} />
+                {g.console && <Tag T={T} look={consoleColor(g.console)} onCover style={{ position: "absolute", left: 6, bottom: 6, minWidth: 0, maxWidth: "calc(100% - 12px)" }}>{g.console}</Tag>}
+                {st !== "todo" && (
+                  <span style={{ position: "absolute", right: 6, top: 6 }}>
+                    <StatusMark status={st} T={T} size={22} />
+                  </span>
+                )}
+              </span>
+              <span style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 600, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span aria-live="polite" className="truncate" style={{ height: 18, fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
+        {game ? [game.format, playing ? "déjà en cours" : statuses.get(game.id) === "paused" ? "en pause" : null, game.note].filter(Boolean).join(" · ") : "Choisis celui qui te tente."}
+      </span>
+      {desktop ? (
+        <div className="flex items-center" style={{ gap: 8 }}>
           <Btn T={T} onClick={onClose}>Fermer</Btn>
           <span className="flex-1" />
-          <Btn T={T} onClick={again} disabled={size < 2}>
-            Un autre
-            <span style={{ opacity: 0.6 }}>→</span>
-          </Btn>
-          <Btn T={T} kind="primary" autoFocus onClick={go}>{playing ? "Je continue" : "J'y joue"}</Btn>
+          {others}
+          {play}
         </div>
-      </div>
-    );
-  }
-  const big = { ...WIDE(false), flex: "1 1 0", padding: 0 };
-  return (
-    <div className="flex flex-col" style={{ gap: 16, padding: "8px 24px 0" }}>
-      <SheetTitle>Je joue à quoi ?</SheetTitle>
-      {filterRow}
-      <div
-        className="flex flex-col items-center text-center"
-        style={{ gap: 4, padding: "4px 0", touchAction: "pan-y" }}
-        onTouchStart={(e) => (touch.current = [e.touches[0].clientX, e.touches[0].clientY])}
-        onTouchEnd={(e) => {
-          const from = touch.current;
-          touch.current = null;
-          if (!from) return;
-          const dx = e.changedTouches[0].clientX - from[0];
-          if (Math.abs(dx) > 56 && Math.abs(dx) > 1.5 * Math.abs(e.changedTouches[0].clientY - from[1])) again();
-        }}
-      >
-        {cover}
-        <span className="flex items-center justify-center" aria-live="polite" style={{ minHeight: 60, marginTop: 10, fontSize: 22, lineHeight: "28px", fontWeight: 700, overflowWrap: "anywhere" }}>{game.name}</span>
-        <span style={{ fontSize: 14, color: T.onSurfaceVariant }}>
-          {facts}
-          {state && <> · {state}</>}
-        </span>
-      </div>
-      <div className="flex" style={{ gap: 8 }}>
-        <Btn T={T} kind="tonal" onClick={again} disabled={size < 2} icon={<Dices size={22} />} style={big}>Un autre</Btn>
-        <Btn T={T} kind="primary" onClick={go} icon={<Play size={22} />} style={big}>{playing ? "Je continue" : "J'y joue"}</Btn>
-      </div>
+      ) : (
+        <div className="flex" style={{ gap: 8 }}>
+          {others}
+          {play}
+        </div>
+      )}
     </div>
   );
 }
@@ -1884,8 +1905,12 @@ const BOX = { ds: [0.76, 1.12], "3ds": [0.76, 1], switch: [1, 0.85], "switch 2":
 function boxOf(name, desktop) {
   const support = findSupport(name || "");
   const [h, w] = (support && BOX[support.id]) || [1, 1];
-  return [Math.round((desktop ? 270 : 288) * h), Math.round((desktop ? 34 : 38) * w)];
+  const tall = Math.round((desktop ? 270 : 288) * h);
+  if (isCart(name)) return [desktop ? 146 : 156, desktop ? 134 : 144, tall];
+  return [tall, Math.round((desktop ? 34 : 38) * w), tall];
 }
+// Les jeux DS et 3DS sont des cartouches : on les voit de face, avec leur étiquette
+const isCart = (name) => /^3?DS\b/i.test(name || "");
 
 const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, onToggleDone, grab }) {
   const desktop = useContext(Desktop);
@@ -1893,7 +1918,8 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
   const [out, shown] = useMountTransition(open, 320);
   const url = useCover(g.cover);
   const tint = useTint(g.cover);
-  const [H, W] = boxOf(g.console, desktop);
+  const [low, W, H] = boxOf(g.console, desktop); // low : hauteur posée sur la planche ; H : celle de la jaquette sortie
+  const cart = isCart(g.console);
   const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
   const Mark = statusIcon(status);
   const label = g.console || "";
@@ -1905,7 +1931,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
   const size = one ? 13 : g.name.length * 3.3 <= room ? 11.5 : 10.5;
   const face = Math.round(H * 0.75);
   return (
-    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex" style={{ height: H, perspective: out ? 1100 : undefined }}>
+    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex items-end" style={{ height: open || out ? H : low, perspective: out ? 1100 : undefined }}>
       <button
         onClick={() => onPick(g.id)}
         onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())}
@@ -1915,14 +1941,26 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
         className="spine-box relative shrink-0 overflow-hidden text-left"
         style={{
           width: W,
-          height: H,
+          height: low,
           contentVisibility: "auto", // hors de l'écran, une tranche ne coûte rien
-          borderRadius: open ? "4px 0 0 4px" : 4,
-          background: g.want ? "transparent" : tint ? tint.bg : T.surfaceContainerHighest,
+          borderRadius: cart ? "7px 7px 5px 5px" : open ? "4px 0 0 4px" : 4,
+          background: g.want ? "transparent" : cart ? (/^3/.test(g.console) ? "#D5D7DB" : "#3B3C42") : tint ? tint.bg : T.surfaceContainerHighest,
           color: g.want || !tint ? T.onSurface : tint.fg,
           boxShadow: g.want ? "none" : "0 2px 6px rgba(0,0,0,0.45)",
         }}
       >
+        {cart ? (
+          <>
+            {/* Les rainures du haut, puis l'étiquette */}
+            {!g.want && <span className="absolute" style={{ left: "22%", right: "22%", top: 5, height: 7, background: "repeating-linear-gradient(rgba(0,0,0,0.28) 0 1px, transparent 1px 3px)" }} />}
+            <span className="absolute overflow-hidden flex flex-col" style={{ left: 8, right: 8, top: 17, bottom: 9, borderRadius: 4, background: tint ? tint.bg : T.surfaceContainerHighest, color: tint ? tint.fg : T.onSurface, opacity: g.want ? 0.6 : 1, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.25)" }}>
+              <span className="shrink-0 truncate" style={{ height: 16, padding: "0 6px", background: look.bg, color: look.fg, fontSize: 10, lineHeight: "16px", fontWeight: 700 }}>{label}</span>
+              {url ? <span className="flex-1" style={{ backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%" }} /> : <span className="flex-1" style={{ padding: 6, fontSize: 12, lineHeight: "15px", fontWeight: 600, overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>}
+            </span>
+            {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(160deg, rgba(255,255,255,0.22), transparent 40%, rgba(0,0,0,0.2))" }} />}
+          </>
+        ) : (
+          <>
         <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700, opacity: g.want ? 0.75 : 1 }}>
           <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
         </span>
@@ -1933,15 +1971,18 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
         {/* Le relief de la boîte : une arête claire à gauche, l'ombre à droite */}
         {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />}
         {g.want && <span className="absolute" style={{ inset: 0, borderRadius: 4, border: `1.5px dashed ${T.outline}` }} />}
+          </>
+        )}
+        {g.want && <span className="absolute" style={{ inset: 0, borderRadius: cart ? 7 : 4, border: `1.5px dashed ${T.outline}` }} />}
         {status !== "todo" && (
-          <span className="absolute flex items-center justify-center" style={{ left: "50%", bottom: 6, marginLeft: -9, width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
+          <span className="absolute flex items-center justify-center" style={{ ...(cart ? { right: 12, bottom: 13 } : { left: "50%", bottom: 6, marginLeft: -9 }), width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
             <Mark size={status === "paused" ? 12 : 13} />
           </span>
         )}
       </button>
       {/* La place est prise d'un coup : ce sont les voisines qui glissent (voir pick dans Shelves) */}
       {(open || out) && (
-        <div className="relative shrink-0" style={{ width: open ? face : 0 }}>
+        <div className="relative shrink-0" style={{ width: open ? face : 0, height: H }}>
           <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}` }}>
             <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="block w-full" style={{ height: H }}>
               <Cover cover={g.cover} T={T} radius="0 8px 8px 0" icon={40} />
@@ -1965,6 +2006,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
 function Plank({ children, T, opened, scrollRef, contained, full, tall }) {
   const desktop = useContext(Desktop);
   const own = useRef(null);
+  const decor = shelfLook(useContext(ShelfLook), T);
   const box = scrollRef || own;
   // La boîte qu'on sort doit se voir en entier
   useEffect(() => {
@@ -1980,11 +2022,11 @@ function Plank({ children, T, opened, scrollRef, contained, full, tall }) {
     return () => clearTimeout(t);
   }, [opened]);
   return (
-    <div style={{ borderRadius: `${desktop ? SHAPE.macCard : SHAPE.row}px ${desktop ? SHAPE.macCard : SHAPE.row}px 0 0`, background: `linear-gradient(${T.surfaceContainerLow}, ${T.surfaceContainer})` }}>
+    <div style={{ borderRadius: `${desktop ? SHAPE.macCard : SHAPE.row}px ${desktop ? SHAPE.macCard : SHAPE.row}px 0 0`, background: decor.back, boxShadow: decor.ring }}>
       <div ref={box} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ minHeight: tall ? tall + 18 : undefined, boxSizing: "border-box", gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, overflowX: contained && opened ? "auto" : undefined, justifyContent: full && !opened ? "space-between" : undefined }}>
         {children}
       </div>
-      <div style={{ position: "relative", height: 9, borderRadius: "0 0 4px 4px", background: T.surfaceContainerHighest, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.4)" }} />
+      <div style={{ position: "relative", height: 9, borderRadius: "0 0 4px 4px", background: decor.board, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.4)" }} />
     </div>
   );
 }
@@ -2030,7 +2072,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
           </button>
         ))}
       </div>
-      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[0]))}>
+      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[2]))}>
         {list.slice(0, many).map(({ g }) => spine(g, grab))}
       </Plank>
     </section>
@@ -2073,7 +2115,7 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   return (
     <div ref={drag.ref} className="flex flex-col" style={{ gap: desktop ? 20 : 16 }}>
       {rows.slice(0, many).map((row, i) => (
-        <Plank key={i} T={T} contained full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
+        <Plank key={i} T={T} contained tall={Math.max(...row.map((x) => boxOf(x.g.console, desktop)[2]))} full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
           {row.map(({ g }) => spine(g, grab))}
         </Plank>
       ))}
@@ -2586,7 +2628,7 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
 });
 
 // Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main
-function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY }) {
+function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
   const desktop = useContext(Desktop);
   const columns = useColumns();
   const thisYear = new Date().getFullYear();
@@ -2638,6 +2680,11 @@ function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled
         addLabel="Ajouter"
         actions={
           <>
+            {!list && !searching && dated.length > 0 && (
+              <IconBtn onClick={() => onWall(shownYear, dated.map((e) => ({ ...e, cover: coverOf(e) })))} label={`Mur de ${shownYear}`} T={T}>
+                <PhotoWall size={24} />
+              </IconBtn>
+            )}
             {list && (
               <IconBtn onClick={() => onEditList(list)} label="Modifier la liste" T={T}>
                 <Pencil size={22} />
@@ -2697,6 +2744,43 @@ function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled
           ))}
         </div>
       </main>
+    </div>
+  );
+}
+
+// Toutes les jaquettes de l'année en une image
+function WallSheet({ year, items, T, onClose }) {
+  const desktop = useContext(Desktop);
+  const [made, setMade] = useState(null); // { blob, url }
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let here = true;
+    let url = null;
+    const by = new Map();
+    items.forEach((e) => e.console && by.set(consoleGroup(e.console), (by.get(consoleGroup(e.console)) || 0) + 1));
+    const top = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, n]) => `${name} ${n}`);
+    drawWall({ title: String(year), sub: [`${items.length} ${items.length > 1 ? "jeux finis" : "jeu fini"}`, ...top].join("  ·  "), items, font: FONT, colors: ["#3A3F52", "#4A3B4F", "#36493F", "#524536"] })
+      .then((blob) => {
+        if (!here) return;
+        url = URL.createObjectURL(blob);
+        setMade({ blob, url });
+      })
+      .catch(() => here && setFailed(true));
+    return () => {
+      here = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, []);
+  return (
+    <div className="flex flex-col px-6 pt-2" style={{ gap: 14 }}>
+      <SheetTitle style={{ marginBottom: 0 }}>Mur de {year}</SheetTitle>
+      <div className="flex items-center justify-center" style={{ minHeight: 240 }}>
+        {made ? <img src={made.url} alt={`Les ${items.length} jeux finis en ${year}`} style={{ maxWidth: "100%", maxHeight: desktop ? "56vh" : "58vh", borderRadius: desktop ? SHAPE.macCard : SHAPE.card, animation: "popIn 240ms ease" }} /> : <span style={{ fontSize: 14, color: T.onSurfaceVariant }}>{failed ? "L'image n'a pas pu être créée." : "Je rassemble les jaquettes…"}</span>}
+      </div>
+      <div className="flex justify-end" style={{ gap: 8 }}>
+        <Btn T={T} kind={desktop ? "plain" : "tonal"} onClick={onClose} style={desktop ? undefined : { ...WIDE(false), flex: "1 1 0", padding: 0 }}>Fermer</Btn>
+        <Btn T={T} kind="primary" disabled={!made} onClick={() => exportImage(`Rota-${year}.jpg`, made.blob)} style={desktop ? undefined : { ...WIDE(false), flex: "1 1 0", padding: 0 }}>{desktop ? "Enregistrer l'image" : "Partager"}</Btn>
+      </div>
     </div>
   );
 }
@@ -3152,7 +3236,7 @@ function ScreenHeader({ onBack, T, title, sub, scrolled, query, setQuery, placeh
 }
 
 const frosted = (T, on) => ({
-  background: on ? glass(T.surface, 0.72) : T.surface,
+  background: on ? glass(T.surface, 0.72) : "transparent",
   backdropFilter: on ? "blur(24px) saturate(1.4)" : "none",
   WebkitBackdropFilter: on ? "blur(24px) saturate(1.4)" : "none",
 });
@@ -3223,6 +3307,7 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
   const item = ({ key, mark, label, n, on, go, menu, soft }) => (
     <button
       key={key}
+      data-goal={key === "j" ? "journal" : undefined}
       onClick={go}
       onContextMenu={menu}
       aria-current={on && !soft ? "page" : undefined}
@@ -3362,6 +3447,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
           return (
             <button
               key={key}
+              data-goal={key}
               onClick={() => onTab(key)}
               aria-current={on ? "page" : undefined}
               aria-label={label}
@@ -3430,6 +3516,12 @@ export default function App() {
   const [collectionSort, setCollectionSort] = useState("az");
   const [collectionFormat, setCollectionFormat] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [shelfStyle, setShelfStyle] = useState("plain");
+  const [wall, setWall] = useState(null); // { year, items }
+  const [nowBack, setNowBack] = useState(true); // jaquette du jeu en cours en fond
+  const [tooMany, setTooMany] = useState(true); // prévenir à partir de 4 jeux en cours
+  const [nowName, setNowName] = useState(null); // le dernier jeu commencé
+  const [fly, setFly] = useState(null);
   const [collectionStatus, setCollectionStatus] = useState(null);
   const [playPicker, setPlayPicker] = useState(false);
   const [collectionSheet, setCollectionSheet] = useState(null);
@@ -3558,8 +3650,51 @@ export default function App() {
     queueSync();
   }
   // Un jeu passe en « Terminé » : il entre au journal. describe : ce qu'on y écrit
+  // Un geste sur un jeu : la boîte part de la jaquette qu'on vient de toucher
+  const touched = useRef(null);
+  const restoring = useRef(false); // vrai pendant « Annuler »
+  const lastMove = useRef({});
+  const started = useRef(null);
+  useEffect(() => {
+    const f = (e) => {
+      const tile = e.target.closest && e.target.closest(".tile, .spine, [data-order], [data-entry]");
+      const pic = tile && (tile.querySelector(".cover") || tile);
+      touched.current = pic ? { rect: pic.getBoundingClientRect(), at: Date.now() } : null;
+    };
+    window.addEventListener("pointerdown", f, true);
+    return () => window.removeEventListener("pointerdown", f, true);
+  }, []);
+  function celebrateGame(entry) {
+    const near = touched.current && Date.now() - touched.current.at < 2500 ? touched.current.rect : null;
+    const [w, h] = [96, 128];
+    const from = near && near.width ? near : { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h };
+    setFly({ key: uid(), from, cover: entry.pic || entry.cover, color: (consoleColor(entry.console) || { bg: T.primary }).bg });
+  }
+  // moves : les jeux qui viennent de changer d'avancement. Un même geste passe par la licence puis par la collection : on n'en garde qu'un
+  function noticeMoves(moves) {
+    if (restoring.current) return;
+    const only = (st) => {
+      const list = moves.filter(([x]) => x === st);
+      if (list.length !== 1) return null;
+      const id = `${st} ${keyOf(list[0][1].name)}`;
+      if (lastMove.current[id] && Date.now() - lastMove.current[id] < 800) return null;
+      lastMove.current = { ...lastMove.current, [id]: Date.now() };
+      return list[0][1];
+    };
+    const finished = only("done");
+    const begun = only("playing");
+    if (finished) celebrateGame(finished);
+    if (begun) {
+      setNowName(begun.name);
+      store.set("rota-now", begun.name);
+      // Finir un jeu lance parfois le suivant de la licence : ça n'en fait pas un de plus
+      if (!finished) started.current = { owned: collectionRef.current, licences: franchisesRef.current };
+    }
+  }
   function logFinished(before, after, describe) {
     const old = new Map(before.map((g) => [g.id, g]));
+    const moves = after.filter((g) => old.has(g.id) && (old.get(g.id).status || "todo") !== (g.status || "todo")).map((g) => [g.status, { ...describe(g), pic: noCover(g.cover) ? undefined : g.cover }]);
+    noticeMoves(moves);
     let next = journalRef.current;
     for (const g of after) {
       const was = old.get(g.id);
@@ -3749,6 +3884,7 @@ export default function App() {
     if (twin) return toggleDoneRef.current(twin);
     const status = nextOf(x.status || "todo");
     persistLists(withItem(listsRef.current, id, x.id, { status }));
+    if (status === "done") celebrateGame({ cover: noCover(x.cover) ? undefined : x.cover, console: x.console });
     if (status === "done") persistJournal(withEntries(journalRef.current, [{ name: x.name, console: x.console, cover: noCover(x.cover) ? undefined : x.cover, auto: true }], new Date().getFullYear()));
     else if (x.status === "done") persistJournal(withoutRecent(journalRef.current, x.name));
     buzz("light");
@@ -4066,6 +4202,11 @@ export default function App() {
     })();
     (async () => {
       if ((await store.get("rota-haptics")) === "0") setHapticsOn(false);
+      if ((await store.get("rota-now-back")) === "0") setNowBack(false);
+      if ((await store.get("rota-too-many")) === "0") setTooMany(false);
+      setNowName(await store.get("rota-now"));
+      const decor = await store.get("rota-shelf");
+      if (SHELF_LOOKS.some(([k]) => k === decor)) setShelfStyle(decor);
       if ((await store.get("rota-backup-reminder")) === "0") setBackupReminder(false);
     })();
   }, []);
@@ -4138,6 +4279,7 @@ export default function App() {
     if (confirmDelete) return setConfirmDelete(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (showFilters) return setShowFilters(false), true;
+    if (wall) return setWall(null), true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
@@ -4384,7 +4526,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || showFilters || confirmDelete;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || showFilters || wall || confirmDelete;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -4652,7 +4794,9 @@ export default function App() {
   function doUndo() {
     if (!undo) return;
     clearTimeout(undoTimer.current);
+    restoring.current = true;
     undo.restore();
+    restoring.current = false;
     setUndo(null);
     buzz("light");
   }
@@ -4955,6 +5099,28 @@ export default function App() {
     setCollectionFilter([...new Set(moved.filter(there))]);
   }, [collectionGroups, collectionFilter]);
   const unsorted = useMemo(() => collection.filter((g) => choicesFor(g.console)), [collection, supports]);
+  // Les jeux en cours, une seule fois chacun, qu'ils soient dans la collection ou seulement dans une licence
+  const nowPlaying = useMemo(() => {
+    const linked = new Set([...links.linked.values()].flat().map((x) => x.gid));
+    const loose = franchises.flatMap((f) => f.games.filter((g) => g.status === "playing" && normalizeCategory(g.category) === "jeux" && !linked.has(g.id)).map((g) => ({ name: searchName(f, g), cover: licenceCover(f, g) })));
+    const all = [...collection.filter((g) => links.statuses.get(g.id) === "playing"), ...loose];
+    const seen = new Set();
+    return all.filter((g) => !seen.has(keyOf(g.name)) && seen.add(keyOf(g.name)));
+  }, [collection, franchises, links]);
+  const nowCover = useMemo(() => {
+    const shown = nowPlaying.filter((g) => !noCover(g.cover));
+    return (shown.find((g) => nowName && keyOf(g.name) === keyOf(nowName)) || shown[0] || {}).cover;
+  }, [nowPlaying, nowName]);
+  // Un jeu de plus alors qu'il y en a déjà trois en cours
+  useEffect(() => {
+    const was = started.current;
+    started.current = null;
+    if (!was || !tooMany || nowPlaying.length < 4) return;
+    offerUndo(() => {
+      persistCollection(was.owned);
+      persist(was.licences);
+    }, `Ça fait ${nowPlaying.length} jeux en cours`);
+  }, [nowPlaying]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
 
   const playingItems = useMemo(() => {
@@ -5000,7 +5166,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 4.8 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 4.9 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5022,7 +5188,7 @@ export default function App() {
   return (
     <Desktop.Provider value={desktop}>
     <Rail.Provider value={desktop && rail}>
-    <div ref={pageRef} className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? undefined : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop && !tiles ? `margin-left ${FOLD_MS}ms ${EASE}` : undefined }}>
+    <div ref={pageRef} className={`rota-root min-h-screen ${desktop ? "desk" : "w-full"}`} style={{ position: "relative", isolation: "isolate", background: T.surface, color: T.onSurface, fontFamily: FONT, overflowX: desktop ? undefined : "hidden", marginLeft: desktop ? sideW : 0, width: desktop ? "auto" : undefined, transition: desktop && !tiles ? `margin-left ${FOLD_MS}ms ${EASE}` : undefined }}>
       <style>{`
         html, body { background: ${T.surface}; margin: 0; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
         .rota-root { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-font-smoothing: antialiased; }
@@ -5080,8 +5246,20 @@ export default function App() {
         @media (prefers-reduced-motion: reduce) { .rota-root *, .rota-root *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
       `}</style>
 
+      {nowBack && nowCover && view !== "settings" && !page && <NowBackdrop cover={nowCover} strength={desktop ? 0.34 : 0.5} />}
+      {fly && (
+        <FinishFly
+          key={fly.key}
+          {...fly}
+          onDone={(landed) => {
+            setFly(null);
+            if (landed) buzz("light");
+          }}
+        />
+      )}
       {view === "collection" ? (
         <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
+          <ShelfLook.Provider value={shelfStyle}>
           <CollectionView
             onOrder={orderConsoles}
             sort={collectionSort}
@@ -5120,10 +5298,12 @@ export default function App() {
               store.set("rota-collection-grid", LAYOUTS.find(([x]) => x === id)[2]);
             }}
           />
+          </ShelfLook.Provider>
         </div>
       ) : view === "journal" ? (
         <div key="journal" style={{ animation: "homeIn 240ms ease" }}>
           <JournalView
+            onWall={(year, items) => setWall({ year, items })}
             startY={scrollPos.current.journal}
             entries={journal}
             lists={lists}
@@ -5440,7 +5620,12 @@ export default function App() {
               )}
             </SettingsSection>
 
-            <SettingsSection T={T} title="Synchronisation" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="synchro github clé appareil téléphone mac" query={settingsQuery}>
+            <SettingsSection T={T} title="En jouant" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="fond jaquette jeu en cours trop de jeux prévenir quatre" query={settingsQuery}>
+              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Fond du jeu en cours" sub="Sa jaquette, floue, en haut des pages" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
+              <SettingRow T={T} icon={<Gamepad2 size={20} />} title="Trop de jeux en cours" sub="Un message à partir du quatrième" right={<Switch on={tooMany} T={T} />} onClick={() => toggleSetting("rota-too-many", !tooMany, setTooMany)} />
+            </SettingsSection>
+
+            <SettingsSection T={T} title="Synchronisation" place={desktop ? { order: 4, gridColumn: "1 / -1" } : undefined} words="synchro github clé appareil téléphone mac" query={settingsQuery}>
               {syncToken ? (
                 <SettingRow
                   T={T}
@@ -5528,7 +5713,7 @@ export default function App() {
               />
             </SettingsSection>
 
-            <SettingsSection T={T} title={desktop ? "Raccourcis" : "Aide"} place={desktop ? { order: 4, gridColumn: "1 / -1" } : undefined} words="aide raccourcis clavier gestes souris version rota" query={settingsQuery}>
+            <SettingsSection T={T} title={desktop ? "Raccourcis" : "Aide"} place={desktop ? { order: 5, gridColumn: "1 / -1" } : undefined} words="aide raccourcis clavier gestes souris version rota" query={settingsQuery}>
               {desktop ? (
                 <div className="grid" style={{ padding: "14px 20px", gap: "8px 24px", gridTemplateColumns: "repeat(auto-fill, minmax(max(270px, 30%), 1fr))" }}>
                   {DESKTOP_HELP.map(([keys, label]) => (
@@ -5685,6 +5870,10 @@ export default function App() {
             onClose={() => setPlayPicker(false)}
           />
         )}
+      </Overlay>
+
+      <Overlay open={!!wall} onClose={() => setWall(null)} T={T} kind="sheet">
+        {wall && <WallSheet key={wall.year} year={wall.year} items={wall.items} T={T} onClose={() => setWall(null)} />}
       </Overlay>
 
       <ContextMenu menu={menu} onClose={() => setMenu(null)} T={T} />
@@ -5968,6 +6157,22 @@ export default function App() {
           </div>
           <FieldLabel T={T} style={{ marginBottom: 8 }}>Format</FieldLabel>
           <Choices T={T} cols={3} label="Format" value={collectionFormat} onPick={setCollectionFormat} options={[[null, "Tous"], ...FORMATS.map((x) => [x, x])]} />
+          {collectionLayout === "shelf" && (
+            <>
+              <FieldLabel T={T} style={{ margin: "18px 0 8px" }}>Étagère</FieldLabel>
+              <Choices
+                T={T}
+                cols={4}
+                label="Étagère"
+                value={shelfStyle}
+                onPick={(k) => {
+                  setShelfStyle(k);
+                  store.set("rota-shelf", k);
+                }}
+                options={SHELF_LOOKS}
+              />
+            </>
+          )}
           <span style={{ marginTop: 16, fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{desktop ? `Pour voir plusieurs consoles à la fois, clique dessus dans le menu en gardant ${MAC ? "⌘" : "Ctrl"} appuyé.` : "Pour voir plusieurs consoles à la fois, touche-les l'une après l'autre."}</span>
         </div>
       </Overlay>
