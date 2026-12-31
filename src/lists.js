@@ -3,7 +3,7 @@ import { keyOf } from "./journal.js";
 import { mergeLists } from "./sync.js";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
-const STATUSES = ["todo", "playing", "paused", "done"];
+const STATUSES = ["todo", "playing", "paused", "done", "dropped"];
 const text = (v) => String(v || "").trim();
 
 export function cleanLists(data) {

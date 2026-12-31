@@ -46,7 +46,6 @@ import {
   ProgressPie,
   Trophy,
   SwapVert,
-  SortAZ,
   Shelf,
 } from "./icons.jsx";
 import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, withoutRecent, yearOf } from "./journal.js";
@@ -100,6 +99,7 @@ const DESKTOP_HELP = [
   ["← →", "Passer d'une licence à l'autre"],
   ["Échap", "Fermer ce qui est ouvert"],
   ["Clic droit", "Actions sur un jeu ou une licence"],
+  [`${CMD}clic`, "Ajouter une console au filtre"],
   ["Glisser", "Ranger jeux, listes, licences et consoles"],
   ["→", "Autre jeu dans « Je joue à quoi ? »"],
   [`${CMD}${MAC ? "↩" : "Entrée"}`, "Valider une liste de jeux collée"],
@@ -190,8 +190,8 @@ const groupShape = (desktop, first, last) => {
   return `${first ? out : inner}px ${first ? out : inner}px ${last ? out : inner}px ${last ? out : inner}px`;
 };
 const ORDER = ["todo", "playing", "done"]; // le tour que fait la coche
-const STATUSES = ["todo", "playing", "paused", "done"];
-const STATUS_LABEL = { todo: "À faire", playing: "En cours", paused: "En pause", done: "Terminé" };
+const STATUSES = ["todo", "playing", "paused", "done", "dropped"];
+const STATUS_LABEL = { todo: "À faire", playing: "En cours", paused: "En pause", done: "Terminé", dropped: "Abandonné" };
 
 const CATEGORIES = [
   { key: "jeux", label: "Jeux", Icon: Gamepad2 },
@@ -336,7 +336,7 @@ function nextStep(games) {
 function followUpOf(games, currentId) {
   const flat = flatten(games);
   const idx = flat.findIndex((g) => g.id === currentId);
-  for (let i = idx + 1; i < flat.length; i++) if (flat[i].status !== "done" && flat[i].status !== "paused") return flat[i];
+  for (let i = idx + 1; i < flat.length; i++) if (flat[i].status === "todo" || flat[i].status === "playing") return flat[i];
   return null;
 }
 
@@ -387,7 +387,11 @@ const BUY_FG = "#5E1133";
 const lower = (format) => format.toLowerCase();
 // Un filtre porte la couleur de sa console, ou le rose des jeux à acheter
 const filterColor = (name) => (name === BUY ? { bg: BUY_BG, fg: BUY_FG } : consoleColor(name));
-const inFilter = (g, filter) => !filter || (filter === BUY ? !!g.want : consoleGroup(g.console) === filter);
+// Filtre : une liste de consoles et, à part, « À acheter ». « À acheter » + PS4 + Switch : les jeux à acheter sur l'une ou l'autre
+const consolesOf = (filter) => filter.filter((x) => x !== BUY);
+const inFilter = (g, filter) => (!filter.includes(BUY) || !!g.want) && (!consolesOf(filter).length || filter.includes(consoleGroup(g.console)));
+const flipIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+const formatOf = (g) => g.want || g.format;
 
 // Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
 function ownLabel(link) {
@@ -447,7 +451,7 @@ function mergeCollection(current, incoming, byHand) {
       continue;
     }
     note(g);
-    added.push({ ...g, id: uid() });
+    added.push({ ...g, id: uid(), at: Number(g.at) || Date.now() });
   }
   let fixed = 0;
   let marked = 0;
@@ -812,7 +816,8 @@ function ConsoleDot({ color, size = 8 }) {
 
 // Choix dans un volet : des cases toutes de la même taille, en grille. value : une clé, ou un tableau si plusieurs sont possibles.
 // options : [clé, nom, couleurs]. inline : sur une ligne, à côté d'un nom
-function Choices({ options, value, onPick, T, rest, inline, label }) {
+// cols : nombre de colonnes fixe, quand tous les noms doivent tenir en entier
+function Choices({ options, value, onPick, T, rest, inline, label, cols }) {
   const desktop = useContext(Desktop);
   const many = Array.isArray(value);
   return (
@@ -820,7 +825,7 @@ function Choices({ options, value, onPick, T, rest, inline, label }) {
       role="group"
       aria-label={label}
       className={inline ? "flex shrink-0" : "grid"}
-      style={{ gap: 6, gridTemplateColumns: inline ? undefined : `repeat(auto-fill, minmax(${desktop ? 80 : 84}px, 1fr))` }}
+      style={{ gap: 6, gridTemplateColumns: inline ? undefined : cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(auto-fill, minmax(${desktop ? 80 : 84}px, 1fr))` }}
     >
       {options.map(([key, name, look]) => {
         const on = many ? value.includes(key) : value === key;
@@ -834,7 +839,7 @@ function Choices({ options, value, onPick, T, rest, inline, label }) {
             style={{
               ...BUTTON(desktop),
               width: inline ? (desktop ? 66 : 74) : undefined,
-              gridColumn: !inline && name.length > 11 ? "span 2" : undefined,
+              gridColumn: !inline && !cols && name.length > 11 ? "span 2" : undefined,
               gap: 6,
               padding: "0 6px",
               background: on ? (look ? look.bg : T.primary) : rest || (desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh),
@@ -1019,11 +1024,15 @@ const PLAYING = "#FFB35C";
 const ON_PLAYING = "#452700";
 const PAUSED = "#8AB4F8";
 const ON_PAUSED = "#062E6F";
-const nextOf = (status) => (status === "paused" ? "playing" : ORDER[(ORDER.indexOf(status) + 1) % ORDER.length]);
+const DROPPED = "#F28B82";
+const ON_DROPPED = "#5C1410";
+const statusLook = (T) => ({ todo: ["#6A6870", "#FFFFFF"], playing: [PLAYING, ON_PLAYING], paused: [PAUSED, ON_PAUSED], done: [T.success, T.onSuccess], dropped: [DROPPED, ON_DROPPED] });
+const statusIcon = (status) => (status === "paused" ? Pause : status === "dropped" ? X : Check);
+const nextOf = (status) => (status === "paused" || status === "dropped" ? "playing" : ORDER[(ORDER.indexOf(status) + 1) % ORDER.length]);
 // La même coche en petit, pour les filtres
 function StatusMark({ status, T, size = 18, color }) {
-  const [bg, fg] = { todo: ["#6A6870", "#FFFFFF"], playing: [PLAYING, ON_PLAYING], paused: [PAUSED, ON_PAUSED], done: [T.success, T.onSuccess] }[status];
-  const Icon = status === "paused" ? Pause : Check;
+  const [bg, fg] = statusLook(T)[status];
+  const Icon = statusIcon(status);
   return (
     <span className="shrink-0 flex items-center justify-center" style={{ width: size, height: size, borderRadius: size, background: color ? "transparent" : bg, color: color || fg }}>
       <Icon size={Math.round(size * (color ? 1.05 : 0.74))} />
@@ -1033,8 +1042,8 @@ function StatusMark({ status, T, size = 18, color }) {
 function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
   const desktop = useContext(Desktop);
   const done = status === "done";
-  const playing = status === "playing";
-  const paused = status === "paused";
+  const [bg, fg] = statusLook(T)[status];
+  const Icon = statusIcon(status);
   const label = STATUS_LABEL[status];
   const next = nextOf(status);
   const size = 24;
@@ -1046,7 +1055,7 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
         onToggle(g);
       }}
       role="checkbox"
-      aria-checked={playing || paused ? "mixed" : done}
+      aria-checked={status !== "todo" && !done ? "mixed" : done}
       aria-label={`${g.name} : ${label.toLowerCase()}`}
       title={desktop ? `${label} · un clic : ${lower(STATUS_LABEL[next])}` : undefined}
       className="done-check shrink-0 flex items-end justify-end"
@@ -1058,13 +1067,13 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
           width: size,
           height: size,
           borderRadius: size,
-          background: done ? T.success : playing ? PLAYING : paused ? PAUSED : inset ? "rgba(66,66,72,0.88)" : T.surfaceContainerHighest,
-          color: done ? T.onSuccess : playing ? ON_PLAYING : paused ? ON_PAUSED : inset ? "#C2C2C8" : "#A3A3AA",
+          background: status !== "todo" ? bg : inset ? "rgba(66,66,72,0.88)" : T.surfaceContainerHighest,
+          color: status !== "todo" ? fg : inset ? "#C2C2C8" : "#A3A3AA",
           boxShadow: inset ? "0 1px 5px rgba(0,0,0,0.45)" : "none",
           transition: `background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}`,
         }}
       >
-        {paused ? <Pause size={16} /> : <Check size={17} />}
+        <Icon size={status === "paused" ? 16 : 17} />
       </span>
     </button>
   );
@@ -1245,10 +1254,10 @@ const letterOf = (forms) => (/^[a-z]/.test(forms.plain) ? forms.plain[0].toUpper
 
 // Téléphone : les trois statuts (compteur et filtre à la fois), et le tirage au sort
 function StatusTiles({ T, counts, value, onPick, onRandom }) {
-  const look = { todo: ["#DAD7DE", "#1D1B20"], playing: [PLAYING, ON_PLAYING], paused: [PAUSED, ON_PAUSED], done: [T.success, T.onSuccess] };
+  const look = { ...statusLook(T), todo: ["#DAD7DE", "#1D1B20"] };
   const base = { height: 56, gap: 1, fontSize: 12, lineHeight: "16px", fontWeight: 600 };
   return (
-    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6, padding: "0 16px 14px" }}>
+    <div className="mx-auto w-full max-w-5xl grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, padding: "0 16px 14px" }}>
       {counts.map(([st, n]) => {
         const on = st === value;
         const [bg, fg] = look[st];
@@ -1274,7 +1283,7 @@ function StatusTiles({ T, counts, value, onPick, onRandom }) {
 function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   const desktop = useContext(Desktop);
   useSupports();
-  const pool = useMemo(() => items.filter((g) => statuses.get(g.id) !== "done"), [items, statuses]);
+  const pool = useMemo(() => items.filter((g) => !["done", "dropped"].includes(statuses.get(g.id))), [items, statuses]);
   const groups = useMemo(() => {
     const count = new Map();
     pool.forEach((g) => count.set(consoleGroup(g.console), (count.get(consoleGroup(g.console)) || 0) + 1));
@@ -1458,9 +1467,9 @@ const tilesUpTo = (desktop, columns) => (y) => {
 // --- Progression : des licences en jaquettes, et une page par licence ---
 // Une case par jeu, dans l'ordre : vert terminé, orange en cours, gris à faire
 function SegBar({ games, T, height = 4 }) {
-  const color = { done: T.success, playing: PLAYING, paused: PAUSED, todo: "rgba(255,255,255,0.22)" };
+  const color = { done: T.success, playing: PLAYING, paused: PAUSED, dropped: DROPPED, todo: "rgba(255,255,255,0.22)" };
   const n = (st) => games.filter((g) => g.status === st).length;
-  const parts = games.length > 24 ? [["done", n("done")], ["playing", n("playing")], ["paused", n("paused")], ["todo", n("todo")]].filter(([, k]) => k) : games.map((g) => [g.status, 1]);
+  const parts = games.length > 24 ? [["done", n("done")], ["playing", n("playing")], ["paused", n("paused")], ["dropped", n("dropped")], ["todo", n("todo")]].filter(([, k]) => k) : games.map((g) => [g.status, 1]);
   return (
     <span aria-hidden="true" className="flex w-full" style={{ gap: 3, height }}>
       {parts.map(([st, k], i) => (
@@ -1557,7 +1566,7 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
           </span>
           <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: 12, lineHeight: "18px", color: full ? T.success : T.onSurfaceVariant }}>
             {now && now.status === "playing" && !hit && <span className="shrink-0" style={{ width: 7, height: 7, borderRadius: 4, background: PLAYING }} />}
-            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "playing" ? now.name : now.status === "paused" ? `En pause : ${now.name}` : `Ensuite : ${now.name}`) : full ? "Terminée" : "Vide pour l'instant"}</span>
+            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "playing" ? now.name : now.status === "paused" ? `En pause : ${now.name}` : `Ensuite : ${now.name}`) : full ? "Terminée" : total ? "Le reste est abandonné" : "Vide pour l'instant"}</span>
           </span>
         </span>
       </button>
@@ -1707,6 +1716,7 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
   const flat = flatten(f.games);
   const count = (st) => flat.filter((g) => g.status === st).length;
   const done = count("done");
+  const gaveUp = count("dropped");
   const now = nextStep(f.games);
   const follow = now && followUpOf(f.games, now.id);
   const last = flat[flat.length - 1];
@@ -1729,13 +1739,13 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
               <Cover cover={covers.get(show.id)} T={T} radius={desktop ? 10 : 14} tint={lc} Icon={catIcon(show.category)} />
             </span>
             <div className="flex flex-col flex-1 min-w-0 items-start">
-              <span className="flex items-center" style={{ gap: 6, fontSize: 13, lineHeight: "18px", fontWeight: 600, color: now ? (playing ? PLAYING : paused ? PAUSED : muted) : T.success }}>
-                <StatusMark status={now ? now.status : "done"} T={T} size={16} />
-                {now ? (playing ? "En cours" : paused ? "En pause" : done ? "À suivre" : "Pour commencer") : "Licence terminée"}
+              <span className="flex items-center" style={{ gap: 6, fontSize: 13, lineHeight: "18px", fontWeight: 600, color: now ? (playing ? PLAYING : paused ? PAUSED : muted) : gaveUp ? DROPPED : T.success }}>
+                <StatusMark status={now ? now.status : gaveUp ? "dropped" : "done"} T={T} size={16} />
+                {now ? (playing ? "En cours" : paused ? "En pause" : done ? "À suivre" : "Pour commencer") : gaveUp ? "Rien à suivre" : "Licence terminée"}
               </span>
               <span style={{ marginTop: 6, fontSize: desktop ? 24 : 19, lineHeight: desktop ? "30px" : "24px", fontWeight: 700, letterSpacing: "-0.2px", overflowWrap: "anywhere" }}>{now ? now.name : f.name}</span>
               <span style={{ marginTop: 4, fontSize: 13, lineHeight: "18px", color: muted }}>
-                {now ? (follow ? `Ensuite : ${follow.name}` : waiting ? "Il restera ceux en pause" : "C'est le dernier de la licence") : `${flat.length} sur ${flat.length}, bravo !`}
+                {now ? (follow ? `Ensuite : ${follow.name}` : waiting ? "Il restera ceux en pause" : "C'est le dernier de la licence") : gaveUp ? `${gaveUp > 1 ? `${gaveUp} abandonnés` : "1 abandonné"}, plus rien à faire ici` : `${flat.length} sur ${flat.length}, bravo !`}
               </span>
               {now && own.get(now.id) === "missing" && (
                 <span className="flex items-center" style={{ marginTop: 6, gap: 6, fontSize: 13, lineHeight: "18px", color: BUY_BG }}>
@@ -1815,6 +1825,27 @@ function LicencePage({ f, coversKey, ownKey, T, query, compact, hideCompleted, c
 }
 
 const alphabet = new Intl.Collator("fr", { sensitivity: "base", numeric: true }); // bien plus rapide que localeCompare
+// Façons de trier la collection
+const SORTS = [
+  ["az", "De A à Z"],
+  ["za", "De Z à A"],
+  ["console", "Par console"],
+  ["status", "Avancement"],
+  ["recent", "Ajout récent"],
+  ["manual", "Mon ordre"],
+];
+const STATUS_ORDER = ["playing", "paused", "todo", "done", "dropped"];
+function arrange(items, sort, statuses) {
+  if (sort === "manual") return items;
+  const list = [...items].sort(byName);
+  if (sort === "za") return list.reverse();
+  const rank = {
+    console: (g) => groupRank(consoleGroup(g.console)),
+    status: (g) => STATUS_ORDER.indexOf(statuses.get(g.id) || "todo"),
+    recent: (g) => -(g.at || 0),
+  }[sort];
+  return rank ? list.sort((a, b) => rank(a) - rank(b)) : list;
+}
 const byName = (a, b) => alphabet.compare(a.name, b.name);
 
 // Les trois façons de voir la collection, avec le code gardé sur l'appareil
@@ -1864,6 +1895,7 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
   const tint = useTint(g.cover);
   const [H, W] = boxOf(g.console, desktop);
   const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
+  const Mark = statusIcon(status);
   const label = g.console || "";
   const band = label.length > 3 ? 52 : 26;
   const art = url ? W : 0;
@@ -1902,8 +1934,8 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
         {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />}
         {g.want && <span className="absolute" style={{ inset: 0, borderRadius: 4, border: `1.5px dashed ${T.outline}` }} />}
         {status !== "todo" && (
-          <span className="absolute flex items-center justify-center" style={{ left: "50%", bottom: 6, marginLeft: -9, width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: status === "done" ? T.success : status === "playing" ? PLAYING : PAUSED, color: status === "done" ? T.onSuccess : status === "playing" ? ON_PLAYING : ON_PAUSED }}>
-            {status === "paused" ? <Pause size={12} /> : <Check size={13} />}
+          <span className="absolute flex items-center justify-center" style={{ left: "50%", bottom: 6, marginLeft: -9, width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
+            <Mark size={status === "paused" ? 12 : 13} />
           </span>
         )}
       </button>
@@ -2049,14 +2081,14 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   );
 }
 
-function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
+function Shelves({ list, groups, wantsLast, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
   const desktop = useContext(Desktop);
   const [opened, setOpened] = useState(null); // la boîte sortie
   const root = useRef(null);
   const pick = useMemo(() => (id) => flip(root.current, () => flushSync(() => setOpened((was) => (was === id ? null : id))), { ms: 320, ease: EASE }), []);
   const spine = (g, grab) => <Spine key={g.id} g={g} status={statuses.get(g.id) || "todo"} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
-  // Ce qui reste à acheter va au bout de la planche, tant que l'ordre n'est pas choisi à la main
-  const rowed = useMemo(() => (manual ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, manual]);
+  // Ce qui reste à acheter va au bout de la planche, dans l'ordre de A à Z
+  const rowed = useMemo(() => (!wantsLast ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, wantsLast]);
   // Dans l'ordre du menu ; les consoles qu'on y a cachées viennent après
   const shelves = useMemo(() => {
     const by = new Map(groups.map(([name]) => [name, []]));
@@ -2082,7 +2114,7 @@ function Shelves({ list, groups, manual, single, T, statuses, onEdit, onMenu, on
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, manual, onAlpha, onOrderGames, startY }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, sort, format, setFormat, onFilters, onOrderGames, startY }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -2092,32 +2124,35 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const dq = useDeferredValue(query);
   const sorted = useMemo(
     () =>
-      (manual ? items : [...items].sort(byName))
+      arrange(items, sort, statuses)
         .map((g) => ({ g, forms: searchForms(g.name), group: consoleGroup(g.console) })),
-    [items, supports, manual]
+    [items, supports, sort, sort === "status" && statuses]
   );
   const found = useMemo(() => {
     const q = searchForms(dq);
-    return sorted.filter((x) => matchesGame(x.forms, q));
-  }, [sorted, dq]);
+    return sorted.filter((x) => matchesGame(x.forms, q) && (!format || formatOf(x.g) === format));
+  }, [sorted, dq, format]);
   const statusOf = (x) => statuses.get(x.g.id) || "todo";
-  // Chaque filtre compte en tenant compte de l'autre
+  const hasBuy = items.some((g) => g.want);
+  const buying = hasBuy && filter.includes(BUY);
+  // Chaque filtre compte en tenant compte des autres
   const groups = useMemo(() => {
     const count = new Map();
     sorted.forEach((x) => count.set(x.group, 0));
-    found.forEach((x) => (!status || statusOf(x) === status) && count.set(x.group, count.get(x.group) + 1));
+    found.forEach((x) => (!status || statusOf(x) === status) && (!buying || x.g.want) && count.set(x.group, count.get(x.group) + 1));
     return menuFamilies(count, consoleGroup);
-  }, [sorted, found, status, statuses, supports]);
+  }, [sorted, found, status, statuses, supports, buying]);
   const total = status ? found.filter((x) => statusOf(x) === status).length : found.length; // y compris les consoles cachées
-  const hasBuy = items.some((g) => g.want);
-  const buyCount = found.filter((x) => x.g.want && (!status || statusOf(x) === status)).length;
-  const active = (filter === BUY && hasBuy) || groups.some(([n]) => n === filter) ? filter : null;
-  const inGroup = active ? found.filter((x) => inFilter(x.g, active)) : found;
+  const active = useMemo(() => filter.filter((x) => (x === BUY ? hasBuy : groups.some(([n]) => n === x))), [filter, hasBuy, groups]);
+  const consoles = consolesOf(active);
+  const buyCount = found.filter((x) => x.g.want && (!consoles.length || consoles.includes(x.group)) && (!status || statusOf(x) === status)).length;
+  const inGroup = active.length ? found.filter((x) => inFilter(x.g, active)) : found;
+  const where = [buying && BUY, consoles.join(" + ")].filter(Boolean).join(" · ");
   // Un jeu qu'on vient de cocher reste un instant à l'écran, le temps d'appuyer encore
   const [held, setHeld] = useState(null);
   const holdTimer = useRef(0);
   useEffect(() => () => clearTimeout(holdTimer.current), []);
-  useEffect(() => setHeld(null), [status, filter]);
+  useEffect(() => setHeld(null), [status, filter, format]);
   const toggleRef = useRef(null);
   toggleRef.current = (g) => {
     clearTimeout(holdTimer.current);
@@ -2131,10 +2166,12 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const matching = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
   const shown = held ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held) : matching;
   const rowed = layout === "grid" ? tilesUpTo(desktop, columns) : (y) => Math.ceil(y / (desktop ? 46 : 72)) + 1;
-  const many = useGradual(layout === "shelf" ? 0 : shown.length, `${layout} ${active} ${status}`, rowed, desktop ? 24 : 15, startY);
+  const many = useGradual(layout === "shelf" ? 0 : shown.length, `${layout} ${active} ${status} ${format} ${sort}`, rowed, desktop ? 24 : 15, startY);
   const statusCounts = STATUSES.map((st) => [st, found.filter((x) => statusOf(x) === st).length]);
   const pickStatus = (st) => setStatus(st === status ? null : st);
-  const scope = [active, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
+  const scope = [where, format, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
+  const lettered = sort === "az" || sort === "za";
+  const pills = [[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])];
   let prev = "";
   const drag = useReorder({ axis: "grid", buzz, lift: () => ({ contentVisibility: "visible", borderRadius: `${desktop ? SHAPE.macCard : SHAPE.card}px` }), onDrop: (key, to, keys) => onOrderGames(moveKey(keys, key, to)) });
   useTileHeight(drag.ref, layout, columns, shown.length > 0);
@@ -2163,9 +2200,9 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
                 <Upload size={24} />
               </IconBtn>
             )}
-            {manual && items.length > 1 && (
-              <IconBtn onClick={onAlpha} label="Remettre de A à Z" T={T}>
-                <SortAZ size={24} />
+            {items.length > 1 && (
+              <IconBtn onClick={onFilters} label="Trier et filtrer" T={T}>
+                <SlidersHorizontal size={24} color={sort !== "az" || format ? T.primary : undefined} />
               </IconBtn>
             )}
             {items.length > 0 && <LayoutPick T={T} value={layout} onPick={onLayout} />}
@@ -2177,15 +2214,15 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
           </>
         }
       >
-        {items.length > 0 && !desktop && <FilterHead T={T} Icon={Gamepad2} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={active} />}
+        {items.length > 0 && !desktop && <FilterHead T={T} Icon={Gamepad2} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={where} />}
         {items.length > 0 && (
           <Collapse open={desktop || consolesOpen} ms={FOLD_MS}>
           <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12, animation: desktop ? `homeIn ${FOLD_MS}ms ease` : undefined }}>
             <ButtonGroup
               T={T}
               value={active}
-              onPick={(v) => setFilter(v === active ? null : v)}
-              options={[[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])]}
+              onPick={(v) => setFilter(v === null ? [] : flipIn(active, v))}
+              options={pills}
               movable={groups.map(([name]) => name).filter((name) => !choicesFor(name))}
               onOrder={onOrder}
             />
@@ -2219,16 +2256,24 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             </Btn>
           </div>
         )}
-        {desktop && (active || status) && (
-          <div className="flex items-center" style={{ gap: 6, marginBottom: 16 }}>
-            {[status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => setStatus(null)], active && [active, <ConsoleDot key="d" color={filterColor(active).bg} size={10} />, () => setFilter(null)]].filter(Boolean).map(([label, mark, off]) => (
-              <button key={label} onClick={off} aria-label={`Enlever le filtre ${label}`} title="Enlever ce filtre" className="m3-btn flex items-center" style={{ ...BUTTON(true), gap: 6, padding: "0 8px 0 10px", background: T.surfaceContainerHighest, color: T.onSurface }}>
+        {desktop && (active.length > 0 || status || format) && (
+          <div className="no-scrollbar flex items-center overflow-x-auto" style={{ gap: 6, margin: "-4px 0 12px", padding: "4px 0" }}>
+            {[status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => setStatus(null)], format && [format, null, () => setFormat(null)]].filter(Boolean).map(([label, mark, off]) => (
+              <button key={label} onClick={off} aria-label={`Enlever le filtre ${label}`} title="Enlever ce filtre" className="m3-btn shrink-0 flex items-center" style={{ ...BUTTON(true), gap: 6, padding: mark ? "0 8px 0 10px" : "0 8px 0 12px", background: T.surfaceContainerHighest, color: T.onSurface }}>
                 {mark}
                 {label}
                 <X size={16} color={T.onSurfaceVariant} />
               </button>
             ))}
+            {/* Une console ou « À acheter » : on peut en ajouter d'autres d'un clic */}
+            {active.length > 0 && <ButtonGroup T={T} value={active} onPick={(v) => setFilter(v === null ? [] : flipIn(active, v))} options={pills} />}
           </div>
+        )}
+        {!desktop && format && (
+          <button onClick={() => setFormat(null)} aria-label={`Enlever le filtre ${format}`} className="m3-btn flex items-center" style={{ ...BUTTON(false), gap: 6, padding: "0 12px 0 16px", marginBottom: 12, background: T.primary, color: T.onPrimary }}>
+            {format}
+            <X size={18} />
+          </button>
         )}
         {unsorted.length > 0 && !dq.trim() && (
           <div className="flex items-center gap-3" style={{ marginBottom: desktop ? 16 : 14, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, padding: desktop ? "6px 6px 6px 14px" : "10px 6px 10px 18px" }}>
@@ -2249,17 +2294,17 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         )}
         {items.length > 0 && shown.length === 0 && inGroup.length > 0 && (
           <div className="flex flex-col items-center text-center" style={{ gap: 14, padding: "40px 16px", fontSize: 14, color: T.onSurfaceVariant }}>
-            {dq.trim() ? `Tu l'as, mais pas dans « ${STATUS_LABEL[status]} ».` : { todo: "Plus rien à faire ici.", playing: "Aucun jeu en cours.", paused: "Aucun jeu en pause.", done: "Aucun jeu terminé pour l'instant." }[status]}
+            {dq.trim() ? `Tu l'as, mais pas dans « ${STATUS_LABEL[status]} ».` : { todo: "Plus rien à faire ici.", playing: "Aucun jeu en cours.", paused: "Aucun jeu en pause.", done: "Aucun jeu terminé pour l'instant.", dropped: "Aucun jeu abandonné." }[status]}
             <Btn T={T} kind="tonal" onClick={() => setStatus(null)}>{dq.trim() ? "Le voir" : "Voir tous les jeux"}</Btn>
           </div>
         )}
         {items.length > 0 && inGroup.length === 0 && (
           <p className="text-center" style={{ fontSize: 14, color: T.onSurfaceVariant, padding: "40px 16px" }}>
-            {active === BUY ? "Pas dans tes jeux à acheter." : active && !dq.trim() ? `Aucun jeu ${active} pour l'instant. ${desktop ? `${CMD}N pour en ajouter.` : "Appuie sur + pour en ajouter."}` : <>Tu ne l'as pas{active ? ` sur ${active}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
+            {buying ? (dq.trim() || consoles.length ? "Pas dans tes jeux à acheter." : "Rien à acheter pour l'instant.") : active.length && !dq.trim() ? `Aucun jeu ${where} pour l'instant. ${desktop ? `${CMD}N pour en ajouter.` : "Appuie sur + pour en ajouter."}` : <>Tu ne l'as pas{active.length ? ` sur ${where}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
           </p>
         )}
         {layout === "shelf" ? (
-          <Shelves list={shown} groups={groups} manual={manual} single={!!active} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={setFilter} scope={`${active} ${status}`} startY={startY} />
+          <Shelves list={shown} groups={groups} wantsLast={sort === "az"} single={consoles.length === 1} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={(name) => setFilter([...(buying ? [BUY] : []), name])} scope={`${active} ${status} ${format} ${sort}`} startY={startY} />
         ) : layout === "grid" ? (
           <div ref={drag.ref} key="grid" className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
             {shown.slice(0, many).map(({ g }) => (
@@ -2270,10 +2315,10 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         <div ref={drag.ref} key="list" className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
           {shown.slice(0, many).map(({ g, forms }, i) => {
             const l = letterOf(forms);
-            const first = manual ? i === 0 : l !== prev;
+            const first = lettered ? l !== prev : i === 0;
             prev = l;
-            const last = i === shown.length - 1 || (!manual && letterOf(shown[i + 1].forms) !== l);
-            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={manual ? null : first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />;
+            const last = i === shown.length - 1 || (lettered && letterOf(shown[i + 1].forms) !== l);
+            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={!lettered ? null : first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />;
           })}
         </div>
         )}
@@ -2964,7 +3009,7 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
           {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
         </span>
       )}
-      {editing && <Choices label="Avancement" options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} />}
+      {editing && <Choices cols={3} label="Avancement" options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} />}
       {pick("Console", consoles, cons, setCons)}
       {buyRow}
       {pick(buy ? "Format à acheter" : "Format", FORMATS, format, (v) => v && setFormat(v))}
@@ -3114,25 +3159,29 @@ const frosted = (T, on) => ({
 
 // Groupe de boutons reliés : le bouton choisi devient une pilule
 // Filtres et listes, sur une ligne qui défile. onOrder : ceux dont la clé est dans `movable` se déplacent en les glissant
+// value : une clé, ou un tableau si plusieurs choix sont possibles (vide : la clé null)
 function ButtonGroup({ options, value, onPick, T, movable, onOrder, onMenu, start, children }) {
   const desktop = useContext(Desktop);
+  const many = Array.isArray(value);
+  const isOn = (key) => (many ? (key === null ? !value.length : value.includes(key)) : key === value);
   const rest = desktop ? T.surfaceContainerHighest : T.surfaceContainerHigh;
-  const drag = useReorder({ axis: "x", buzz, lift: (key) => (key === value ? {} : { background: desktop ? T.outlineVariant : T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
+  const drag = useReorder({ axis: "x", buzz, lift: (key) => (isOn(key) ? {} : { background: desktop ? T.outlineVariant : T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const grab = (key) => (onOrder && movable.includes(key) ? { "data-order": key, onPointerDown: (e) => drag.onDown(e, key) } : null);
   // Le choix en cours reste visible quand il change ailleurs (un avancement remet « Tous »)
   useEffect(() => {
-    const on = drag.ref.current && drag.ref.current.querySelector("[aria-pressed=true]");
+    const all = drag.ref.current ? [...drag.ref.current.querySelectorAll("[aria-pressed=true]")] : [];
+    const on = all.length > 1 ? null : all[0]; // plusieurs choix : la rangée ne bouge pas sous le doigt
     const row = drag.ref.current && drag.ref.current.parentElement;
     if (!on || !row) return;
     const [a, b] = [on.getBoundingClientRect(), row.getBoundingClientRect()];
     const by = a.left < b.left + 16 ? a.left - b.left - 16 : a.right > b.right - 16 ? a.right - b.right + 16 : 0;
     if (by) row.scrollBy({ left: by, behavior: "smooth" });
-  }, [value]);
+  }, [String(value)]);
   return (
     <div ref={drag.ref} className="flex" style={{ gap: desktop ? 6 : 8, width: "max-content" }}>
       {start}
       {options.map(([key, label, n, color]) => {
-        const on = key === value;
+        const on = isOn(key);
         return (
           <button
             key={String(key)}
@@ -3163,7 +3212,7 @@ function ButtonGroup({ options, value, onPick, T, movable, onOrder, onMenu, star
 
 // Barre latérale des grands écrans. Repliée ou non, chaque icône garde sa place : seuls les noms s'effacent
 function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle }) {
-  const drag = useReorder({ buzz, lift: (key) => (key === filter && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
+  const drag = useReorder({ buzz, lift: (key) => (filter.includes(key) && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const [consolesOpen, foldConsoles] = useFold("consoles");
   const [statusOpen, foldStatus] = useFold("avancement");
   const move = (...props) => props.map((p) => `${p} ${FOLD_MS}ms ${EASE}`).join(", ");
@@ -3194,7 +3243,7 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
       <Chevron open={open} />
     </button>
   );
-  const all = inCollection && !filter && !status;
+  const all = inCollection && !filter.length && !status;
   const consoles = !rail && consolesOpen;
   const progress = !rail && statusOpen;
   // Une section repliée garde visible le filtre en cours
@@ -3236,11 +3285,11 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
         {rows(
           consoles,
           groups.map(([name, n]) => {
-            const on = inCollection && filter === name;
+            const on = inCollection && filter.includes(name);
             return (
               <div key={name} {...(consoles && name !== BUY && !choicesFor(name) ? { "data-order": name, onPointerDown: (e) => drag.onDown(e, name) } : null)} style={{ borderRadius: SHAPE.mac }}>
                 <Collapse open={consoles || (on && !rail)} ms={FOLD_MS}>
-                  {item({ key: name, label: name, n, on, go: () => onCollection(name), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={10} /> })}
+                  {item({ key: name, label: name, n, on, go: (e) => onCollection(name, e.metaKey || e.ctrlKey), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={10} /> })}
                 </Collapse>
               </div>
             );
@@ -3377,8 +3426,10 @@ export default function App() {
   const [collection, setCollection] = useState([]);
   const [collectionLoaded, setCollectionLoaded] = useState(false);
   const [collectionQuery, setCollectionQuery] = useState("");
-  const [collectionFilter, setCollectionFilter] = useState(null);
-  const [collectionManual, setCollectionManual] = useState(false);
+  const [collectionFilter, setCollectionFilter] = useState(NONE);
+  const [collectionSort, setCollectionSort] = useState("az");
+  const [collectionFormat, setCollectionFormat] = useState(null);
+  const [showFilters, setShowFilters] = useState(false);
   const [collectionStatus, setCollectionStatus] = useState(null);
   const [playPicker, setPlayPicker] = useState(false);
   const [collectionSheet, setCollectionSheet] = useState(null);
@@ -3925,7 +3976,9 @@ export default function App() {
       const saved = await store.get("rota-collection-grid");
       const shape = LAYOUTS.find(([, , code]) => code === saved);
       if (shape) setCollectionLayout(shape[0]);
-      if ((await store.get("rota-collection-manual")) === "1") setCollectionManual(true);
+      // Avant la 4.8, l'ordre était de A à Z ou choisi à la main
+      const order = (await store.get("rota-collection-sort")) || ((await store.get("rota-collection-manual")) === "1" ? "manual" : "az");
+      if (SORTS.some(([k]) => k === order)) setCollectionSort(order);
       if ((await store.get("rota-journal-oldest")) === "1") setJournalOldest(true);
       try {
         const saved = JSON.parse(await store.get("rota-supports"));
@@ -4084,12 +4137,13 @@ export default function App() {
     if (sheet) return setSheet(null), true;
     if (confirmDelete) return setConfirmDelete(null), true;
     if (showOptions) return setShowOptions(false), true;
+    if (showFilters) return setShowFilters(false), true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
     }
     if (view === "collection") {
-      if (collectionQuery || collectionFilter || collectionStatus) return setCollectionQuery(""), setCollectionFilter(null), setCollectionStatus(null), true;
+      if (collectionQuery || collectionFilter.length || collectionStatus || collectionFormat) return setCollectionQuery(""), setCollectionFilter(NONE), setCollectionStatus(null), setCollectionFormat(null), true;
       return false;
     }
     if (view === "journal") {
@@ -4192,7 +4246,7 @@ export default function App() {
   function setInMenu(family, on) {
     const before = savedSupports() || null;
     saveSupports(withMenu(family, on, consoleGroup));
-    if (!on && collectionFilter === family) setCollectionFilter(null);
+    if (!on) setCollectionFilter((was) => was.filter((x) => x !== family));
     return before;
   }
   // Console glissée. order : les consoles du menu, dans leur nouvel ordre
@@ -4260,7 +4314,7 @@ export default function App() {
   // Un avancement montre tous ses jeux, quelle que soit la console choisie avant. On peut ensuite préciser une console
   function filterStatus(st) {
     setCollectionStatus(st);
-    if (st) setCollectionFilter(null);
+    if (st) setCollectionFilter(NONE);
     toTop();
   }
   // Une autre liste s'affiche : on la prend du début, même en venant d'une autre page
@@ -4330,7 +4384,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || confirmDelete;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || showFilters || confirmDelete;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -4410,8 +4464,10 @@ export default function App() {
     setCollectionSheet({ key: uid(), name: has ? g.name : `${f.name} ${rest}`, console: "", from: { fid: f.id, gid: g.id, licence: f.name, game: g.name } });
   }
 
+  // La seule console choisie, s'il n'y en a qu'une
+  const oneConsole = consolesOf(collectionFilter).length === 1 ? consolesOf(collectionFilter)[0] : null;
   function openAddSheet() {
-    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: (findSupport(collectionFilter || "") || {}).name || "", ...(collectionFilter === BUY ? { want: "Physique" } : {}) });
+    setCollectionSheet({ key: uid(), name: collectionQuery.trim(), console: (oneConsole && (findSupport(oneConsole) || {}).name) || "", ...(collectionFilter.includes(BUY) ? { want: "Physique" } : {}) });
   }
 
   function deleteFromCollection(g) {
@@ -4729,7 +4785,7 @@ export default function App() {
     const newId = uid();
     const licence = franchisesRef.current.find((f) => f.id === fid);
     const copies = category === "jeux" && licence ? ownedCopies(indexCollection(collectionRef.current), licence.name, name).filter((c) => !links.linked.has(c.id)) : [];
-    const known = ["done", "playing", "paused"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
+    const known = ["done", "playing", "paused", "dropped"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
     const game = withStatus({ id: newId, name, category, link: link || null, platform: platform || null }, known);
     persist(franchisesRef.current.map((f) => (f.id === fid ? { ...f, games: [...f.games, game] } : f)));
     setNewGameInputs((s) => ({ ...s, [fid]: "" }));
@@ -4781,16 +4837,16 @@ export default function App() {
     let i = 0;
     return list.map((x) => (keys.includes(x.id) ? byId.get(keys[i++]) : x));
   };
-  // Collection : de A à Z, ou dans l'ordre choisi dès qu'on déplace un jeu
-  function sortCollection(manual) {
-    setCollectionManual(manual);
-    store.set("rota-collection-manual", manual ? "1" : "0");
+  // Collection : déplacer un jeu garde l'ordre affiché et le fait devenir « Mon ordre »
+  function sortCollection(sort) {
+    setCollectionSort(sort);
+    store.set("rota-collection-sort", sort);
   }
   function orderCollection(keys) {
     const before = collectionRef.current;
-    const was = collectionManual;
-    persistCollection(reorder(was ? before : [...before].sort(byName), keys), true);
-    sortCollection(true);
+    const was = collectionSort;
+    persistCollection(reorder(arrange(before, was, links.statuses), keys), true);
+    sortCollection("manual");
     offerUndo(() => {
       persistCollection(before, true);
       sortCollection(was);
@@ -4873,7 +4929,7 @@ export default function App() {
     () =>
       collection.length
         ? franchises
-            .map((f) => ({ f, games: f.games.filter((g) => g.status !== "done" && links.games.get(g.id)?.state === "missing") }))
+            .map((f) => ({ f, games: f.games.filter((g) => g.status !== "done" && g.status !== "dropped" && links.games.get(g.id)?.state === "missing") }))
             .filter((x) => x.games.length)
         : [],
     [franchises, collection, links]
@@ -4893,9 +4949,10 @@ export default function App() {
   }, [collection, supports, links, collectionStatus]);
   // Une catégorie assemblée ou séparée change de nom : le filtre ouvert la suit
   useEffect(() => {
-    if (!collectionFilter || collectionFilter === BUY || collectionGroups.some(([n]) => n === collectionFilter)) return;
-    const next = consoleGroup(collectionFilter.split("/")[0]);
-    setCollectionFilter(collectionGroups.some(([n]) => n === next) ? next : null);
+    const there = (x) => collectionGroups.some(([n]) => n === x);
+    if (collectionFilter.every(there)) return;
+    const moved = collectionFilter.map((x) => (x === BUY || there(x) ? x : consoleGroup(x.split("/")[0])));
+    setCollectionFilter([...new Set(moved.filter(there))]);
   }, [collectionGroups, collectionFilter]);
   const unsorted = useMemo(() => collection.filter((g) => choicesFor(g.console)), [collection, supports]);
   const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
@@ -4943,7 +5000,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 4.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 4.8 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5027,11 +5084,13 @@ export default function App() {
         <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
           <CollectionView
             onOrder={orderConsoles}
-            manual={collectionManual}
-            onAlpha={() => sortCollection(false)}
+            sort={collectionSort}
+            format={collectionFormat}
+            setFormat={setCollectionFormat}
+            onFilters={() => setShowFilters(true)}
             onOrderGames={orderCollection}
             startY={scrollPos.current.collection}
-            unsorted={(collectionFilter ? choicesFor(collectionFilter) : !collectionStatus && !sortSnooze) ? unsorted : NONE}
+            unsorted={(collectionFilter.length ? collectionFilter.some(choicesFor) : !collectionStatus && !sortSnooze) ? unsorted : NONE}
             onSort={() => setShowSort(true)}
             onSortLater={sortSnooze ? undefined : sortLater}
             items={collection}
@@ -5498,6 +5557,7 @@ export default function App() {
                     {[
                       ["Toucher la coche", "à faire, en cours, puis terminé"],
                       ["Toucher un jeu", "sa fiche : statut, console, jaquette"],
+                      ["Toucher plusieurs consoles", "les voir ensemble, aussi avec « À acheter »"],
                       ["Appui long puis glisser", "ranger les jeux, licences, listes et consoles"],
                       ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
                     ].map(([a, b]) => (
@@ -5537,10 +5597,10 @@ export default function App() {
           total={collection.length}
           stats={stats}
           missingCount={missingCount}
-          onCollection={(name) => {
-            if (name !== collectionFilter || !name) toTop();
-            setCollectionFilter(name);
-            if (!name) setCollectionStatus(null);
+          onCollection={(name, add) => {
+            toTop();
+            setCollectionFilter(!name ? NONE : add ? flipIn(collectionFilter, name) : [name]);
+            if (!name) setCollectionStatus(null), setCollectionFormat(null);
             openTab("collection");
           }}
           onProgress={() => openTab("home")}
@@ -5616,7 +5676,7 @@ export default function App() {
           <PlayPicker
             items={collection.filter((g) => !notOwned(g))}
             statuses={links.statuses}
-            startGroup={collectionFilter}
+            startGroup={oneConsole}
             T={T}
             onPlay={(g) => {
               setPlayPicker(false);
@@ -5647,7 +5707,8 @@ export default function App() {
                 setShowMissing(false);
                 setCollectionQuery("");
                 filterStatus(null);
-                setCollectionFilter(BUY);
+                setCollectionFormat(null);
+                setCollectionFilter([BUY]);
                 openTab("collection");
               }}
               className="m3-btn flex items-center text-left"
@@ -5799,7 +5860,7 @@ export default function App() {
             )}
             {sheet.type === "editGame" && (
               <>
-                <Choices T={T} value={editStatus} onPick={setEditStatus} options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} />
+                <Choices T={T} cols={3} value={editStatus} onPick={setEditStatus} options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} />
                 <Field
                   icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />}
                   value={editNote}
@@ -5896,6 +5957,20 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Collection : tri et format */}
+      <Overlay open={showFilters} onClose={() => setShowFilters(false)} T={T} kind="sheet">
+        <div className="flex flex-col px-6 pt-2">
+          <SheetTitle style={{ marginBottom: desktop ? 8 : 16 }}>Trier et filtrer</SheetTitle>
+          <FieldLabel T={T} style={{ marginBottom: 8 }}>Trier les jeux</FieldLabel>
+          <div style={{ marginBottom: 18 }}>
+            <Choices T={T} cols={3} label="Tri" value={collectionSort} onPick={sortCollection} options={SORTS} />
+          </div>
+          <FieldLabel T={T} style={{ marginBottom: 8 }}>Format</FieldLabel>
+          <Choices T={T} cols={3} label="Format" value={collectionFormat} onPick={setCollectionFormat} options={[[null, "Tous"], ...FORMATS.map((x) => [x, x])]} />
+          <span style={{ marginTop: 16, fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{desktop ? `Pour voir plusieurs consoles à la fois, clique dessus dans le menu en gardant ${MAC ? "⌘" : "Ctrl"} appuyé.` : "Pour voir plusieurs consoles à la fois, touche-les l'une après l'autre."}</span>
+        </div>
+      </Overlay>
 
       {/* Affichage et tri */}
       <Overlay open={showOptions} onClose={() => setShowOptions(false)} T={T} kind="sheet">

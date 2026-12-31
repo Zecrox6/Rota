@@ -34,7 +34,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   const key = e.request.mode === "navigate" ? "./" : e.request;
-  e.respondWith(caches.open(CACHE).then((c) => c.match(key)).then((r) => r || fetch(e.request)));
+  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreVary: true })).then((r) => r || fetch(e.request)));
 });
 `,
       });

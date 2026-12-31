@@ -151,6 +151,7 @@ function statusOf(c, links = []) {
   if (links.length === 1) return links[0].status;
   if (c.status) return c.status;
   if (links.length && links.every((x) => x.status === "done")) return "done";
+  if (links.length && links.every((x) => x.status === "dropped")) return "dropped";
   return ["playing", "paused"].find((st) => links.some((x) => x.status === st)) || "todo";
 }
 
