@@ -600,7 +600,8 @@ function useFold(name) {
 const Chevron = ({ open, size = 18 }) => <ChevronRight size={size} className="shrink-0" style={{ transform: open ? "rotate(90deg)" : "none", transition: `transform ${FOLD_MS}ms ${EASE}` }} />;
 
 // Titre d'une section de filtres sur téléphone. Repliée, elle dit quel filtre est actif
-function FilterHead({ T, Icon, label, open, onToggle, value, children }) {
+// onAll : ouvre la page entière de cette section
+function FilterHead({ T, Icon, label, open, onToggle, value, all, onAll, children }) {
   return (
     <div className="mx-auto w-full max-w-5xl flex items-center" style={{ height: 40, padding: "0 8px 0 0" }}>
       <button onClick={onToggle} aria-expanded={open} className="m3-btn flex-1 min-w-0 flex items-center text-left" style={{ height: 40, gap: 4, padding: "0 12px 0 18px", borderRadius: "0 20px 20px 0", fontSize: 14, fontWeight: 600, color: T.onSurfaceVariant }}>
@@ -609,12 +610,18 @@ function FilterHead({ T, Icon, label, open, onToggle, value, children }) {
         <Chevron open={open} size={20} />
         <span className="flex-1 truncate text-right" style={{ color: T.primary, opacity: open ? 0 : 1, transition: "opacity 200ms ease" }}>{value}</span>
       </button>
+      {onAll && (
+        <button onClick={onAll} aria-pressed={all} className="m3-btn morph shrink-0 flex items-center justify-center" style={{ height: 34, padding: "0 14px", margin: "0 4px", borderRadius: 17, fontSize: 13.5, fontWeight: 600, background: all ? T.primary : T.surfaceContainerHigh, color: all ? T.onPrimary : T.onSurface }}>
+          Tout voir
+        </button>
+      )}
       {children}
     </div>
   );
 }
 
-function Overlay({ open, onClose, T, kind = "dialog", children }) {
+// bleed : l'image du haut va jusqu'aux bords de la fenêtre
+function Overlay({ open, onClose, T, kind = "dialog", bleed, children }) {
   const desktop = useContext(Desktop);
   const [mounted, shown] = useMountTransition(open, 240);
   const last = useRef(children);
@@ -629,6 +636,7 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
         position: "fixed",
         inset: 0,
         zIndex: 90,
+        pointerEvents: open ? undefined : "none", // en train de se fermer : un deuxième appui ne compte pas
         display: "flex",
         alignItems: sheet ? "flex-end" : "center",
         justifyContent: "center",
@@ -651,14 +659,14 @@ function Overlay({ open, onClose, T, kind = "dialog", children }) {
           boxShadow: desktop ? "0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.09)" : "none",
           maxHeight: sheet ? "88vh" : "calc(100vh - 48px)",
           overflowY: "auto",
-          paddingTop: kind === "sheet" && desktop ? 12 : 0,
+          paddingTop: kind === "sheet" && desktop && !bleed ? 12 : 0,
           paddingBottom: sheet ? "calc(16px + env(safe-area-inset-bottom))" : kind === "sheet" ? 20 : 0,
           transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : desktop ? "scale(0.97)" : "scale(0.92)",
           opacity: sheet || shown ? 1 : 0,
           transition: desktop ? `transform 160ms ${EASE}, opacity 140ms ${EASE}` : `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
         }}
       >
-        {sheet && <div style={{ width: 32, height: 4, borderRadius: 2, background: T.outlineVariant, margin: "16px auto 4px" }} />}
+        {sheet && <div style={{ width: 32, height: 4, borderRadius: 2, background: bleed ? "rgba(255,255,255,0.5)" : T.outlineVariant, margin: "16px auto 4px", ...(bleed ? { position: "absolute", left: "50%", top: 0, marginLeft: -16, zIndex: 3 } : null) }} />}
         {last.current}
       </div>
     </div>,
@@ -1205,25 +1213,24 @@ function CoverPicker({ name, cover, onPick, T }) {
       setMessage("Cette image ne peut pas être lue.");
     }
   }
+  // Ouvert : les jaquettes trouvées arrivent d'elles-mêmes
+  useEffect(() => {
+    if (name.trim()) search();
+  }, []);
   const actions = [
-    [<Search size={16} />, "Chercher une jaquette", search],
-    [<ImagePlus size={16} />, "Depuis mes images", () => fileRef.current.click()],
-    !noCover(cover) ? [<ImageOff size={16} />, "Sans jaquette", () => onPick("none")] : null,
+    [<Search size={16} />, "Chercher", search],
+    [<ImagePlus size={16} />, "Mes images", () => fileRef.current.click()],
+    !noCover(cover) ? [<ImageOff size={16} />, "Aucune", () => onPick("none")] : null,
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-4">
-        <div className="shrink-0" style={{ width: desktop ? 88 : 99 }}>
-          <Cover cover={cover} T={T} />
-        </div>
-        <div className="flex flex-col items-stretch min-w-0" style={{ gap: 6 }}>
-          {actions.map(([icon, label, go]) => (
-            <button key={label} onClick={go} className="m3-btn flex items-center gap-2 px-3" style={{ ...BUTTON(desktop), background: T.surfaceContainerHighest, color: T.onSurface }}>
-              <span className="flex" style={{ color: T.primary }}>{icon}</span>
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="flex" style={{ gap: 6 }}>
+        {actions.map(([icon, label, go]) => (
+          <button key={label} onClick={go} className="m3-btn flex-1 min-w-0 flex items-center justify-center" style={{ ...BUTTON(desktop), gap: 6, padding: "0 6px", background: T.surfaceContainerHighest, color: T.onSurface }}>
+            <span className="flex shrink-0" style={{ color: T.primary }}>{icon}</span>
+            <span className="truncate">{label}</span>
+          </button>
+        ))}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={fromFile} />
       </div>
       {message && <span style={{ fontSize: 13, color: T.onSurfaceVariant }}>{message}</span>}
@@ -1238,6 +1245,206 @@ function CoverPicker({ name, cover, onPick, T }) {
       )}
     </div>
   );
+}
+
+// --- La fiche d'un jeu : tout se change d'un appui, et s'enregistre en la fermant ---
+// Le haut : la jaquette (l'appuyer la change) et le nom, qui se corrige sur place
+function SheetHero({ T, name, setName, cover, setCover, look, onEnter, link }) {
+  const desktop = useContext(Desktop);
+  const [picking, setPicking] = useState(false);
+  const area = useRef(null);
+  useLayoutEffect(() => {
+    const el = area.current;
+    el.style.height = "0";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [name, desktop]);
+  const size = desktop ? { fontSize: 20, lineHeight: "26px" } : { fontSize: 22, lineHeight: "28px" };
+  return (
+    <div className="relative" style={{ margin: "0 -24px 4px", color: "#fff" }}>
+      <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: desktop ? 210 : 226, overflow: "hidden", WebkitMaskImage: "linear-gradient(#000 35%, transparent)", maskImage: "linear-gradient(#000 35%, transparent)" }}>
+        <Backdrop cover={cover} lc={{ c1: T.surfaceContainerHigh, c3: T.primaryContainer }} dim={0.42} />
+      </span>
+      <div className="relative flex items-end" style={{ gap: desktop ? 18 : 16, padding: desktop ? "28px 24px 0" : "40px 24px 0" }}>
+        <button onClick={() => setPicking(!picking)} aria-expanded={picking} aria-label="Changer la jaquette" title={desktop ? "Changer la jaquette" : undefined} className="press relative block shrink-0" style={{ width: desktop ? 108 : 116, borderRadius: 14, boxShadow: "0 10px 30px rgba(0,0,0,0.5)" }}>
+          <Cover cover={cover} T={T} radius={14} />
+          <span className="flex items-center justify-center" style={{ position: "absolute", right: 7, bottom: 7, width: 30, height: 30, borderRadius: 15, background: picking ? T.primary : "rgba(0,0,0,0.7)", color: picking ? T.onPrimary : "#fff" }}>
+            {picking ? <X size={17} /> : <Pencil size={16} />}
+          </span>
+        </button>
+        <div className="flex flex-col flex-1 min-w-0" style={{ gap: 8, paddingBottom: 4 }}>
+          <textarea
+            ref={area}
+            rows={1}
+            value={name}
+            onChange={(e) => setName(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (desktop) onEnter();
+              else e.currentTarget.blur();
+            }}
+            enterKeyHint="done"
+            spellCheck={false}
+            aria-label="Nom du jeu"
+            className="name-field w-full outline-none"
+            style={{ ...size, display: "block", boxSizing: "border-box", margin: "0 -8px", width: "calc(100% + 16px)", padding: "4px 8px", border: 0, borderRadius: desktop ? SHAPE.mac : 12, background: "transparent", color: "#fff", fontWeight: 700, letterSpacing: "-0.2px", resize: "none", overflow: "hidden" }}
+          />
+          {link}
+        </div>
+      </div>
+      <Collapse open={picking}>
+        <div style={{ padding: "16px 24px 0" }}>
+          <CoverPicker name={look || name} cover={cover} onPick={setCover} T={T} />
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
+// Les cinq avancements côte à côte, avec leur coche
+function StatusPick({ value, onPick, T }) {
+  const desktop = useContext(Desktop);
+  return (
+    <div role="group" aria-label="Avancement" className="grid" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: desktop ? 6 : 5 }}>
+      {STATUSES.map((st) => {
+        const on = st === value;
+        const [bg, fg] = st === "todo" ? ["#DAD7DE", "#1D1B20"] : statusLook(T)[st];
+        return (
+          <button key={st} onClick={() => onPick(st)} aria-pressed={on} className="m3-btn morph min-w-0 flex flex-col items-center justify-center" style={{ height: desktop ? 54 : 66, gap: desktop ? 4 : 6, padding: 0, borderRadius: desktop ? 10 : on ? 24 : 16, fontSize: desktop ? 11.5 : "clamp(10px, 2.7vw, 12px)", lineHeight: "15px", fontWeight: 600, letterSpacing: "-0.1px", background: on ? bg : T.surfaceContainerHighest, color: on ? fg : T.onSurfaceVariant }}>
+            <StatusMark status={st} T={T} size={desktop ? 18 : 22} color={on ? fg : undefined} />
+            {STATUS_LABEL[st]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Les lignes de la fiche, dans un même bloc
+function RowGroup({ T, children }) {
+  const desktop = useContext(Desktop);
+  const rows = Children.toArray(children).filter(Boolean);
+  return (
+    <div className="flex flex-col overflow-hidden" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainerHighest }}>
+      {rows.map((row, i) => (
+        <div key={row.key || i} style={{ borderTop: i ? `1px solid ${glass(T.outlineVariant, desktop ? 0.7 : 0.55)}` : "none" }}>{row}</div>
+      ))}
+    </div>
+  );
+}
+const ROW = (desktop) => ({ minHeight: desktop ? 42 : 56, gap: desktop ? 10 : 14, padding: desktop ? "0 8px 0 12px" : "0 10px 0 16px", fontSize: desktop ? 13 : 16 });
+function Row({ T, Icon, color, label, sub, children }) {
+  const desktop = useContext(Desktop);
+  return (
+    <div className="flex items-center" style={ROW(desktop)}>
+      <Icon size={desktop ? 18 : 22} color={color || T.onSurfaceVariant} className="shrink-0" />
+      <span className="flex flex-col flex-1 min-w-0">
+        <span className="truncate">{label}</span>
+        {sub && <span className="truncate" style={{ fontSize: desktop ? 11.5 : 13, lineHeight: desktop ? "15px" : "17px", color: T.onSurfaceVariant }}>{sub}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
+// Une ligne qui montre le choix en cours, et s'ouvre pour en changer
+function FoldRow({ T, Icon, label, value, dot, children, start }) {
+  const desktop = useContext(Desktop);
+  const [open, setOpen] = useState(!!start);
+  return (
+    <>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${label} : ${value}`} className="m3-btn w-full flex items-center text-left" style={{ ...ROW(desktop), color: T.onSurface }}>
+        <Icon size={desktop ? 18 : 22} color={T.onSurfaceVariant} className="shrink-0" />
+        <span className="shrink-0">{label}</span>
+        <span className="flex-1 min-w-0 flex items-center justify-end" style={{ gap: 7, fontWeight: 600 }}>
+          {dot && <ConsoleDot color={dot} size={9} />}
+          <span className="truncate">{value}</span>
+        </span>
+        <span className="shrink-0" style={{ color: T.onSurfaceVariant }}>
+          <Chevron open={open} size={desktop ? 18 : 22} />
+        </span>
+      </button>
+      <Collapse open={open}>
+        <div style={{ padding: desktop ? "2px 12px 12px" : "2px 14px 16px" }}>{children(() => setOpen(false))}</div>
+      </Collapse>
+    </>
+  );
+}
+// Une ligne où l'on écrit directement
+function WriteRow({ T, Icon, value, onChange, placeholder, onEnter }) {
+  const desktop = useContext(Desktop);
+  return (
+    <label className="field flex items-center" style={{ ...ROW(desktop), borderRadius: "inherit" }}>
+      <Icon size={desktop ? 18 : 22} color={T.onSurfaceVariant} className="shrink-0" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (desktop ? onEnter() : e.currentTarget.blur())} placeholder={placeholder} aria-label={placeholder} className="flex-1 min-w-0 bg-transparent outline-none" style={{ height: desktop ? 42 : 56, color: T.onSurface, fontSize: "inherit" }} />
+    </label>
+  );
+}
+function ConsoleRow({ T, value, onPick, presets, none = "Aucune" }) {
+  const desktop = useContext(Desktop);
+  const look = value ? consoleColor(value) : null;
+  return (
+    <FoldRow T={T} Icon={Gamepad2} label="Console" value={value || none} dot={look && look.bg}>
+      {(close) => (
+        <PlatformChips
+          value={value}
+          onPick={(v) => {
+            onPick(v || value);
+            close();
+          }}
+          T={T}
+          presets={presets}
+          rest={desktop ? T.surfaceContainerLow : T.surfaceContainer}
+        />
+      )}
+    </FoldRow>
+  );
+}
+// Deux ou trois choix courts, au bout d'une ligne
+function Segments({ T, label, options, value, onPick }) {
+  const desktop = useContext(Desktop);
+  return (
+    <div role="group" aria-label={label} className="shrink-0 flex" style={{ gap: 2, padding: 2, borderRadius: desktop ? SHAPE.mac + 1 : 20, background: desktop ? T.surfaceContainerLow : T.surfaceContainer }}>
+      {options.map(([key, text]) => (
+        <button key={key} onClick={() => onPick(key)} aria-pressed={key === value} className="m3-btn morph flex items-center justify-center" style={{ height: desktop ? 26 : 36, padding: desktop ? "0 11px" : "0 14px", borderRadius: desktop ? 7 : 18, fontSize: desktop ? 12.5 : 14, fontWeight: 600, background: key === value ? T.primary : "transparent", color: key === value ? T.onPrimary : T.onSurface }}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+// Le bas de la fiche. Fermer enregistre : une barre « Annuler » permet de revenir en arrière
+function SheetFoot({ T, remove, onRemove, onDone }) {
+  const desktop = useContext(Desktop);
+  return (
+    <div className="flex items-center justify-between" style={{ gap: 8, paddingTop: desktop ? 4 : 6 }}>
+      <Btn T={T} onClick={onRemove} style={{ background: "transparent", color: T.danger, margin: desktop ? "0 0 0 -14px" : "0 0 0 -8px" }}>{remove}</Btn>
+      <Btn T={T} kind="primary" onClick={onDone} style={{ minWidth: desktop ? 84 : 120, ...(desktop ? null : { height: 48, borderRadius: 24, fontSize: 15 }) }}>OK</Btn>
+    </div>
+  );
+}
+// Fermer la fiche, de n'importe quelle façon, garde ce qui a changé. Quitter l'app aussi, sans la fermer
+function useSaveOnLeave({ leave, dirty, commit, onClose }) {
+  const kept = useRef(false); // déjà gardé en quittant l'app : ce qui a changé depuis compte aussi
+  const left = useRef(false);
+  const save = (keep) => {
+    if (left.current) return;
+    if (!keep) left.current = true;
+    if (!dirty && !kept.current) return keep ? undefined : onClose();
+    if (keep) kept.current = true;
+    commit(keep);
+  };
+  const now = useRef(null);
+  now.current = save;
+  useEffect(() => {
+    leave.current = () => now.current();
+    const hide = () => document.visibilityState === "hidden" && now.current(true);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      leave.current = null;
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, []);
+  return () => save(false);
 }
 
 const CollectionRow = memo(function CollectionRow({ g, status, n, letter, first, last, T, query, onEdit, onMenu, onToggleDone, grab }) {
@@ -1540,9 +1747,65 @@ function Burst({ lc, T }) {
   );
 }
 
-// Une licence dans la grille : le jeu où tu en es, entre celui d'avant et celui d'après
-const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable, celebrate, act, grab }) {
+// --- Une licence sur son étagère : ses jeux dans l'ordre, sur la tranche, et celui où tu en es de face ---
+// Ce qui tient dans `room` : le jeu en cours toujours, puis le plus de voisins possible. La place qui reste montre d'autres jaquettes
+function shelfPlan(n, at, room, face, spine) {
+  const wide = (faces, W) => faces * face + (n - faces) * W + (n - 1) * SPINE_GAP;
+  let W = spine;
+  while (W > spine * 0.75 && wide(1, W) > room) W -= 1;
+  if (wide(1, W) <= room) {
+    const faces = new Set([at]);
+    // D'abord la suite, puis ceux d'avant
+    const order = [...Array.from({ length: n - at - 1 }, (_, i) => at + 1 + i), ...Array.from({ length: at }, (_, i) => at - 1 - i)];
+    for (const i of order) {
+      if (wide(faces.size + 1, W) > room) break;
+      faces.add(i);
+    }
+    // Le reste de la planche élargit un peu les tranches
+    if (faces.size < n) W = Math.min(Math.round(spine * 1.25), W + Math.floor((room - wide(faces.size, W)) / (n - faces.size)));
+    return { W, faces, from: 0, to: n };
+  }
+  // Un « +3 » au bout où il en manque prend la place d'une tranche
+  const spots = Math.max(0, Math.floor((room - face) / (W + SPINE_GAP)));
+  let from = 0;
+  let to = n;
+  for (const cuts of [1, 2]) {
+    const fit = Math.max(0, spots - cuts);
+    from = Math.max(0, Math.min(at - Math.floor(fit / 2), n - 1 - fit));
+    to = Math.min(n, from + fit + 1);
+    if ((from > 0) + (to < n) <= cuts) break;
+  }
+  return { W, faces: new Set([at]), from, to };
+}
+
+const LicSpine = memo(function LicSpine({ g, cover, W, H, T, bright }) {
+  const url = useCover(cover);
+  const tint = useTint(cover);
+  return (
+    <span className="relative block shrink-0 overflow-hidden" style={{ width: W, height: H, borderRadius: 4, background: tint ? tint.bg : T.surfaceContainerHighest, color: tint ? tint.fg : T.onSurface, boxShadow: "0 2px 6px rgba(0,0,0,0.45)" }}>
+      <SpineFace g={g} status={g.status} url={url} T={T} size={[W, H]} dark={!bright} />
+    </span>
+  );
+});
+const LicFace = memo(function LicFace({ g, cover, W, H, T, lc, bright }) {
+  const url = useCover(cover);
+  return (
+    <span className="relative block shrink-0 overflow-hidden" style={{ width: W, height: H, borderRadius: 5, boxShadow: "0 6px 16px rgba(0,0,0,0.55)" }}>
+      <Cover cover={cover} T={T} radius={5} tint={lc} Icon={catIcon(g.category)} dim={g.status === "done" && !bright} />
+      {!url && <span className="flex items-end" style={{ position: "absolute", inset: 0, padding: 10, fontSize: 13, lineHeight: "16px", fontWeight: 650, color: lc.text }}><span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{g.name}</span></span>}
+      <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(0,0,0,0.3), rgba(255,255,255,0.16) 2%, transparent 6%, transparent 97%, rgba(0,0,0,0.25))" }} />
+      {g.status !== "todo" && url && (
+        <span style={{ position: "absolute", right: 7, bottom: 7, borderRadius: 11, boxShadow: "0 1px 5px rgba(0,0,0,0.5)" }}>
+          <StatusMark status={g.status} T={T} size={22} />
+        </span>
+      )}
+    </span>
+  );
+});
+
+const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable, celebrate, act, grab, room, compact }) {
   const desktop = useContext(Desktop);
+  useSupports();
   const covers = useMemo(() => new Map(JSON.parse(coversKey)), [coversKey]);
   const lc = useMemo(() => licColor(f, T), [f.color, f.id, T]);
   const flat = flatten(f.games);
@@ -1550,121 +1813,149 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
   const done = flat.filter((g) => g.status === "done").length;
   const full = total > 0 && done === total;
   const now = nextStep(f.games);
-  const at = now ? flat.findIndex((g) => g.id === now.id) : total - 1;
-  const front = flat[at];
-  const sides = [flat[at - 1] || flat[at + 2], flat[at + 1] || flat[at - 2]];
   const q = query.trim().toLowerCase();
   const hit = q && !f.name.toLowerCase().includes(q) ? flat.find((g) => g.name.toLowerCase().includes(q)) : null;
+  const at = Math.max(0, hit || now ? flat.findIndex((g) => g.id === (hit || now).id) : total - 1);
   const hl = { bg: T.primaryContainer, fg: T.onPrimaryContainer };
-  const pic = (g, style) => (
-    <span style={{ position: "absolute", top: "46%", borderRadius: 8, boxShadow: "0 6px 18px rgba(0,0,0,0.55)", ...style }}>
-      <Cover cover={covers.get(g.id)} T={T} radius={8} icon={22} tint={lc} Icon={catIcon(g.category)} />
-    </span>
-  );
+  const H = compact ? 124 : desktop ? 192 : 184;
+  const face = Math.round(H * 0.75);
+  const { W, faces, from, to } = useMemo(() => shelfPlan(total, at, room - SHELF_PAD * 2, face, compact ? 22 : 30), [total, at, room, face, compact]);
+  const more = (n) =>
+    n > 0 && (
+      <span className="shrink-0 flex items-center justify-center" style={{ width: W, height: H, fontSize: 12, fontWeight: 600, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>
+        +{n}
+      </span>
+    );
   return (
-    <div
-      data-flip="scale"
-      data-licence={f.id}
-      data-order={movable ? f.id : undefined}
-      onPointerDown={movable ? (e) => grab(e, f.id) : undefined}
-      className="tile relative min-w-0"
-      style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card }}
-    >
-      <button onClick={() => act.open(f.id)} onContextMenu={(e) => (desktop ? act.menuFranchise(e, f) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 8, color: T.onSurface }}>
-        <span className="cover relative block w-full" style={{ aspectRatio: "16 / 11", borderRadius: desktop ? SHAPE.macCard : SHAPE.card, overflow: "hidden" }}>
-          <Backdrop cover={front && covers.get(front.id)} lc={lc} />
-          {sides[0] && pic(sides[0], { width: "28%", left: sides[1] ? "11%" : "19%", transform: "translateY(-50%)", filter: "brightness(0.62)" })}
-          {sides[1] && pic(sides[1], { width: "28%", right: sides[0] ? "11%" : "19%", transform: "translateY(-50%)", filter: "brightness(0.62)" })}
-          {front && pic(front, { width: "36%", left: !sides[0] === !sides[1] ? "32%" : sides[0] ? "40%" : "24%", transform: "translateY(-50%)" })}
-          {!front && (
-            <span className="flex items-center justify-center" style={{ position: "absolute", inset: 0, color: lc.text }}>
-              <Plus size={28} />
-            </span>
-          )}
-          {full && (
-            <span style={{ position: "absolute", right: 8, top: 8 }}>
-              <StatusMark status="done" T={T} size={24} />
-            </span>
-          )}
-          {total > 0 && (
-            <span style={{ position: "absolute", left: 10, right: 10, bottom: 9 }}>
-              <SegBar games={flat} T={T} />
-            </span>
-          )}
-          {celebrate && <Burst lc={lc} T={T} />}
-        </span>
-        <span className="flex flex-col min-w-0 w-full" style={{ padding: "0 2px" }}>
+    <div data-flip="scale" data-licence={f.id} data-order={movable ? f.id : undefined} onPointerDown={movable ? (e) => grab(e, f.id) : undefined} className="lic relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card }}>
+      <button onClick={() => act.open(f.id)} onContextMenu={(e) => (desktop ? act.menuFranchise(e, f) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: compact ? 7 : 9, color: T.onSurface }}>
+        <span className="flex flex-col min-w-0 w-full" style={{ padding: "0 4px" }}>
           <span className="flex items-baseline min-w-0" style={{ gap: 8 }}>
-            <span className="flex-1 min-w-0 truncate" style={{ fontSize: desktop ? 14 : 15, lineHeight: "20px", fontWeight: 600 }}>{highlightMatch(f.name, query, hl)}</span>
-            {total > 0 && <span className="shrink-0" style={{ fontSize: 12, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</span>}
+            <span className="flex-1 min-w-0 truncate" style={{ fontSize: compact ? 14 : desktop ? 16 : 18, lineHeight: compact ? "20px" : "24px", fontWeight: 650 }}>{highlightMatch(f.name, query, hl)}</span>
+            {total > 0 && <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: full ? T.success : T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</span>}
           </span>
-          <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: 12, lineHeight: "18px", color: full ? T.success : T.onSurfaceVariant }}>
-            {now && now.status === "playing" && !hit && <span className="shrink-0" style={{ width: 7, height: 7, borderRadius: 4, background: PLAYING }} />}
-            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "playing" ? now.name : now.status === "paused" ? `En pause : ${now.name}` : `Ensuite : ${now.name}`) : full ? "Terminée" : total ? "Le reste est abandonné" : "Vide pour l'instant"}</span>
+          <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: compact ? 12 : 13, lineHeight: "18px", color: full ? T.success : T.onSurfaceVariant }}>
+            {now && now.status !== "todo" && !hit && <StatusMark status={now.status} T={T} size={14} />}
+            {full && !hit && <StatusMark status="done" T={T} size={14} />}
+            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "todo" ? `${done ? "Ensuite" : "Pour commencer"} : ${now.name}` : now.name) : full ? "Terminée" : total ? "Le reste est abandonné" : "Vide pour l'instant"}</span>
           </span>
+        </span>
+        <span className="lic-shelf relative block w-full">
+          <Plank T={T} contained tall={H}>
+            {room > 0 && more(from)}
+            {room > 0 &&
+              flat.slice(from, to).map((g, i) => {
+                const props = { g: g.platform ? { ...g, console: g.platform } : g, cover: covers.get(g.id), H, T, bright: full };
+                return faces.has(from + i) ? <LicFace key={g.id} {...props} W={face} lc={lc} /> : <LicSpine key={g.id} {...props} W={W} />;
+              })}
+            {room > 0 && more(total - to)}
+            {!total && (
+              <span className="flex items-center justify-center w-full" style={{ height: H, color: T.onSurfaceVariant }}>
+                <Plus size={28} />
+              </span>
+            )}
+          </Plank>
+          {celebrate && <Burst lc={lc} T={T} />}
         </span>
       </button>
     </div>
   );
 });
 
-// Grille de licences ; se réorganise en les faisant glisser
+// Les licences ; se réorganisent en les faisant glisser
 function LicenceGrid({ list, cardProps, movable, onOrder, compact }) {
   const desktop = useContext(Desktop);
-  const columns = useColumns(compact ? 180 : 232, 20);
+  const fits = useColumns(compact ? 250 : 400, 24);
+  const columns = desktop ? fits : compact ? 2 : 1;
+  const gap = desktop ? 24 : 12;
   const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
   const down = useRef(null);
   down.current = drag.onDown;
   const grab = useMemo(() => (e, id) => down.current(e, id), []);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = drag.ref.current;
+    const read = () => setWidth(el.clientWidth);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const room = width ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
   return (
-    <div ref={drag.ref} className="grid" style={{ gridTemplateColumns: `repeat(${desktop ? columns : compact ? 3 : 2}, minmax(0, 1fr))`, gap: desktop ? "22px 20px" : "18px 12px" }}>
+    <div ref={drag.ref} className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: desktop ? `28px ${gap}px` : `${compact ? 20 : 26}px ${gap}px` }}>
       {list.map((f) => (
-        <LicenceCard key={f.id} {...cardProps(f)} movable={movable} grab={grab} />
+        <LicenceCard key={f.id} {...cardProps(f)} movable={movable} grab={grab} room={room} compact={compact} />
       ))}
     </div>
   );
 }
 
-// « En cours » : on reprend là où on s'est arrêté
-function ContinueCard({ f, g, follow, cover, T, act, alone }) {
+// En haut de Progression : le jeu en cours en grand. S'il y en a plusieurs, on passe de l'un à l'autre
+function NowHero({ items, picOf: pic, first, T, act }) {
   const desktop = useContext(Desktop);
+  const tight = useColumns(280, 0) < 3; // petite fenêtre : les autres jeux passent dessous
+  const [chosen, choose] = useState(null);
+  const own = items.find((x) => x.g.id === chosen) || items.find((x) => keyOf(x.g.name) === first) || items[0];
+  const { f, g, follow } = own;
   const lc = licColor(f, T);
-  return (
-    <div
-      data-flip="move"
-      role="button"
-      tabIndex={0}
-      onClick={() => act.open(f.id)}
-      onKeyDown={(e) => e.target === e.currentTarget && e.key === "Enter" && act.open(f.id)}
-      onContextMenu={(e) => (desktop ? act.menuGame(e, f.id, g) : e.preventDefault())}
-      className="m3-btn shrink-0 flex min-w-0"
-      style={{ width: desktop ? "auto" : alone ? "100%" : "min(330px, 86vw)", boxSizing: "border-box", gap: 14, padding: 10, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, color: T.onSurface, scrollSnapAlign: "start", cursor: "pointer" }}
-    >
-      <span className="shrink-0" style={{ width: desktop ? 92 : 100 }}>
-        <Cover cover={cover} T={T} radius={desktop ? SHAPE.mac : 12} tint={lc} Icon={catIcon(g.category)} />
-      </span>
-      <span className="flex flex-col flex-1 min-w-0" style={{ padding: "2px 2px 0 0" }}>
-        <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant }}>{f.name}</span>
-        <span title={g.name} style={{ marginTop: 2, fontSize: desktop ? 15 : 17, lineHeight: desktop ? "20px" : "22px", fontWeight: 600, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
-        <span className="truncate" style={{ marginTop: 2, fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant }}>{follow ? `Ensuite : ${follow.name}` : "Dernier de la licence"}</span>
-        <span className="flex-1" style={{ minHeight: 8 }} />
-        <SegBar games={flatten(f.games)} T={T} />
-        <span className="flex items-center" style={{ marginTop: desktop ? 8 : 10, gap: 8 }}>
-          <span className="flex-1" style={{ fontSize: 12, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{f.games.filter((x) => x.status === "done").length}/{f.games.length}</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              act.advance(f.id, g.id);
-            }}
-            className="m3-btn press shrink-0 flex items-center"
-            style={{ ...BUTTON(desktop), padding: desktop ? "0 12px 0 8px" : "0 16px 0 12px", gap: 6, background: T.primaryContainer, color: T.onPrimaryContainer }}
-          >
-            <Check size={18} />
-            Terminé
+  const flat = flatten(f.games);
+  const done = flat.filter((x) => x.status === "done").length;
+  const muted = "rgba(255,255,255,0.74)";
+  const cover = pic(f, g);
+  const others = items.length > 1 && (
+    <div role="group" aria-label="Tes jeux en cours" className="no-scrollbar flex overflow-x-auto" style={desktop ? { gap: 10, padding: 4, margin: "0 -4px -4px", maxWidth: 420 } : { gap: 10, margin: "0 -16px", padding: "4px 16px" }}>
+      {items.map((x) => {
+        const on = x.g.id === g.id;
+        return (
+          <button key={x.g.id} onClick={() => choose(x.g.id)} aria-pressed={on} aria-label={x.g.name} title={desktop ? x.g.name : undefined} className="press shrink-0" style={{ width: desktop ? 54 : 52, borderRadius: 9, opacity: on ? 1 : 0.7, boxShadow: on ? `0 0 0 2px #fff` : "none", transition: "opacity 200ms ease, box-shadow 200ms ease" }}>
+            <Cover cover={pic(x.f, x.g)} T={T} radius={9} icon={20} tint={licColor(x.f, T)} Icon={catIcon(x.g.category)} />
           </button>
-        </span>
-      </span>
+        );
+      })}
     </div>
+  );
+  return (
+    <section aria-label="En cours" data-flip="move" className="relative overflow-hidden" style={{ marginTop: desktop ? 4 : 12, borderRadius: desktop ? SHAPE.macWindow : SHAPE.window, color: "#fff" }} onContextMenu={(e) => (desktop ? act.menuGame(e, f.id, g) : e.preventDefault())}>
+      <span key={g.id} style={{ position: "absolute", inset: 0, animation: "homeIn 360ms ease" }}>
+        <Backdrop cover={cover} lc={lc} dim={0.5} />
+      </span>
+      <div className="relative flex flex-col" style={{ gap: 14, padding: desktop ? 24 : 16 }}>
+        <div className="flex" style={{ gap: desktop ? 26 : 16 }}>
+          <button key={g.id} onClick={() => act.editGame(f.id, g)} aria-label={`Fiche de ${g.name}`} className="press shrink-0 self-start" style={{ width: desktop ? 162 : 124, borderRadius: 14, boxShadow: "0 14px 36px rgba(0,0,0,0.55)", animation: "homeIn 300ms ease" }}>
+            <Cover cover={cover} T={T} radius={14} tint={lc} Icon={catIcon(g.category)} />
+          </button>
+          <div className="flex flex-col flex-1 min-w-0 items-start">
+            <span className="flex items-center" style={{ gap: 6, fontSize: 13, lineHeight: "18px", fontWeight: 600, color: PLAYING }}>
+              <StatusMark status="playing" T={T} size={16} />
+              En cours
+            </span>
+            <span style={{ marginTop: 6, fontSize: desktop ? 28 : 21, lineHeight: desktop ? "34px" : "26px", fontWeight: 700, letterSpacing: "-0.3px", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
+            <span style={{ marginTop: 4, fontSize: 13, lineHeight: "18px", color: muted, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{follow ? `Ensuite : ${follow.name}` : "Dernier de la licence"}</span>
+            <span className="flex-1" style={{ minHeight: 14 }} />
+            <span className="flex flex-wrap" style={{ gap: 8 }}>
+              <button onClick={() => act.advance(f.id, g.id)} className="m3-btn press flex items-center" style={{ ...BUTTON(desktop), gap: 6, padding: desktop ? "0 14px 0 10px" : "0 16px 0 12px", background: T.primary, color: T.onPrimary }}>
+                <Check size={18} />
+                Terminé
+              </button>
+              {desktop && (
+                <button onClick={() => act.open(f.id)} className="m3-btn press flex items-center" style={{ ...BUTTON(true), gap: 4, padding: "0 8px 0 14px", background: "rgba(255,255,255,0.16)", color: "#fff" }}>
+                  {f.name}
+                  <ChevronRight size={18} />
+                </button>
+              )}
+            </span>
+          </div>
+          {desktop && !tight && others && <div className="shrink-0 self-end">{others}</div>}
+        </div>
+        <button onClick={() => act.open(f.id)} aria-label={`${f.name} : ${done} sur ${flat.length}`} className="w-full flex items-center" style={{ gap: 12, fontSize: 13, lineHeight: "18px", color: muted }}>
+          {!desktop && <span className="truncate shrink-0" style={{ maxWidth: "45%" }}>{f.name}</span>}
+          <span className="flex-1 min-w-0"><SegBar games={flat} T={T} height={6} /></span>
+          <span className="shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>{done}/{flat.length}</span>
+        </button>
+        {(!desktop || tight) && others}
+      </div>
+    </section>
   );
 }
 
@@ -1951,8 +2242,8 @@ function SpineFace({ g, n, status, url, T, size: [W, H], dark }) {
   ].filter(Boolean);
   return (
     <>
-      <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700 }}>
-        <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
+      <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: W < 26 && band === 26 ? 8.5 : 10, letterSpacing: W < 26 ? "-0.2px" : undefined, lineHeight: "12px", fontWeight: 700 }}>
+        <span className={W < 26 ? undefined : "truncate"} style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
       </span>
       <span className="absolute flex items-center" style={{ left: W, top: band + 9, width: room, height: W, transform: "rotate(90deg)", transformOrigin: "0 0" }}>
         <span style={{ fontSize: size, lineHeight: `${Math.round(size * 1.15)}px`, fontWeight: 600, display: "-webkit-box", WebkitLineClamp: one ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
@@ -2060,7 +2351,8 @@ function Plank({ children, T, scrollRef, contained, full, tall }) {
 }
 
 // Toutes les consoles : une planche par console
-function ConsoleShelf({ name, list, many, spine, onOrder, onOpen, T }) {
+// head : une planche par avancement, avec sa coche et son nom
+function ConsoleShelf({ name, head, list, many, spine, onOrder, onOpen, T }) {
   const desktop = useContext(Desktop);
   const drag = useReorder({ axis: "x", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
   const down = useRef(null);
@@ -2083,19 +2375,21 @@ function ConsoleShelf({ name, list, many, spine, onOrder, onOpen, T }) {
     };
   }, [list.length, many]);
   const slide = (way) => drag.ref.current.scrollBy({ left: way * drag.ref.current.clientWidth * 0.8, behavior: "smooth" });
-  const look = consoleColor(name);
+  const look = head ? null : consoleColor(name);
+  const label = head ? head.label : name || "Sans console";
   return (
-    <section aria-label={name || "Sans console"}>
+    <section aria-label={label}>
       <div className="flex items-center" style={{ height: desktop ? 34 : 44, gap: 2 }}>
         <button onClick={() => name && onOpen(name)} disabled={!name} title={desktop && name ? "Voir toute l'étagère" : undefined} className="m3-btn flex items-center min-w-0" style={{ ...BUTTON(desktop), gap: 8, padding: "0 8px", color: T.onSurface }}>
           {look && <ConsoleDot color={look.bg} size={10} />}
-          <span className="truncate" style={{ fontSize: desktop ? 14 : 16, fontWeight: 600 }}>{name || "Sans console"}</span>
+          {head && head.mark}
+          <span className="truncate" style={{ fontSize: desktop ? 14 : 16, fontWeight: 600 }}>{label}</span>
           <span style={{ fontSize: 12, fontWeight: 500, color: T.onSurfaceVariant }}>{list.length}</span>
           {name && <ChevronRight size={18} color={T.onSurfaceVariant} />}
         </button>
         <span className="flex-1" />
-        {desktop && (ends[0] || ends[1]) && [[-1, "Reculer", ends[0]], [1, "Avancer", ends[1]]].map(([way, label, can]) => (
-          <button key={way} onClick={() => slide(way)} disabled={!can} aria-label={`${label} dans ${name || "l'étagère"}`} className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(true), color: T.onSurfaceVariant, opacity: can ? 1 : 0.35 }}>
+        {desktop && (ends[0] || ends[1]) && [[-1, ends[0]], [1, ends[1]]].map(([way, can]) => (
+          <button key={way} onClick={() => slide(way)} disabled={!can} aria-label={`${way < 0 ? "Reculer" : "Avancer"} dans ${head ? head.label : name || "l'étagère"}`} className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(true), color: T.onSurfaceVariant, opacity: can ? 1 : 0.35 }}>
             <ChevronRight size={20} style={{ transform: way < 0 ? "scaleX(-1)" : undefined }} />
           </button>
         ))}
@@ -2151,7 +2445,7 @@ function FullShelf({ list, spine, onOrder, T, scope, startY }) {
   );
 }
 
-function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
+function Shelves({ list, groups, heads, wantsLast, single, T, statuses, ranks, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
   const desktop = useContext(Desktop);
   const [opened, setOpened] = useState(null); // la boîte sortie
   const pick = useMemo(() => (id) => setOpened((was) => was || id), []);
@@ -2171,7 +2465,7 @@ function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, 
     rowed.forEach((x) => (by.has(x.group) ? by.get(x.group).push(x) : by.set(x.group, [x])));
     return [...by].filter(([, games]) => games.length);
   }, [rowed, groups]);
-  const full = single || shelves.length === 1;
+  const full = !heads && (single || shelves.length === 1);
   const inView = Math.ceil(window.innerWidth / (desktop ? 38 : 42)) + 1; // tranches visibles sur une planche
   const many = useGradual(full ? 0 : Math.max(...shelves.map(([, games]) => games.length), inView + 1), scope, () => inView, 12);
   if (full)
@@ -2186,7 +2480,7 @@ function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, 
     <div className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
       {stage}
       {shelves.map(([name, games], i) => (
-        <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} list={games} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
+        <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} head={heads && heads[name]} list={games} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
       ))}
     </div>
   );
@@ -2209,7 +2503,40 @@ function PillRow({ T, chips, children }) {
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, observe, onObserve, sort, format, setFormat, onFilters, onOrderGames, startY }) {
+// Des jeux en grille ou en liste, à glisser pour les ranger. many : combien en afficher pour l'instant
+function GameList({ shown, many, layout, columns, lettered, statuses, T, query, onEdit, onMenu, onToggleDone, onOrder }) {
+  const desktop = useContext(Desktop);
+  const drag = useReorder({ axis: "grid", buzz, lift: () => ({ contentVisibility: "visible", borderRadius: `${desktop ? SHAPE.macCard : SHAPE.card}px` }), onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
+  useTileHeight(drag.ref, layout, columns, shown.length > 0);
+  const down = useRef(null);
+  down.current = drag.onDown;
+  const hold = useMemo(() => (e, id) => down.current(e, id), []);
+  const grab = query.trim() ? undefined : hold;
+  const row = { T, query, onEdit, onMenu, onToggleDone, grab };
+  let prev = "";
+  if (layout === "grid")
+    return (
+      <div ref={drag.ref} key="grid" className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
+        {shown.slice(0, many).map(({ g }) => (
+          <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} {...row} />
+        ))}
+      </div>
+    );
+  return (
+    <div ref={drag.ref} key="list" className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
+      {shown.slice(0, many).map(({ g, forms }, i) => {
+        const l = letterOf(forms);
+        const first = lettered ? l !== prev : i === 0;
+        prev = l;
+        const last = i === shown.length - 1 || (lettered && letterOf(shown[i + 1].forms) !== l);
+        return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={!lettered ? null : first ? l : ""} first={first} last={last} {...row} />;
+      })}
+    </div>
+  );
+}
+
+// all : la page Avancement, tous les jeux rangés par avancement
+function CollectionView({ all, onAll, onOpenStatus, items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, observe, onObserve, sort, format, setFormat, onFilters, onOrderGames, startY }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -2244,42 +2571,47 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
   const inGroup = active.length ? found.filter((x) => inFilter(x.g, active)) : found;
   const where = [buying && BUY, consoles.join(" + ")].filter(Boolean).join(" · ");
   // Un jeu qu'on vient de cocher reste un instant à l'écran, le temps d'appuyer encore
-  const [held, setHeld] = useState(null);
+  const overview = all && !status;
+  const [held, setHeld] = useState(null); // { id, was } : son avancement d'avant
   const holdTimer = useRef(0);
   useEffect(() => () => clearTimeout(holdTimer.current), []);
-  useEffect(() => setHeld(null), [status, filter, format]);
+  useEffect(() => setHeld(null), [status, filter, format, all]);
   const toggleRef = useRef(null);
   toggleRef.current = (g) => {
     clearTimeout(holdTimer.current);
-    if (status) {
-      setHeld(g.id);
+    if (status || overview) {
+      const was = statuses.get(g.id) || "todo";
+      setHeld((h) => (h && h.id === g.id ? h : { id: g.id, was }));
       holdTimer.current = setTimeout(() => setHeld(null), 1800);
     }
     onToggleDone(g);
   };
   const toggle = useMemo(() => (g) => toggleRef.current(g), []);
   const matching = status ? inGroup.filter((x) => statusOf(x) === status) : inGroup;
-  const shown = held ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held) : matching;
+  const shown = held && status ? inGroup.filter((x) => statusOf(x) === status || x.g.id === held.id) : matching;
+  const parts = useMemo(() => {
+    if (!overview) return null;
+    const placed = (x) => (held && held.id === x.g.id ? held.was : statusOf(x));
+    return STATUS_ORDER.map((st) => [st, shown.filter((x) => placed(x) === st).map((x) => ({ ...x, group: st }))]).filter(([, list]) => list.length);
+  }, [overview, shown, held, statuses]);
+  const heads = overview ? Object.fromEntries(STATUSES.map((st) => [st, { label: STATUS_LABEL[st], mark: <StatusMark status={st} T={T} size={desktop ? 18 : 20} /> }])) : null;
   const rowed = layout === "grid" ? tilesUpTo(desktop, columns) : (y) => Math.ceil(y / (desktop ? 46 : 72)) + 1;
-  const many = useGradual(layout === "shelf" ? 0 : shown.length, `${layout} ${active} ${status} ${format} ${sort}`, rowed, desktop ? 24 : 15, startY);
+  const many = useGradual(layout === "shelf" ? 0 : shown.length, `${layout} ${all} ${active} ${status} ${format} ${sort}`, rowed, desktop ? 24 : 15, startY);
   const statusCounts = STATUSES.map((st) => [st, found.filter((x) => statusOf(x) === st).length]);
   const pickStatus = (st) => setStatus(st === status ? null : st);
   const scope = [where, format, status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
   const lettered = sort === "az" || sort === "za";
   const pills = [[null, "Tous", total], ...(hasBuy ? [[BUY, BUY, buyCount, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])];
-  let prev = "";
-  const drag = useReorder({ axis: "grid", buzz, lift: () => ({ contentVisibility: "visible", borderRadius: `${desktop ? SHAPE.macCard : SHAPE.card}px` }), onDrop: (key, to, keys) => onOrderGames(moveKey(keys, key, to)) });
-  useTileHeight(drag.ref, layout, columns, shown.length > 0);
-  const down = useRef(null);
-  down.current = drag.onDown;
-  const hold = useMemo(() => (e, id) => down.current(e, id), []);
-  const grab = dq.trim() ? undefined : hold;
+  const finished = inGroup.filter((x) => statusOf(x) === "done").length;
+  const listProps = { layout, columns, lettered, statuses, T, query: dq, onEdit, onMenu, onToggleDone: toggle, onOrder: onOrderGames };
+  const count = (n) => `${n} ${n > 1 ? "jeux" : "jeu"}`;
+  let before = 0; // jeux déjà affichés dans les parties d'avant
   return (
     <div>
       <ScreenHeader
         T={T}
-        title="Collection"
-        sub={items.length > 0 ? (scope || dq.trim() ? `${scope ? `${scope} · ` : ""}${matching.length} ${matching.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}${covers ? ` · ${covers.hd ? "affiches HD" : "jaquettes"} ${covers.done}/${covers.total}` : ""}`) : null}
+        title={all ? "Avancement" : "Collection"}
+        sub={items.length > 0 ? (overview && !dq.trim() ? `${scope ? `${scope} · ` : ""}${finished} sur ${inGroup.length} terminés` : scope || dq.trim() ? `${scope ? `${scope} · ` : ""}${count(matching.length)}` : `${count(items.length)}${covers ? ` · ${covers.hd ? "affiches HD" : "jaquettes"} ${covers.done}/${covers.total}` : ""}`) : null}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
@@ -2311,9 +2643,9 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         }
       >
         {items.length > 0 && !desktop && <FilterHead T={T} Icon={Gamepad2} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={where} />}
-        {items.length > 0 && (
-          <Collapse open={desktop || consolesOpen} ms={FOLD_MS}>
-          <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12, animation: desktop ? `homeIn ${FOLD_MS}ms ease` : undefined }}>
+        {items.length > 0 && !desktop && (
+          <Collapse open={consolesOpen} ms={FOLD_MS}>
+          <div className="no-scrollbar overflow-x-auto flex" style={{ padding: "0 16px 12px", gap: 12 }}>
             <ButtonGroup
               T={T}
               value={active}
@@ -2328,7 +2660,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       </ScreenHeader>
       {!desktop && items.length > 0 && (
         <>
-          <FilterHead T={T} Icon={ProgressPie} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]}>
+          <FilterHead T={T} Icon={ProgressPie} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]} all={overview} onAll={onAll}>
             <ObserveBtn on={observe} onClick={onObserve} T={T} />
             {!statusOpen && (
               <button onClick={onPick} aria-label="Je joue à quoi ?" className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(false), color: T.primary, animation: `homeIn ${FOLD_MS}ms ease` }}>
@@ -2343,7 +2675,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       )}
 
       {/* Filtre « Terminé » : les assombrir tous ne dirait plus rien */}
-      <main data-observe={observe ? "" : undefined} data-bright={observe || status === "done" ? "" : undefined} className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px`, willChange: desktop ? undefined : "transform" /* plier un filtre déplace les jeux sans les redessiner */ }}>
+      <main data-observe={observe ? "" : undefined} data-bright={observe || overview || status === "done" ? "" : undefined} className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px`, willChange: desktop ? undefined : "transform" /* plier un filtre déplace les jeux sans les redessiner */ }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -2393,24 +2725,33 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             {buying ? (dq.trim() || consoles.length ? "Pas dans tes jeux à acheter." : "Rien à acheter pour l'instant.") : active.length && !dq.trim() ? `Aucun jeu ${where} pour l'instant. ${desktop ? `${CMD}N pour en ajouter.` : "Appuie sur + pour en ajouter."}` : <>Tu ne l'as pas{active.length ? ` sur ${where}` : ""}. {desktop ? `${CMD}N pour l'ajouter.` : "Appuie sur + pour l'ajouter."}</>}
           </p>
         )}
+        {overview && shown.length > 0 && (
+          <div style={{ margin: desktop ? "0 0 14px" : "2px 0 14px" }}>
+            <SegBar games={inGroup.map((x) => ({ status: statusOf(x) }))} T={T} height={desktop ? 6 : 8} />
+          </div>
+        )}
         {layout === "shelf" ? (
-          <Shelves list={shown} groups={groups} wantsLast={sort === "az"} single={consoles.length === 1} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={(name) => setFilter([...(buying ? [BUY] : []), name])} scope={`${active} ${status} ${format} ${sort}`} startY={startY} />
-        ) : layout === "grid" ? (
-          <div ref={drag.ref} key="grid" className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
-            {shown.slice(0, many).map(({ g }) => (
-              <CollectionTile key={g.id} g={g} status={statuses.get(g.id) || "todo"} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />
-            ))}
+          <Shelves list={overview ? parts.flatMap(([, list]) => list) : shown} groups={overview ? parts : groups} heads={heads} wantsLast={sort === "az"} single={consoles.length === 1} T={T} statuses={statuses} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} onOrder={dq.trim() ? undefined : onOrderGames} onOpen={overview ? onOpenStatus : (name) => setFilter([...(buying ? [BUY] : []), name])} scope={`${all} ${active} ${status} ${format} ${sort}`} startY={startY} />
+        ) : overview ? (
+          <div className="flex flex-col" style={{ gap: desktop ? 24 : 20 }}>
+            {parts.map(([st, list]) => {
+              const left = many - before;
+              before += list.length;
+              return left > 0 ? (
+                <section key={st} aria-label={STATUS_LABEL[st]}>
+                  <button onClick={() => onOpenStatus(st)} title={desktop ? "Ne voir que ceux-là" : undefined} className="m3-btn flex items-center" style={{ ...BUTTON(desktop), gap: 8, padding: "0 8px", margin: "0 0 8px -8px", color: T.onSurface }}>
+                    {heads[st].mark}
+                    <span style={{ fontSize: desktop ? 15 : 18, fontWeight: 600 }}>{STATUS_LABEL[st]}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: T.onSurfaceVariant }}>{list.length}</span>
+                    <ChevronRight size={18} color={T.onSurfaceVariant} />
+                  </button>
+                  <GameList {...listProps} shown={list} many={left} />
+                </section>
+              ) : null;
+            })}
           </div>
         ) : (
-        <div ref={drag.ref} key="list" className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
-          {shown.slice(0, many).map(({ g, forms }, i) => {
-            const l = letterOf(forms);
-            const first = lettered ? l !== prev : i === 0;
-            prev = l;
-            const last = i === shown.length - 1 || (lettered && letterOf(shown[i + 1].forms) !== l);
-            return <CollectionRow key={g.id} g={g} status={statuses.get(g.id) || "todo"} letter={!lettered ? null : first ? l : ""} first={first} last={last} T={T} query={dq} onEdit={onEdit} onMenu={onMenu} onToggleDone={toggle} grab={grab} />;
-          })}
-        </div>
+          <GameList {...listProps} shown={shown} many={many} />
         )}
       </main>
     </div>
@@ -2946,26 +3287,21 @@ function ListSheet({ initial, T, onSave, onDelete, onClose }) {
 }
 
 // Ajout ou modification d'un jeu, dans une année ou dans une liste
-function JournalSheet({ initial, collection, taken, T, onSave, onQuick, onDelete, onClose }) {
+function JournalSheet({ initial, collection, taken, T, onSave, onQuick, onClose }) {
   const desktop = useContext(Desktop);
-  const editing = !!initial.id;
   const [name, setName] = useState(initial.name || "");
   const [cons, setCons] = useState(initial.console || "");
-  const [cover, setCover] = useState(noCover(initial.cover) ? undefined : initial.cover);
   const [year, setYear] = useState(initial.year);
   const [added, setAdded] = useState("");
   const areaRef = useRef(null);
-  useEffect(() => {
-    if (cover) loadCovers([cover]);
-  }, [cover]);
   const thisYear = new Date().getFullYear();
   const years = [...new Set([...Array.from({ length: desktop ? 5 : 4 }, (_, i) => thisYear - i), initial.year || thisYear])].sort((a, b) => b - a);
-  const names = (editing ? [name] : name.split("\n")).map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
-  const save = () => names.length && onSave({ id: initial.id, list: initial.list, names, console: cons || undefined, cover, year });
+  const names = name.split("\n").map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+  const save = () => names.length && onSave({ list: initial.list, names, console: cons || undefined, year });
   // Un seul nom en cours de frappe : propose les jeux de la collection qui n'y sont pas encore
   const dq = useDeferredValue(name);
   const found = useMemo(() => {
-    if (editing || dq.trim().length < 2 || dq.includes("\n")) return NONE;
+    if (dq.trim().length < 2 || dq.includes("\n")) return NONE;
     const q = searchForms(dq);
     const have = new Set(taken.filter((x) => initial.list || yearOf(x) === year).map((x) => keyOf(x.name)));
     const seen = new Set();
@@ -2980,13 +3316,7 @@ function JournalSheet({ initial, collection, taken, T, onSave, onQuick, onDelete
   };
   return (
     <div className="flex flex-col gap-3 px-6 pt-2">
-      <SheetTitle>{editing ? "Modifier le jeu" : initial.list ? `Ajouter à « ${initial.listName} »` : "Ajouter un jeu fini"}</SheetTitle>
-      {editing ? (
-        <>
-          <CoverPicker name={name} cover={cover} onPick={setCover} T={T} />
-          <Field value={name} onChange={setName} placeholder="Nom" T={T} autoFocus={!!desktop} onEnter={save} />
-        </>
-      ) : (
+      <SheetTitle>{initial.list ? `Ajouter à « ${initial.listName} »` : "Ajouter un jeu fini"}</SheetTitle>
         <textarea
           ref={areaRef}
           value={name}
@@ -3004,7 +3334,6 @@ function JournalSheet({ initial, collection, taken, T, onSave, onQuick, onDelete
           className={desktop ? "px-2.5 py-2 outline-none" : "px-5 py-3 outline-none"}
           style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: desktop ? 13 : 16, lineHeight: desktop ? "19px" : "24px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, resize: desktop ? "vertical" : "none" }}
         />
-      )}
       {added && !name && (
         <span className="px-1 flex items-center" style={{ gap: 6, fontSize: 13, color: T.success }}>
           <Check size={16} />« {added} » ajouté. Tu peux continuer.
@@ -3033,15 +3362,10 @@ function JournalSheet({ initial, collection, taken, T, onSave, onQuick, onDelete
       <FieldLabel T={T}>Console</FieldLabel>
       <PlatformChips value={cons} onPick={setCons} T={T} presets={[...new Set([...getSupports().map((x) => x.name), initial.console])].filter(Boolean)} />
       <div className="flex items-center gap-2 pt-3">
-        {editing && (
-          <Btn T={T} kind="danger" onClick={() => onDelete(initial)}>
-            Retirer
-          </Btn>
-        )}
         <span className="flex-1" />
         <Btn T={T} onClick={onClose}>{added && !name ? "Terminé" : "Annuler"}</Btn>
         <Btn T={T} kind="primary" onClick={save} disabled={!names.length}>
-          {editing ? "Enregistrer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
+          {names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
         </Btn>
       </div>
     </div>
@@ -3160,94 +3484,195 @@ function SortSheet({ T, games, onSave, onClose }) {
 }
 
 // Ajout (un jeu, ou une liste collée) et modification
-function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onSave, onImport, onDelete, onClose }) {
-  const desktop = useContext(Desktop);
-  const editing = !!initial.id;
-  const [name, setName] = useState(initial.name || "");
+// La fiche d'un jeu de la collection
+function GameSheet({ initial, status: savedStatus, items, consoles, licence, leave, T, onSave, onDelete, onLicence, onClose }) {
+  const [name, setName] = useState(initial.name);
   const [cons, setCons] = useState(initial.console || "");
-  const [format, setFormat] = useState(initial.want || initial.format || "Physique");
-  const [note, setNote] = useState(initial.note || "");
-  const [status, setGameStatus] = useState(savedStatus || "todo");
-  const [buy, setBuy] = useState(!!initial.want);
   const [cover, setCover] = useState(initial.cover);
+  const [status, setStatus] = useState(savedStatus || "todo");
+  const [note, setNote] = useState(initial.note || "");
+  const [buy, setBuy] = useState(!!initial.want);
+  // Le format choisi est celui qu'on a, ou celui à acheter quand l'interrupteur est activé
+  const [format, setFormat] = useState(initial.want || initial.format || "Physique");
+  const has = !notOwned(initial) ? initial.format : null;
   useEffect(() => {
     if (cover) loadCovers([cover]);
   }, [cover]);
-  const names = (editing ? [name] : name.split("\n")).map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
-  const wanted = new Set(names.map((n) => searchForms(n).digits));
-  const owned = items.filter((g) => g.id !== initial.id && wanted.has(searchForms(g.name).digits));
-  const pick = (label, options, value, set) => (
-    <>
-      <FieldLabel T={T}>{label}</FieldLabel>
-      {options === FORMATS ? <Choices label={label} value={value} options={FORMATS.map((f) => [f, f])} onPick={set} T={T} /> : <PlatformChips value={value} onPick={set} T={T} presets={options} />}
-    </>
-  );
-  const ready = names.length > 0 && !!cons;
-  // Le format choisi est celui qu'on a, ou celui à acheter quand l'interrupteur est activé
-  const has = editing && !notOwned(initial) ? initial.format : null;
+  const title = name.trim() || initial.name;
+  const twin = title !== initial.name && items.find((g) => g.id !== initial.id && keyOf(g.name) === keyOf(title) && g.console === cons);
+  const next = { name: title, console: cons, cover, note: note.trim() || undefined, ...(buy ? { format: has || format, want: format } : { format, want: undefined }) };
+  const dirty = status !== (savedStatus || "todo") || Object.keys(next).some((k) => (next[k] || "") !== ((k === "format" ? initial.format || "Physique" : initial[k]) || ""));
+  const save = useSaveOnLeave({ leave, dirty, onClose, commit: (keep) => onSave({ id: initial.id, names: [title], ...next, status, keep }) });
   const toggleBuy = () => {
     if (buy && has) setFormat(has);
     setBuy(!buy);
   };
-  const buyRow = (
-    <button onClick={toggleBuy} role="switch" aria-checked={buy} aria-label="À acheter" className="m3-btn flex items-center text-left" style={{ gap: 12, minHeight: desktop ? 34 : 52, padding: "0 4px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, color: T.onSurface }}>
-      <ShoppingBag size={desktop ? 18 : 22} color={buy ? BUY_BG : T.onSurfaceVariant} />
-      <span className="flex-1" style={{ fontSize: desktop ? 13 : 16 }}>
-        À acheter
-        {buy && has && has !== format && <span style={{ color: T.onSurfaceVariant }}> · tu l'as déjà en {lower(has)}</span>}
-      </span>
-      <Switch on={buy} T={T} />
-    </button>
+  return (
+    <div className="flex flex-col px-6" style={{ gap: 12 }}>
+      <SheetHero
+        T={T}
+        name={name}
+        setName={setName}
+        cover={cover}
+        setCover={setCover}
+        onEnter={save}
+        link={
+          licence && (
+            <button onClick={onLicence} className="press self-start flex items-center text-left min-w-0" style={{ maxWidth: "100%", gap: 2, fontSize: 13, lineHeight: "18px", color: "rgba(255,255,255,0.78)" }}>
+              <span className="truncate">{licence.name} · {licence.done}/{licence.total}</span>
+              <ChevronRight size={16} className="shrink-0" />
+            </button>
+          )
+        }
+      />
+      {twin && <span style={{ fontSize: 13, lineHeight: "18px", color: "#FFCC80" }}>Tu as déjà ce jeu{cons ? ` sur ${cons}` : ""}.</span>}
+      <StatusPick T={T} value={status} onPick={setStatus} />
+      <RowGroup T={T}>
+        <ConsoleRow T={T} value={cons} onPick={setCons} presets={consoles} />
+        <Row T={T} Icon={Disc3} label={buy ? "Format à acheter" : "Format"}>
+          <Segments T={T} label="Format" options={FORMATS.map((f) => [f, f])} value={format} onPick={setFormat} />
+        </Row>
+        <div>
+          <button onClick={toggleBuy} role="switch" aria-checked={buy} aria-label="À acheter" className="m3-btn w-full block text-left" style={{ color: T.onSurface }}>
+            <Row T={T} Icon={ShoppingBag} color={buy ? BUY_BG : undefined} label="À acheter" sub={buy && has && has !== format ? `Tu l'as déjà en ${lower(has)}` : null}>
+              <Switch on={buy} T={T} />
+            </Row>
+          </button>
+          <Collapse open={!!initial.want && buy}>
+            <div style={{ padding: "0 12px 12px" }}>
+              <Btn T={T} kind="tonal" onClick={() => onSave({ id: initial.id, names: [title], ...next, format, want: undefined, status, bought: true })} icon={<Check size={18} />} style={{ width: "100%" }}>
+                C'est acheté
+              </Btn>
+            </div>
+          </Collapse>
+        </div>
+        <WriteRow T={T} Icon={StickyNote} value={note} onChange={setNote} placeholder="Ajouter une note" onEnter={save} />
+      </RowGroup>
+      <SheetFoot T={T} remove="Supprimer" onRemove={() => onDelete(initial)} onDone={save} />
+    </div>
   );
-  const pasted = !editing && /^\s*\{[\s\S]*\}\s*$/.test(name); // une sauvegarde collée telle quelle
-  const save = () => (pasted ? onImport(new Blob([name])) : ready && onSave({ id: initial.id, from: initial.from, names, console: cons, note: note.trim() || undefined, cover, status, ...(buy ? { format: has || format, want: format } : { format, want: undefined }) }));
-  const bought = () => ready && onSave({ id: initial.id, names, console: cons, format, note: note.trim() || undefined, cover, status, bought: true });
+}
+
+// Un jeu d'une licence
+function LicenceGameSheet({ initial, licence, leave, T, onSave, onDelete, onClose }) {
+  const supports = useSupports();
+  const [x, setX] = useState(initial);
+  const put = (k) => (v) => setX((was) => ({ ...was, [k]: v }));
+  useEffect(() => {
+    if (x.cover) loadCovers([x.cover]);
+  }, [x.cover]);
+  const next = { ...x, name: x.name.trim() || initial.name };
+  const dirty = Object.keys(initial).some((k) => (next[k] || "") !== (initial[k] || ""));
+  const save = useSaveOnLeave({ leave, dirty, onClose, commit: (keep) => onSave(next, keep) });
+  const game = initial.category === "jeux";
+  return (
+    <div className="flex flex-col px-6" style={{ gap: 12 }}>
+      <SheetHero
+        T={T}
+        name={x.name}
+        setName={put("name")}
+        cover={x.cover}
+        setCover={put("cover")}
+        look={initial.look}
+        onEnter={save}
+        link={<span className="truncate" style={{ fontSize: 13, lineHeight: "18px", color: "rgba(255,255,255,0.78)" }}>{licence}</span>}
+      />
+      <StatusPick T={T} value={x.status} onPick={put("status")} />
+      <RowGroup T={T}>
+        {game && <ConsoleRow T={T} value={x.platform} onPick={put("platform")} presets={[...new Set([...supports.map((c) => c.name), initial.platform])].filter(Boolean)} />}
+        {game && (
+          <Row T={T} Icon={ShoppingBag} color={x.own === "no" ? BUY_BG : undefined} label="Je l'ai ?">
+            <Segments T={T} label="Je l'ai ?" options={[["auto", "Auto"], ["yes", "Oui"], ["no", "Non"]]} value={x.own} onPick={put("own")} />
+          </Row>
+        )}
+        <WriteRow T={T} Icon={StickyNote} value={x.note} onChange={put("note")} placeholder="Ajouter une note" onEnter={save} />
+        <WriteRow T={T} Icon={Link2} value={x.link} onChange={put("link")} placeholder="Ajouter un lien" onEnter={save} />
+      </RowGroup>
+      <SheetFoot T={T} remove="Supprimer" onRemove={onDelete} onDone={save} />
+    </div>
+  );
+}
+
+// Un jeu du Journal, ou d'une liste
+function JournalGameSheet({ initial, shown, listName, leave, T, onSave, onDelete, onClose }) {
+  const first = noCover(initial.cover) ? undefined : initial.cover;
+  const [name, setName] = useState(initial.name);
+  const [cons, setCons] = useState(initial.console || "");
+  const [cover, setCover] = useState(first);
+  const [year, setYear] = useState(initial.year);
+  useEffect(() => {
+    if (cover) loadCovers([cover]);
+  }, [cover]);
+  const title = name.trim() || initial.name;
+  const dirty = title !== initial.name || cons !== (initial.console || "") || cover !== first || year !== initial.year;
+  const save = useSaveOnLeave({ leave, dirty, onClose, commit: (keep) => onSave({ id: initial.id, list: initial.list, names: [title], console: cons || undefined, cover, year, keep }) });
+  const now = new Date().getFullYear();
+  const years = [...new Set([...Array.from({ length: 8 }, (_, i) => now - i), initial.year || now])].sort((a, b) => b - a);
+  return (
+    <div className="flex flex-col px-6" style={{ gap: 12 }}>
+      <SheetHero T={T} name={name} setName={setName} cover={cover === undefined ? shown : cover} setCover={setCover} onEnter={save} link={<span className="truncate" style={{ fontSize: 13, lineHeight: "18px", color: "rgba(255,255,255,0.78)" }}>{initial.list ? listName : `Fini en ${year}`}</span>} />
+      <RowGroup T={T}>
+        {!initial.list && (
+          <FoldRow T={T} Icon={Trophy} label="Fini en" value={String(year)}>
+            {(close) => <Choices label="Année" cols={4} value={year} options={years.map((y) => [y, String(y)])} onPick={(y) => (setYear(y), close())} T={T} rest={T.surfaceContainer} />}
+          </FoldRow>
+        )}
+        <ConsoleRow T={T} value={cons} onPick={setCons} presets={[...new Set([...getSupports().map((x) => x.name), initial.console])].filter(Boolean)} />
+      </RowGroup>
+      <SheetFoot T={T} remove="Retirer" onRemove={() => onDelete(initial)} onDone={save} />
+    </div>
+  );
+}
+
+// Ajouter un jeu, ou toute une liste
+function CollectionSheet({ initial, items, consoles, T, onSave, onImport, onClose }) {
+  const desktop = useContext(Desktop);
+  const [name, setName] = useState(initial.name || "");
+  const [cons, setCons] = useState(initial.console || "");
+  const [format, setFormat] = useState(initial.want || "Physique");
+  const [buy, setBuy] = useState(!!initial.want);
+  const names = name.split("\n").map((n) => n.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
+  const wanted = new Set(names.map((n) => searchForms(n).digits));
+  const owned = items.filter((g) => wanted.has(searchForms(g.name).digits));
+  const ready = names.length > 0 && !!cons;
+  const pasted = /^\s*\{[\s\S]*\}\s*$/.test(name); // une sauvegarde collée telle quelle
+  const save = () => (pasted ? onImport(new Blob([name])) : ready && onSave({ from: initial.from, names, console: cons, format, want: buy ? format : undefined }));
   return (
     <div className="flex flex-col gap-3 px-6 pt-2">
-      <SheetTitle>{editing ? "Modifier le jeu" : "Ajouter à la collection"}</SheetTitle>
-      {editing ? (
-        <>
-          <CoverPicker name={name} cover={cover} onPick={setCover} T={T} />
-          <Field value={name} onChange={setName} placeholder="Nom" T={T} autoFocus={!!desktop} onEnter={save} />
-        </>
-      ) : (
-        <textarea
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
-          }}
-          autoFocus={!!desktop}
-          rows={desktop ? 4 : 3}
-          placeholder={"Nom du jeu\n(ou colle une liste, un jeu par ligne)"}
-          aria-label="Jeux à ajouter"
-          className={desktop ? "px-2.5 py-2 outline-none" : "px-5 py-3 outline-none"}
-          style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: desktop ? 13 : 16, lineHeight: desktop ? "19px" : "24px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, resize: desktop ? "vertical" : "none" }}
-        />
-      )}
+      <SheetTitle>Ajouter à la collection</SheetTitle>
+      <textarea
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+        }}
+        autoFocus={!!desktop}
+        rows={desktop ? 4 : 3}
+        placeholder={"Nom du jeu\n(ou colle une liste, un jeu par ligne)"}
+        aria-label="Jeux à ajouter"
+        className={desktop ? "px-2.5 py-2 outline-none" : "px-5 py-3 outline-none"}
+        style={{ background: T.surfaceContainerHighest, color: T.onSurface, fontSize: desktop ? 13 : 16, lineHeight: desktop ? "19px" : "24px", borderRadius: desktop ? SHAPE.mac : SHAPE.card, resize: desktop ? "vertical" : "none" }}
+      />
       {owned.length > 0 && (
         <span className="px-1" style={{ fontSize: 13, lineHeight: "18px", color: "#FFCC80" }}>
           Déjà dans ta collection : {owned.slice(0, 3).map((g) => `${g.name}${g.console || notOwned(g) ? ` (${[g.console, notOwned(g) && "à acheter"].filter(Boolean).join(", ")})` : ""}`).join(", ")}
           {owned.length > 3 ? ` et ${owned.length - 3} autres` : ""}
         </span>
       )}
-      {editing && <Choices cols={3} label="Avancement" options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} value={status} onPick={setGameStatus} T={T} />}
-      {pick("Console", consoles, cons, setCons)}
-      {buyRow}
-      {pick(buy ? "Format à acheter" : "Format", FORMATS, format, (v) => v && setFormat(v))}
-      {editing && initial.want && buy && (
-        <Btn T={T} kind="tonal" onClick={bought} icon={<Check size={desktop ? 16 : 20} />} style={desktop ? { alignSelf: "flex-start" } : { width: "100%" }}>
-          C'est acheté
-        </Btn>
-      )}
-      {editing && <Field icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />} value={note} onChange={setNote} placeholder="Note (ex. : prêté à un ami)" T={T} onEnter={save} />}
+      <FieldLabel T={T}>Console</FieldLabel>
+      <PlatformChips value={cons} onPick={setCons} T={T} presets={consoles} />
+      <RowGroup T={T}>
+        <Row T={T} Icon={Disc3} label={buy ? "Format à acheter" : "Format"}>
+          <Segments T={T} label="Format" options={FORMATS.map((f) => [f, f])} value={format} onPick={setFormat} />
+        </Row>
+        <button onClick={() => setBuy(!buy)} role="switch" aria-checked={buy} aria-label="À acheter" className="m3-btn w-full block text-left" style={{ color: T.onSurface }}>
+          <Row T={T} Icon={ShoppingBag} color={buy ? BUY_BG : undefined} label="À acheter">
+            <Switch on={buy} T={T} />
+          </Row>
+        </button>
+      </RowGroup>
       <div className="flex items-center gap-2 pt-3">
-        {editing && (
-          <Btn T={T} kind="danger" onClick={() => onDelete(initial)} >
-            Supprimer
-          </Btn>
-        )}
-        {!editing && !pasted && (desktop || !names.length) && (
+        {!pasted && (desktop || !names.length) && (
           <Btn T={T} onClick={() => onImport()} icon={<Upload size={desktop ? 16 : 20} />}>
             Importer
           </Btn>
@@ -3255,7 +3680,7 @@ function CollectionSheet({ initial, status: savedStatus, items, consoles, T, onS
         <span className="flex-1" />
         <Btn T={T} onClick={onClose}>Annuler</Btn>
         <Btn T={T} kind="primary" onClick={save} disabled={!ready && !pasted}>
-          {editing ? "Enregistrer" : pasted ? "Importer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
+          {pasted ? "Importer" : names.length > 1 ? `Ajouter ${names.length} jeux` : "Ajouter"}
         </Btn>
       </div>
     </div>
@@ -3433,7 +3858,7 @@ function ButtonGroup({ options, value, onPick, T, movable, onOrder, onMenu, star
 }
 
 // Barre latérale des grands écrans. Repliée ou non, chaque icône garde sa place : seuls les noms s'effacent
-function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle }) {
+function Sidebar({ all: overview, onAll, onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle }) {
   const drag = useReorder({ buzz, lift: (key) => (filter.includes(key) && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const [consolesOpen, foldConsoles] = useFold("consoles");
   const [statusOpen, foldStatus] = useFold("avancement");
@@ -3466,7 +3891,8 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
       <Chevron open={open} />
     </button>
   );
-  const all = inCollection && !filter.length && !status;
+  const all = inCollection && !filter.length && !status && !overview;
+  const allStatuses = inCollection && overview && !status;
   const consoles = !rail && consolesOpen;
   const progress = !rail && statusOpen;
   // Une section repliée garde visible le filtre en cours
@@ -3521,16 +3947,14 @@ function Sidebar({ onOrder, onConsoleMenu, T, view, filter, status, statusCounts
       </div>
       {total > 0 && (
         <div className="shrink-0">
-          <Collapse open={!rail} ms={FOLD_MS}>
-            {line}
-            <button onClick={foldStatus} aria-expanded={statusOpen} className="side-item w-full flex items-center text-left" style={{ height: 34, gap: 10, marginBottom: 2, padding: "0 10px 0 12px", borderRadius: SHAPE.mac, fontSize: 14, fontWeight: 500, color: T.onSurface }}>
-              <ProgressPie size={20} color={T.primary} className="shrink-0" />
-              <span className="flex items-center" style={{ gap: 4 }}>
-                Avancement
-                <span className="flex items-center justify-center" style={{ width: 24, height: 24, color: T.onSurfaceVariant }}><Chevron open={statusOpen} /></span>
-              </span>
-            </button>
-          </Collapse>
+          {line}
+          <div style={{ position: "relative" }}>
+            {page("a", ProgressPie, "Avancement", null, allStatuses, onAll)}
+            <div className="flex items-center" style={{ position: "absolute", inset: 0, paddingLeft: 42, gap: 4, pointerEvents: "none", overflow: "hidden" }}>
+              <span aria-hidden="true" style={{ visibility: "hidden", fontSize: 14, fontWeight: allStatuses ? 600 : 500 }}>Avancement</span>
+              {foldButton(statusOpen, foldStatus, "les avancements", allStatuses ? T.onPrimaryContainer : T.onSurfaceVariant)}
+            </div>
+          </div>
           {rows(
             progress,
             statusCounts.map(([st, n]) => {
@@ -3641,8 +4065,6 @@ export default function App() {
   const dq = useDeferredValue(searchQuery);
   const [sheet, setSheet] = useState(null);
   const [editName, setEditName] = useState("");
-  const [editLink, setEditLink] = useState("");
-  const [editPlatform, setEditPlatform] = useState("");
   const [editColor, setEditColor] = useState(null);
   const [accentKey, setAccentKey] = useState(START_ACCENT);
   const [view, setView] = useState("collection");
@@ -3663,6 +4085,7 @@ export default function App() {
   const [nowName, setNowName] = useState(null); // le dernier jeu commencé
   const [fly, setFly] = useState(null);
   const [collectionStatus, setCollectionStatus] = useState(null);
+  const [byStatus, setByStatus] = useState(false); // la page Avancement
   const [playPicker, setPlayPicker] = useState(false);
   const [collectionSheet, setCollectionSheet] = useState(null);
   const [collectionLayout, setCollectionLayout] = useState("grid");
@@ -3678,10 +4101,8 @@ export default function App() {
   const [sortMode, setSortMode] = useState("manual");
   const [scrolled, setScrolled] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const [editNote, setEditNote] = useState("");
-  const [editOwn, setEditOwn] = useState("auto");
-  const [editStatus, setEditStatus] = useState("todo");
-  const [editCover, setEditCover] = useState(undefined);
+  const leaveSheet = useRef(null); // la fiche ouverte : ce qu'elle enregistre en se fermant
+  const beforeSheet = useRef(null);
   const [undo, setUndo] = useState(null);
   const [lastBackup, setLastBackup] = useState(null);
   const [backupSnooze, setBackupSnooze] = useState(0);
@@ -4123,8 +4544,9 @@ export default function App() {
     });
     if (fresh.length) writeAll(setStatuses(now, fresh.map((name) => [{ name }, "done"]), { ...mirrorOptions(), linked: undefined, log: false }).world);
   }
-  function saveJournalSheet({ id, list, names, console: cons, cover, year }) {
+  function saveJournalSheet({ id, list, names, console: cons, cover, year, keep }) {
     if (id) {
+      const before = savedFrom(keep);
       const old = list ? (listsRef.current.find((l) => l.id === list) || { items: [] }).items.find((x) => x.id === id) : journalRef.current.find((x) => x.id === id);
       if (list) persistLists(withItem(listsRef.current, list, id, { name: names[0], console: cons, cover }));
       else {
@@ -4135,6 +4557,8 @@ export default function App() {
       const twin = ownedTwin({ name: names[0], console: cons });
       const same = old && keyOf(old.name) === keyOf(names[0]);
       if (twin && same && cover && cover !== coverOfItem(old)) saveGame(twin.id, { name: twin.name, console: twin.console, cover });
+      if (keep) return;
+      offerUndo(backTo(before), `« ${names[0]} » modifié`);
     } else {
       const { added, undo: back } = addToJournal({ list, year }, names.map((name) => ({ name, console: cons })));
       offerUndo(added ? back : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : list ? "Déjà dans cette liste" : "Déjà dans cette année");
@@ -4480,15 +4904,15 @@ export default function App() {
   const backRef = useRef(null);
   backRef.current = () => {
     if (menu) return setMenu(null), true;
-    if (collectionSheet) return setCollectionSheet(null), true;
-    if (journalSheet) return setJournalSheet(null), true;
+    if (collectionSheet) return closeSheets(), true;
+    if (journalSheet) return closeSheets(), true;
     if (listSheet) return setListSheet(null), true;
     if (playPicker) return setPlayPicker(false), true;
     if (showMissing) return setShowMissing(false), true;
     if (showSupports) return setShowSupports(false), true;
     if (showSort) return setShowSort(false), true;
     if (showAccent) return setShowAccent(false), true;
-    if (sheet) return setSheet(null), true;
+    if (sheet) return closeSheets(), true;
     if (confirmDelete) return setConfirmDelete(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (showFilters) return setShowFilters(false), true;
@@ -4501,6 +4925,9 @@ export default function App() {
       return closeSettings(), true;
     }
     if (view === "collection") {
+      // Avancement : un avancement, puis tous, puis Collection
+      if (byStatus && !collectionQuery && !collectionFilter.length && !collectionFormat) return collectionStatus ? openStatus(null) : leaveStatuses(), true;
+      if (byStatus) return setCollectionQuery(""), setCollectionFilter(NONE), setCollectionFormat(null), true;
       if (collectionQuery || collectionFilter.length || collectionStatus || collectionFormat) return setCollectionQuery(""), setCollectionFilter(NONE), setCollectionStatus(null), setCollectionFormat(null), true;
       return false;
     }
@@ -4551,6 +4978,9 @@ export default function App() {
     setView(key);
     store.set("rota-tab", key);
   }
+
+  // Rappuyer sur Collection sort de la page Avancement
+  const goTab = (key) => (key === "collection" && view === key && byStatus ? leaveStatuses() : openTab(key));
 
   // --- Clic droit ---
   const [menu, setMenu] = useState(null);
@@ -4674,6 +5104,22 @@ export default function App() {
     if (st) setCollectionFilter(NONE);
     toTop();
   }
+  // Avancement : tous les jeux, rangés par avancement
+  function openStatuses() {
+    setByStatus(true);
+    setCollectionStatus(null);
+    toTop();
+  }
+  function leaveStatuses() {
+    setByStatus(false);
+    setCollectionStatus(null);
+    toTop();
+  }
+  // Depuis la page Avancement, la console choisie reste
+  function openStatus(st) {
+    setCollectionStatus(st);
+    toTop();
+  }
   // Une autre liste s'affiche : on la prend du début, même en venant d'une autre page
   function toTop() {
     scrollPos.current.collection = 0;
@@ -4693,7 +5139,7 @@ export default function App() {
     const taps = (tapsRef.current = { ...(same ? tapsRef.current : { id: g.id, before: readAll() }), at: Date.now() });
     setOwnedStatus(g.id, next);
     // Avec un filtre actif le jeu va quitter l'écran : on laisse de quoi revenir en arrière
-    if (collectionStatus && next !== collectionStatus) {
+    if (byStatus || (collectionStatus && next !== collectionStatus)) {
       offerUndo(() => {
         tapsRef.current = null;
         writeAll(taps.before);
@@ -4756,7 +5202,7 @@ export default function App() {
         if (el) el.focus(), el.select();
       },
       n: () => (view === "journal" ? openAddJournal() : view !== "home" ? openAddSheet() : page ? openAddGame(page.id) : openNewFranchise()),
-      1: () => openTab("collection"),
+      1: () => goTab("collection"),
       2: () => openTab("home"),
       3: () => openTab("journal"),
       j: openPicker,
@@ -4777,13 +5223,15 @@ export default function App() {
   }, [desktop]);
 
   // --- Collection ---
-  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, want, bought }) {
-    const before = readAll();
+  function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, want, bought, keep }) {
+    const before = savedFrom(keep);
+    if (id && !collectionRef.current.some((g) => g.id === id)) return setCollectionSheet(null); // supprimé entre-temps, par la synchro
     if (id) {
       saveGame(id, { name: names[0], console: cons, cover });
       persistCollection(collectionRef.current.map((g) => (g.id === id ? { ...g, format, note, want } : g)));
       if (status !== links.statuses.get(id)) changeStatuses([[{ own: id, console: cons }, status]]);
-      if (bought) offerUndo(backTo(before), `« ${names[0]} » : acheté en ${lower(format)}`);
+      if (keep) return;
+      offerUndo(backTo(before), bought ? `« ${names[0]} » : acheté en ${lower(format)}` : `« ${names[0]} » modifié`);
     } else {
       const { list, added, bought: switched, marked } = mergeCollection(before.collection, names.map((name) => ({ name, console: cons, format, want })), true);
       if (added || switched || marked) persistCollection(list);
@@ -5051,16 +5499,43 @@ export default function App() {
   }
 
   function openEditGame(fid, g) {
-    setEditName(g.name);
-    setEditLink(g.link || "");
-    setEditPlatform(g.platform || "");
-    setEditNote(g.note || "");
-    setEditOwn(g.own || "auto");
-    setEditStatus(g.status || "todo");
     const f = franchisesRef.current.find((x) => x.id === fid);
-    const cover = f && licenceCover(f, g);
-    setEditCover(cover);
-    setSheet({ type: "editGame", fid, gid: g.id, category: normalizeCategory(g.category), cover, look: f ? searchName(f, g) : g.name });
+    if (!f) return;
+    setSheet({ type: "editGame", fid, gid: g.id, look: searchName(f, g), game: { name: g.name, status: g.status || "todo", platform: g.platform || "", own: g.own || "auto", note: g.note || "", link: g.link || "", cover: licenceCover(f, g), category: normalizeCategory(g.category) } });
+  }
+  // Fermer une fenêtre : une fiche garde ce qu'on y a changé, un ajout s'annule
+  function closeSheets() {
+    if (!collectionSheet && !journalSheet && !sheet) return; // déjà en train de se fermer
+    if (leaveSheet.current) return leaveSheet.current();
+    setCollectionSheet(null);
+    setJournalSheet(null);
+    setSheet(null);
+  }
+  useEffect(() => {
+    if (!collectionSheet && !journalSheet && !sheet) beforeSheet.current = null;
+  }, [collectionSheet, journalSheet, sheet]);
+  // keep : l'app passe en arrière-plan, la fiche reste ouverte. « Annuler » revient avant tout ça
+  function savedFrom(keep) {
+    const before = beforeSheet.current || readAll();
+    beforeSheet.current = keep ? before : null;
+    return before;
+  }
+  function saveLicenceGame(next, keep) {
+    const before = savedFrom(keep);
+    const { fid, gid, look, game } = sheet;
+    if (next.cover !== game.cover) {
+      // Le jeu est dans Collection : on change la jaquette là-bas, tout le reste suit
+      const twin = collectionRef.current.find((c) => (links.linked.get(c.id) || []).length === 1 && links.linked.get(c.id)[0].gid === gid);
+      if (twin && !noCover(next.cover)) saveGame(twin.id, { name: twin.name, console: twin.console, cover: next.cover });
+      else saveLicCovers({ [gid]: [look, next.cover || "none", 1] });
+    }
+    const change = { name: next.name, link: normalizeLink(next.link.trim()) || null, platform: next.platform.trim() || null, note: next.note.trim() || undefined, own: next.own === "auto" ? undefined : next.own };
+    persist(franchisesRef.current.map((f) => (f.id !== fid ? f : { ...f, games: f.games.map((g) => (g.id === gid ? { ...g, ...change } : g)) })));
+    const now = franchisesRef.current.flatMap((f) => f.games).find((g) => g.id === gid);
+    if (now && (now.status || "todo") !== next.status) changeStatuses([[{ game: gid }, next.status]]);
+    if (keep) return;
+    offerUndo(backTo(before), `« ${next.name} » modifié`);
+    setSheet(null);
   }
   function openAddGame(fid) {
     setSheet({ type: "addGame", fid });
@@ -5084,22 +5559,6 @@ export default function App() {
       addFranchise(name, editColor, series ? series.games.filter((g) => !series.off.includes(g.id)) : []);
     } else if (sheet.type === "rename") {
       persist(franchisesRef.current.map((f) => (f.id === sheet.fid ? { ...f, name, color: editColor || f.color } : f)));
-    } else {
-      const link = normalizeLink(editLink.trim());
-      const platform = editPlatform.trim();
-      if (editCover !== sheet.cover) {
-        // Le jeu est dans Collection : on change la jaquette là-bas, tout le reste suit
-        const twin = collectionRef.current.find((c) => (links.linked.get(c.id) || []).length === 1 && links.linked.get(c.id)[0].gid === sheet.gid);
-        if (twin && !noCover(editCover)) saveGame(twin.id, { name: twin.name, console: twin.console, cover: editCover });
-        else saveLicCovers({ [sheet.gid]: [sheet.look, editCover || "none", 1] });
-      }
-      persist(
-        franchisesRef.current.map((f) =>
-          f.id !== sheet.fid ? f : { ...f, games: f.games.map((g) => (g.id === sheet.gid ? { ...g, name, link: link || null, platform: platform || null, note: editNote.trim() || undefined, own: editOwn === "auto" ? undefined : editOwn } : g)) }
-        )
-      );
-      const now = franchisesRef.current.flatMap((f) => f.games).find((g) => g.id === sheet.gid);
-      if (now && (now.status || "todo") !== editStatus) changeStatuses([[{ game: sheet.gid }, editStatus]]);
     }
     setSheet(null);
   }
@@ -5170,7 +5629,9 @@ export default function App() {
     const othersPlaying = f.games.some((g) => g.status === "playing" && g.id !== current.id);
     const changes = [[{ game: current.id }, "done"]];
     if (followUp && !othersPlaying) changes.push([{ game: followUp.id }, "playing"]);
-    if (!changeStatuses(changes).full) buzz("light");
+    const { before, full } = changeStatuses(changes);
+    offerUndo(backTo(before), `« ${current.name} » terminé`);
+    if (!full) buzz("light");
   }
 
   // --- Ordre : keys = les éléments visibles dans leur nouvel ordre, les autres gardent leur place ---
@@ -5329,6 +5790,12 @@ export default function App() {
     if (!was || !tooMany || nowPlaying.length < 4) return;
     offerUndo(backTo(was), `Ça fait ${nowPlaying.length} jeux en cours`);
   }, [nowPlaying]);
+  const consoleNames = useMemo(() => [...new Set([...supports.map((x) => x.name), ...collection.map((g) => g.console)])].filter(Boolean), [supports, collection]);
+  const licenceOf = (id) => {
+    const own = (links.linked.get(id) || [])[0];
+    const f = own && franchises.find((x) => x.games.some((g) => g.id === own.gid));
+    return f ? { id: f.id, name: f.name, done: f.games.filter((g) => g.status === "done").length, total: f.games.length } : null;
+  };
   const adding = !!sheet && sheet.type === "new";
   const suggestions = useMemo(() => (adding ? suggestSeries(collection, franchises) : NONE), [adding, collection, franchises]);
 
@@ -5383,7 +5850,6 @@ export default function App() {
   const sheetFranchise = sheet ? franchises.find((f) => f.id === sheet.fid) : null;
   const newName = sheet && sheet.type === "addGame" ? newGameInputs[sheet.fid] || "" : "";
   const newCat = (sheet && newGameCategory[sheet.fid]) || "jeux";
-  const continueColumns = useColumns(280, 12);
   const showCarousel = playingItems.length > 0 && !dq.trim();
 
   const aboutRow = (
@@ -5391,7 +5857,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.3 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.4 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5444,6 +5910,8 @@ export default function App() {
         .desk .m3-btn:active::after { opacity: 0.14; }
         .desk .setting-icon svg { width: 18px; height: 18px; }
         .desk .field:focus-within, .desk textarea:focus { box-shadow: 0 0 0 3px ${glass(T.primary, 0.45)}; }
+        .name-field:focus { background: rgba(0,0,0,0.35) !important; box-shadow: 0 0 0 2px ${glass(T.primary, 0.7)}; }
+        .desk .name-field:hover { background: rgba(255,255,255,0.1); }
         .desk ::selection { background: ${T.primaryContainer}; }
         .menu-item:hover, .menu-item:focus-visible { background: var(--menu-bg); color: var(--menu-fg) !important; outline: none !important; }
         body.dragging, body.dragging * { cursor: grabbing !important; }
@@ -5459,6 +5927,9 @@ export default function App() {
         [data-bright] .done-name { opacity: 1; }
         .done-check { transition: opacity 260ms ease, visibility 0s; }
         [data-observe] .done-check { opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; }
+        .lic-shelf { transition: transform 260ms ${EASE}; }
+        .desk .lic:hover .lic-shelf { transform: translateY(-3px); }
+        .lic:active .lic-shelf { transform: scale(0.985); }
         .tile .cover { transition: transform 360ms ${SPRING}; }
         .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
@@ -5493,6 +5964,9 @@ export default function App() {
         <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
           <ShelfLook.Provider value={shelfStyle}>
           <CollectionView
+            all={byStatus}
+            onAll={byStatus && !collectionStatus ? leaveStatuses : openStatuses}
+            onOpenStatus={openStatus}
             onOrder={orderConsoles}
             observe={observing}
             onObserve={() => {
@@ -5505,7 +5979,7 @@ export default function App() {
             onFilters={() => setShowFilters(true)}
             onOrderGames={orderCollection}
             startY={scrollPos.current.collection}
-            unsorted={(collectionFilter.length ? collectionFilter.some(choicesFor) : !collectionStatus && !sortSnooze) ? unsorted : NONE}
+            unsorted={(collectionFilter.length ? collectionFilter.some(choicesFor) : !collectionStatus && !byStatus && !sortSnooze) ? unsorted : NONE}
             onSort={() => setShowSort(true)}
             onSortLater={sortSnooze ? undefined : sortLater}
             items={collection}
@@ -5693,38 +6167,14 @@ export default function App() {
               </div>
             )}
 
-            {!desktop && missingCount > 0 && !dq.trim() && (
-              <button
-                onClick={() => setShowMissing(true)}
-                className="m3-btn morph w-full flex items-center text-left"
-                style={{ marginTop: 8, minHeight: 64, gap: 14, padding: "8px 14px 8px 12px", borderRadius: SHAPE.card, background: T.surfaceContainer, color: T.onSurface }}
-              >
-                <span className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 40, height: 40, background: T.primaryContainer, color: T.onPrimaryContainer }}>
-                  <ShoppingBag size={22} />
-                </span>
-                <span className="flex flex-col flex-1 min-w-0">
-                  <span style={{ fontSize: 16, fontWeight: 600, lineHeight: "22px" }}>Il me manque</span>
-                  <span style={{ fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>
-                    {missingCount} {missingCount > 1 ? "jeux" : "jeu"} pour finir {missing.length > 1 ? `${missing.length} licences` : missing[0].f.name}
-                  </span>
-                </span>
-                <ChevronRight size={24} color={T.onSurfaceVariant} />
-              </button>
-            )}
+            {showCarousel && <NowHero items={playingItems} picOf={licencePic} first={nowName && keyOf(nowName)} T={T} act={act} />}
 
-            {/* En cours : carrousel */}
-            {showCarousel && (
-              <>
-                <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: desktop ? 12 : 24, marginBottom: 12 }}>
-                  <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>En cours</span>
-                  <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{playingItems.length}</span>
-                </div>
-                <div className={desktop ? "grid" : "no-scrollbar flex overflow-x-auto"} style={desktop ? { gap: 12, gridTemplateColumns: `repeat(${Math.max(Math.min(continueColumns, 4), 1)}, minmax(0, 1fr))` } : { gap: 12, margin: "0 -16px", padding: "0 16px", scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}>
-                  {playingItems.map(({ f, g, follow }) => (
-                    <ContinueCard key={g.id} f={f} g={g} follow={follow} cover={licencePic(f, g)} T={T} act={act} alone={playingItems.length === 1} />
-                  ))}
-                </div>
-              </>
+            {!desktop && missingCount > 0 && !dq.trim() && (
+              <button onClick={() => setShowMissing(true)} className="m3-btn w-full flex items-center text-left" style={{ marginTop: 12, height: 52, gap: 12, padding: "0 12px 0 18px", borderRadius: 26, background: T.surfaceContainer, color: T.onSurface, fontSize: 15 }}>
+                <ShoppingBag size={20} color={BUY_BG} className="shrink-0" />
+                <span className="flex-1 truncate">Il me manque {missingCount} {missingCount > 1 ? "jeux" : "jeu"}</span>
+                <ChevronRight size={22} color={T.onSurfaceVariant} />
+              </button>
             )}
 
             {loaded && franchises.length === 0 && (
@@ -5741,13 +6191,15 @@ export default function App() {
             )}
 
             {activeFranchises.length > 0 && (
-              <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: 28, marginBottom: 12 }}>
+              <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: desktop ? 26 : 28, marginBottom: desktop ? 14 : 16 }}>
                 <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
                 <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{activeFranchises.length}</span>
               </div>
             )}
 
-            <LicenceGrid list={activeFranchises} cardProps={cardProps} movable={sortMode === "manual" && !dq.trim()} onOrder={orderLicences} compact={compact} />
+            <ShelfLook.Provider value={shelfStyle}>
+              <LicenceGrid list={activeFranchises} cardProps={cardProps} movable={sortMode === "manual" && !dq.trim()} onOrder={orderLicences} compact={compact} />
+            </ShelfLook.Provider>
 
             </>
             )}
@@ -6028,7 +6480,15 @@ export default function App() {
           filter={collectionFilter}
           status={collectionStatus}
           statusCounts={statusCounts}
+          all={byStatus}
+          onAll={() => {
+            openStatuses();
+            setCollectionFilter(NONE);
+            setCollectionFormat(null);
+            openTab("collection");
+          }}
           onStatus={(st) => {
+            setByStatus(true);
             filterStatus(st);
             openTab("collection");
           }}
@@ -6042,7 +6502,7 @@ export default function App() {
           onCollection={(name, add) => {
             toTop();
             setCollectionFilter(!name ? NONE : add ? flipIn(collectionFilter, name) : [name]);
-            if (!name) setCollectionStatus(null), setCollectionFormat(null);
+            if (!name) setByStatus(false), setCollectionStatus(null), setCollectionFormat(null);
             openTab("collection");
           }}
           onProgress={() => openTab("home")}
@@ -6053,28 +6513,48 @@ export default function App() {
           sync={syncToken ? (syncStatus.error ? "Synchronisation en attente" : syncStatus.busy ? "Synchronisation…" : "Synchronisé") : null}
         />
       )}
-      {!desktop && view !== "settings" && <FloatingNav tab={tab} onTab={openTab} onAdd={view === "collection" ? openAddSheet : view === "journal" ? openAddJournal : page ? () => openAddGame(page.id) : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : view === "journal" ? "Ajouter au journal" : page ? "Ajouter un jeu" : "Nouvelle licence"} T={T} />}
+      {!desktop && view !== "settings" && <FloatingNav tab={tab} onTab={goTab} onAdd={view === "collection" ? openAddSheet : view === "journal" ? openAddJournal : page ? () => openAddGame(page.id) : openNewFranchise} addLabel={view === "collection" ? "Ajouter des jeux" : view === "journal" ? "Ajouter au journal" : page ? "Ajouter un jeu" : "Nouvelle licence"} T={T} />}
 
       {/* Ajout ou modification d'un jeu de la collection */}
-      <Overlay open={!!collectionSheet} onClose={() => setCollectionSheet(null)} T={T} kind="sheet">
-        {collectionSheet && (
-          <CollectionSheet
-            key={collectionSheet.key}
-            initial={collectionSheet}
-            status={links.statuses.get(collectionSheet.id)}
-            items={collection}
-            consoles={[...new Set([...supports.map((x) => x.name), ...collection.map((g) => g.console)])].filter(Boolean)}
-            T={T}
-            onSave={saveCollectionSheet}
-            onImport={(file) => {
-              setCollectionSheet(null);
-              if (file) importFiles([file]);
-              else fileInputRef.current && fileInputRef.current.click();
-            }}
-            onDelete={deleteFromCollection}
-            onClose={() => setCollectionSheet(null)}
-          />
-        )}
+      <Overlay open={!!collectionSheet} onClose={closeSheets} T={T} kind="sheet" bleed={!!collectionSheet && !!collectionSheet.id}>
+        {collectionSheet &&
+          (collectionSheet.id ? (
+            <GameSheet
+              key={collectionSheet.key}
+              leave={leaveSheet}
+              initial={collectionSheet}
+              status={links.statuses.get(collectionSheet.id)}
+              items={collection}
+              consoles={consoleNames}
+              licence={licenceOf(collectionSheet.id)}
+              onLicence={() => {
+                const { id } = licenceOf(collectionSheet.id);
+                closeSheets();
+                shutCase();
+                openTab("home");
+                setSelectedFid(id);
+              }}
+              T={T}
+              onSave={saveCollectionSheet}
+              onDelete={deleteFromCollection}
+              onClose={() => setCollectionSheet(null)}
+            />
+          ) : (
+            <CollectionSheet
+              key={collectionSheet.key}
+              initial={collectionSheet}
+              items={collection}
+              consoles={consoleNames}
+              T={T}
+              onSave={saveCollectionSheet}
+              onImport={(file) => {
+                setCollectionSheet(null);
+                if (file) importFiles([file]);
+                else fileInputRef.current && fileInputRef.current.click();
+              }}
+              onClose={() => setCollectionSheet(null)}
+            />
+          ))}
       </Overlay>
 
       {/* Couleur de l'app */}
@@ -6093,8 +6573,13 @@ export default function App() {
       </Overlay>
 
       {/* Ajout ou modification d'un jeu fini */}
-      <Overlay open={!!journalSheet} onClose={() => setJournalSheet(null)} T={T} kind="sheet">
-        {journalSheet && <JournalSheet key={journalSheet.key} initial={journalSheet} collection={collection} taken={journalSheet.list ? (lists.find((l) => l.id === journalSheet.list) || { items: NONE }).items : journal} T={T} onSave={saveJournalSheet} onQuick={(x, where) => addToJournal(where, [x])} onDelete={deleteFromJournal} onClose={() => setJournalSheet(null)} />}
+      <Overlay open={!!journalSheet} onClose={closeSheets} T={T} kind="sheet" bleed={!!journalSheet && !!journalSheet.id}>
+        {journalSheet &&
+          (journalSheet.id ? (
+            <JournalGameSheet key={journalSheet.key} shown={journalItem(journalSheet).cover} leave={leaveSheet} initial={journalSheet} listName={(lists.find((l) => l.id === journalSheet.list) || {}).name} T={T} onSave={saveJournalSheet} onDelete={deleteFromJournal} onClose={() => setJournalSheet(null)} />
+          ) : (
+            <JournalSheet key={journalSheet.key} initial={journalSheet} collection={collection} taken={journalSheet.list ? (lists.find((l) => l.id === journalSheet.list) || { items: NONE }).items : journal} T={T} onSave={saveJournalSheet} onQuick={(x, where) => addToJournal(where, [x])} onClose={() => setJournalSheet(null)} />
+          ))}
       </Overlay>
 
       {/* Nouvelle liste, ou son nom */}
@@ -6185,7 +6670,7 @@ export default function App() {
               onClick={() => {
                 setShowMissing(false);
                 setCollectionQuery("");
-                filterStatus(null);
+                leaveStatuses();
                 setCollectionFormat(null);
                 setCollectionFilter([BUY]);
                 openTab("collection");
@@ -6235,12 +6720,26 @@ export default function App() {
       </Overlay>
 
       {/* Feuille de modification (élément ou licence) */}
-      <Overlay open={!!sheet} onClose={() => setSheet(null)} T={T} kind="sheet">
-        {sheet && (
+      <Overlay open={!!sheet} onClose={closeSheets} T={T} kind="sheet" bleed={!!sheet && sheet.type === "editGame"}>
+        {sheet && sheet.type === "editGame" && (
+          <LicenceGameSheet
+            key={sheet.gid}
+            leave={leaveSheet}
+            initial={{ ...sheet.game, look: sheet.look }}
+            licence={sheetFranchise ? sheetFranchise.name : ""}
+            T={T}
+            onSave={saveLicenceGame}
+            onDelete={() => {
+              setSheet(null);
+              setConfirmDelete({ type: "game", franchiseId: sheet.fid, gameId: sheet.gid, label: sheet.game.name });
+            }}
+            onClose={() => setSheet(null)}
+          />
+        )}
+        {sheet && sheet.type !== "editGame" && (
           <div className="flex flex-col gap-3 px-6 pt-2">
-            <SheetTitle>{{ new: "Nouvelle licence", rename: "Modifier la licence", addGame: "Ajouter à la licence", editGame: "Modifier" }[sheet.type]}</SheetTitle>
-            {(sheet.type === "editGame" || sheet.type === "addGame") && sheetFranchise && <span style={{ fontSize: desktop ? 12 : 14, color: T.onSurfaceVariant, marginTop: -12 }}>{sheetFranchise.name}</span>}
-            {sheet.type === "editGame" && <CoverPicker name={sheet.look} cover={editCover} onPick={setEditCover} T={T} />}
+            <SheetTitle>{{ new: "Nouvelle licence", rename: "Modifier la licence", addGame: "Ajouter à la licence" }[sheet.type]}</SheetTitle>
+            {sheet.type === "addGame" && sheetFranchise && <span style={{ fontSize: desktop ? 12 : 14, color: T.onSurfaceVariant, marginTop: -12 }}>{sheetFranchise.name}</span>}
             {sheet.type === "addGame" && (
               <>
                 {shownStats.length > 0 && <Choices T={T} value={newCat} onPick={(v) => setNewGameCategory((x) => ({ ...x, [sheet.fid]: v }))} options={CATEGORIES.map((c) => [c.key, c.label])} />}
@@ -6337,44 +6836,15 @@ export default function App() {
                 </div>
               </>
             )}
-            {sheet.type === "editGame" && (
-              <>
-                <Choices T={T} cols={3} value={editStatus} onPick={setEditStatus} options={STATUSES.map((st) => [st, STATUS_LABEL[st]])} />
-                <Field
-                  icon={<StickyNote size={18} color={T.onSurfaceVariant} className="shrink-0" />}
-                  value={editNote}
-                  onChange={setEditNote}
-                  placeholder="Note (ex. : faire le DLC)"
-                  T={T}
-                  onEnter={commitSheet}
-                />
-                <Field
-                  icon={<Link2 size={18} color={T.onSurfaceVariant} className="shrink-0" />}
-                  value={editLink}
-                  onChange={setEditLink}
-                  placeholder="Lien (optionnel)"
-                  T={T}
-                  onEnter={commitSheet}
-                />
-                {sheet.category === "jeux" && (
-                  <>
-                    <FieldLabel T={T}>Console</FieldLabel>
-                    <PlatformChips value={editPlatform} onPick={setEditPlatform} T={T} presets={[...new Set([...supports.map((x) => x.name), editPlatform])].filter(Boolean)} />
-                    <FieldLabel T={T}>Est-ce que je l'ai ?</FieldLabel>
-                    <Choices T={T} value={editOwn} onPick={setEditOwn} options={[["auto", "Auto"], ["yes", "Je l'ai"], ["no", "À acheter"]]} />
-                  </>
-                )}
-              </>
-            )}
             <div className="flex items-center justify-end gap-2 pt-3">
-              {(sheet.type === "editGame" || sheet.type === "rename") && (
+              {sheet.type === "rename" && (
                 <>
                   <Btn
                     T={T}
                     kind="danger"
                     onClick={() => {
                       setSheet(null);
-                      setConfirmDelete(sheet.type === "rename" ? { type: "franchise", franchiseId: sheet.fid, label: sheetFranchise ? sheetFranchise.name : editName } : { type: "game", franchiseId: sheet.fid, gameId: sheet.gid, label: editName });
+                      setConfirmDelete({ type: "franchise", franchiseId: sheet.fid, label: sheetFranchise ? sheetFranchise.name : editName });
                     }}
                     
                   >
