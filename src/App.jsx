@@ -48,6 +48,7 @@ import {
   SwapVert,
   Shelf,
   PhotoWall,
+  Eye,
 } from "./icons.jsx";
 import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, yearOf } from "./journal.js";
 import { cleanLists, mergeMyLists, withItem, withItems, withList, withListName, withOrder, withoutItem } from "./lists.js";
@@ -1020,7 +1021,8 @@ function SectionLabel({ children, T }) {
 
 // --- Onglet Collection ---
 // Jaquette au format 3:4. Les boîtes d'un autre format restent entières, sur leur propre image floutée.
-const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint, Icon = Gamepad2 }) {
+// dim : jeu terminé, sa jaquette s'assombrit (le mode observation enlève ce voile)
+const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint, Icon = Gamepad2, dim }) {
   const known = useCover(cover);
   const url = src || known;
   const [fit, setFit] = useState("cover");
@@ -1046,6 +1048,7 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint,
           <Icon size={icon} />
         </span>
       )}
+      <span aria-hidden="true" className={dim ? "veil veil-on" : "veil"} />
     </div>
   );
 });
@@ -1144,7 +1147,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
     <div data-flip="scale" data-order={grab ? g.id : undefined} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }}>
       <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
-          <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
+          <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
           <span style={{ position: "absolute", right: 8, top: 8 }}>
             <FormatBadge format={g.want || g.format} T={T} onCover />
           </span>
@@ -1159,7 +1162,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
             </Tag>
           )}
         </span>
-        <span style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 500, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
+        <span className={status === "done" ? "done-name" : undefined} style={{ fontSize: 13, lineHeight: "17px", minHeight: 34, fontWeight: 500, padding: "0 2px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
           {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
         </span>
       </button>
@@ -1251,9 +1254,9 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
         style={{ minHeight: desktop ? 46 : 72, gap: desktop ? 12 : 10, padding: desktop ? "4px 10px 4px 8px" : "8px 2px 8px 10px", color: T.onSurface, borderRadius: "inherit" }}
       >
         <span className="shrink-0" style={{ width: desktop ? 28 : 42 }}>
-          <Cover cover={g.cover} T={T} radius={desktop ? 5 : 10} icon={desktop ? 14 : 18} />
+          <Cover cover={g.cover} T={T} radius={desktop ? 5 : 10} icon={desktop ? 14 : 18} dim={status === "done"} />
         </span>
-        <span className="flex flex-col flex-1 min-w-0">
+        <span className={`flex flex-col flex-1 min-w-0 ${status === "done" ? "done-name" : ""}`}>
           <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", overflowWrap: "anywhere" }}>
             {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
           </span>
@@ -1671,9 +1674,7 @@ const GameTile = memo(function GameTile({ g, fid, n, cover, own, lc, T, query, c
       <button onClick={() => act.editGame(fid, g)} onContextMenu={(e) => (desktop ? act.menuGame(e, fid, g) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
           <span className="block" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, boxShadow: g.status === "playing" ? `0 0 0 2px ${T.surface}, 0 0 0 4px ${PLAYING}` : "none", transition: "box-shadow 200ms ease" }}>
-            <span className="block" style={{ opacity: done ? 0.5 : 1, transition: "opacity 200ms ease" }}>
-              <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} tint={lc} Icon={catIcon(g.category)} />
-            </span>
+            <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} tint={lc} Icon={catIcon(g.category)} dim={done} />
           </span>
           <span className="flex items-center justify-center" style={{ ...badge, position: "absolute", left: 8, top: 8, background: "rgba(0,0,0,0.72)", color: "#fff", fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{n}</span>
           {own === "missing" && !done && (
@@ -1878,6 +1879,17 @@ const LAYOUTS = [
 ];
 
 // Mac : les trois côte à côte. Téléphone : un bouton qui passe à la suivante
+// Mode observation : toutes les jaquettes en clair, sans les coches. Éteint, les jeux terminés s'assombrissent
+function ObserveBtn({ on, onClick, T }) {
+  const desktop = useContext(Desktop);
+  const label = on ? "Quitter le mode observation" : "Mode observation";
+  return (
+    <button onClick={onClick} aria-pressed={on} aria-label="Mode observation" title={desktop ? label : undefined} className="m3-btn shrink-0 flex items-center justify-center" style={{ ...(desktop ? { width: 34, height: 34, borderRadius: SHAPE.mac } : ICON_BUTTON(false)), background: on ? T.primaryContainer : "transparent", color: on ? T.onPrimaryContainer : desktop ? T.onSurfaceVariant : T.primary }}>
+      <Eye size={desktop ? 24 : 22} />
+    </button>
+  );
+}
+
 function LayoutPick({ T, value, onPick }) {
   const desktop = useContext(Desktop);
   if (!desktop) {
@@ -1975,8 +1987,9 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
           </>
         )}
         {g.want && <span className="absolute" style={{ inset: 0, borderRadius: cart ? 7 : 4, border: `1.5px dashed ${T.outline}` }} />}
+        <span aria-hidden="true" className={status === "done" ? "veil veil-on" : "veil"} />
         {status !== "todo" && (
-          <span className="absolute flex items-center justify-center" style={{ ...(cart ? { right: 12, bottom: 13 } : { left: "50%", bottom: 6, marginLeft: -9 }), width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
+          <span className="done-check absolute flex items-center justify-center" style={{ ...(cart ? { right: 12, bottom: 13 } : { left: "50%", bottom: 6, marginLeft: -9 }), width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
             <Mark size={status === "paused" ? 12 : 13} />
           </span>
         )}
@@ -2157,7 +2170,7 @@ function Shelves({ list, groups, wantsLast, single, T, statuses, onEdit, onMenu,
   );
 }
 
-function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, sort, format, setFormat, onFilters, onOrderGames, startY }) {
+function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, observe, onObserve, sort, format, setFormat, onFilters, onOrderGames, startY }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -2243,6 +2256,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
                 <Upload size={24} />
               </IconBtn>
             )}
+            {desktop && items.length > 0 && <ObserveBtn on={observe} onClick={onObserve} T={T} />}
             {items.length > 1 && (
               <IconBtn onClick={onFilters} label="Trier et filtrer" T={T}>
                 <SlidersHorizontal size={24} color={sort !== "az" || format ? T.primary : undefined} />
@@ -2276,6 +2290,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       {!desktop && items.length > 0 && (
         <>
           <FilterHead T={T} Icon={ProgressPie} label="Avancement" open={statusOpen} onToggle={foldStatus} value={status && STATUS_LABEL[status]}>
+            <ObserveBtn on={observe} onClick={onObserve} T={T} />
             {!statusOpen && (
               <button onClick={onPick} aria-label="Je joue à quoi ?" className="m3-btn shrink-0 flex items-center justify-center" style={{ ...ICON_BUTTON(false), color: T.primary, animation: `homeIn ${FOLD_MS}ms ease` }}>
                 <Dices size={22} />
@@ -2288,7 +2303,8 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
         </>
       )}
 
-      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px`, willChange: desktop ? undefined : "transform" /* plier un filtre déplace les jeux sans les redessiner */ }}>
+      {/* Filtre « Terminé » : les assombrir tous ne dirait plus rien */}
+      <main data-observe={observe ? "" : undefined} data-bright={observe || status === "done" ? "" : undefined} className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom)) ${layout === "list" ? 8 : 16}px`, willChange: desktop ? undefined : "transform" /* plier un filtre déplace les jeux sans les redessiner */ }}>
         {loaded && items.length === 0 && (
           <div className="flex flex-col items-center text-center gap-3 px-6" style={{ paddingTop: 72 }}>
             <Library size={48} color={T.primary} />
@@ -2603,9 +2619,7 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
     <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }) }}>
       <button onClick={() => onEdit(e, list)} onContextMenu={(ev) => (desktop ? onMenu(ev, e, list) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
-          <span className="block" style={{ opacity: status === "done" ? 0.5 : 1, transition: "opacity 200ms ease" }}>
-            <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} />
-          </span>
+          <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
           <span className="flex items-center justify-center" style={{ position: "absolute", left: 8, top: 8, minWidth: 24, height: 24, padding: "0 6px", boxSizing: "border-box", borderRadius: 12, background: "rgba(0,0,0,0.72)", color: "#fff", fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums", boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>{n}</span>
           {e.console && (
             <Tag T={T} look={consoleColor(e.console)} onCover title={e.console} style={{ position: "absolute", left: 8, bottom: 8, minWidth: `min(${TAG_W}px, calc(100% - ${room}px))`, maxWidth: `calc(100% - ${room}px)` }}>
@@ -3516,6 +3530,7 @@ export default function App() {
   const [collectionSort, setCollectionSort] = useState("az");
   const [collectionFormat, setCollectionFormat] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [observing, setObserving] = useState(false); // mode observation
   const [shelfStyle, setShelfStyle] = useState("plain");
   const [leftDone, setLeftDone] = useState(null); // retiré du Journal, encore terminé ailleurs
   const [wall, setWall] = useState(null); // { year, items }
@@ -4236,6 +4251,7 @@ export default function App() {
     })();
     (async () => {
       if ((await store.get("rota-haptics")) === "0") setHapticsOn(false);
+      if ((await store.get("rota-observe")) === "1") setObserving(true);
       if ((await store.get("rota-now-back")) === "0") setNowBack(false);
       if ((await store.get("rota-too-many")) === "0") setTooMany(false);
       setNowName(await store.get("rota-now"));
@@ -5193,7 +5209,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.0 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.1 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5254,6 +5270,13 @@ export default function App() {
         .morph:active { transform: scale(0.97); }
         .spine-box { transition: transform 220ms ${EASE}, background-color 200ms ease; }
         .desk .spine-box:hover:not([aria-expanded=true]) { transform: translateY(-10px); }
+        .veil { position: absolute; inset: 0; background: #17171A; opacity: 0; pointer-events: none; transition: opacity 420ms ${EASE}; }
+        .veil-on { opacity: 0.64; }
+        .done-name { opacity: 0.6; transition: opacity 420ms ${EASE}; }
+        [data-bright] .veil-on { opacity: 0; }
+        [data-bright] .done-name { opacity: 1; }
+        .done-check { transition: opacity 260ms ease, visibility 0s; }
+        [data-observe] .done-check { opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; }
         .tile .cover { transition: transform 360ms ${SPRING}; }
         .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
@@ -5289,6 +5312,11 @@ export default function App() {
           <ShelfLook.Provider value={shelfStyle}>
           <CollectionView
             onOrder={orderConsoles}
+            observe={observing}
+            onObserve={() => {
+              buzz("light");
+              toggleSetting("rota-observe", !observing, setObserving);
+            }}
             sort={collectionSort}
             format={collectionFormat}
             setFormat={setCollectionFormat}
