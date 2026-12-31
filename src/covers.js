@@ -1,6 +1,8 @@
 // Jaquettes des jeux. La collection ne garde qu'une référence courte (« wiki:Titre de la page ») ;
 // l'image vient de Wikipédia et reste ensuite sur l'appareil pour marcher hors connexion.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { EXCLUSIVES, psImage } from "./exclusives.js";
+import { looseKey, nameKey } from "./names.js";
 
 const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1";
 const API = `${WIKI}&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=330&pilimit=50`;
@@ -270,10 +272,16 @@ export async function loadCovers(refs) {
 // --- Images HD ---
 // Wikipédia n'a que de petites images (environ 270 × 360). Une fois l'app affichée, on cherche mieux en arrière-plan :
 // l'affiche de Steam (600 × 900) pour les jeux qui y sont, le scan de la boîte (512 × 456) pour la DS et la 3DS.
+const NONE = [];
 const HD_KEY = "rota-hd-covers";
 let hd = {}; // référence -> 1 (gardée ici), une adresse (affichée en direct), ou le jour de la dernière recherche sans résultat
 try {
   hd = JSON.parse(localStorage.getItem(HD_KEY)) || {};
+  // Depuis la 5.7, on sait en trouver plus : les recherches sans résultat repartent
+  if (localStorage.getItem("rota-hd-search") !== "2") {
+    for (const k in hd) if (hd[k] > 1) delete hd[k];
+    localStorage.setItem("rota-hd-search", "2");
+  }
 } catch (e) {}
 let hdSave = null;
 const today = () => Math.floor(Date.now() / 86400000);
@@ -289,12 +297,60 @@ function markHd(ref, value) {
 const hasHd = (ref) => hd[ref] === 1 || typeof hd[ref] === "string";
 const settled = (ref) => hasHd(ref) || (hd[ref] > 1 && today() - hd[ref] < 30);
 
-const steam = (id) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900_2x.jpg`;
+const steam = (id, file) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${file}`;
+
+// Les adresses relevées chez Steam à la mise en ligne (scripts/affiches.mjs)
+let table = null;
+const steamTable = () =>
+  (table =
+    table ||
+    fetch(new URL("affiches.json", document.baseURI))
+      .then((r) => r.json())
+      .catch(() => ((table = null), { names: {}, loose: {}, apps: {} })));
+
+// Les numéros Steam d'un jeu, gardés d'une fois sur l'autre
+const IDS_KEY = "rota-steam-ids";
+let ids = {};
+try {
+  ids = JSON.parse(localStorage.getItem(IDS_KEY)) || {};
+} catch (e) {}
+async function steamIds(ref, item) {
+  const known = ids[ref];
+  if (Array.isArray(known) || (known && today() - known < 30)) return Array.isArray(known) ? known : [];
+  const title = ref.slice(5);
+  const { names, loose } = await steamTable();
+  const key = nameKey(title);
+  let list = [];
+  // Une année dans le titre veut dire que plusieurs jeux portent ce nom : seule la fiche du jeu peut trancher
+  if (names[key] && !/\(\d{4}/.test(title)) list = [names[key]];
+  else {
+    if (item === undefined) {
+      const q = await pages(`&titles=${encodeURIComponent(title)}`, HD_API);
+      item = ((q.pages || [])[0] || {}).pageprops;
+      item = item && item.wikibase_item;
+    }
+    if (item) {
+      const data = await (await get(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${item}&property=P1733&props=&format=json&origin=*`)).json();
+      const claims = ((data.claims || {}).P1733 || []).filter((c) => c.rank !== "deprecated" && c.mainsnak.datavalue);
+      list = claims
+        .sort((a, b) => (b.rank === "preferred") - (a.rank === "preferred"))
+        .slice(0, 3)
+        .map((c) => Number(c.mainsnak.datavalue.value));
+    }
+    const near = loose[key] || names[looseKey(title)] || loose[looseKey(title)];
+    if (!list.length && near) list = [near];
+  }
+  ids[ref] = list.length ? list : today();
+  try {
+    localStorage.setItem(IDS_KEY, JSON.stringify(ids));
+  } catch (e) {}
+  return list;
+}
 
 // Une image lourde est ramenée à la taille utile à l'écran
-async function fitted(blob) {
+async function fitted(blob, max = 640) {
   const img = await createImageBitmap(blob);
-  const k = Math.min(1, 640 / img.width);
+  const k = Math.min(1, max / img.width);
   if (k === 1 && blob.type === "image/jpeg") return img.close(), blob;
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * k);
@@ -331,6 +387,7 @@ async function sharper(ref, src) {
   const url = URL.createObjectURL(best);
   probe.src = url;
   await probe.decode(); // prête avant de remplacer l'autre : rien ne clignote
+  if (probe.naturalWidth < 400) return false;
   await keep(`hd:${ref}`, best);
   markHd(ref, 1);
   publish(ref, url);
@@ -339,17 +396,6 @@ async function sharper(ref, src) {
 
 // Les noms des scans de boîtes, dans un fichier livré avec l'app
 let shelf = null;
-const nameKey = (t) =>
-  String(t)
-    .replace(/\([^)]*\)/g, " ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f'’]/g, "")
-    .toLowerCase()
-    .replace(/colours/g, "colors")
-    .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\b(the|le|la|les|l)\b/g, " ")
-    .replace(/ +/g, " ")
-    .trim();
 async function boxFile(sys, titles) {
   if (!shelf) {
     const data = await (await fetch(new URL("boites-ds.json", document.baseURI))).json();
@@ -381,14 +427,15 @@ async function sharpenBox(ref) {
   if (!file || !(await sharper(ref, `https://raw.githubusercontent.com/libretro-thumbnails/${REPO[sys]}/master/Named_Boxarts/${encodeURIComponent(file)}.png`))) markHd(ref, today());
 }
 
+const posterOf = async (ref, id, apps) => {
+  const coded = apps[id] && apps[id][0];
+  return (coded && (await sharper(ref, steam(id, `${coded}.jpg`)))) || (await sharper(ref, steam(id, "library_600x900_2x.jpg")));
+};
 async function sharpenGame(ref, page) {
-  const item = page && page.pageprops && page.pageprops.wikibase_item;
-  if (item) {
-    const data = await (await get(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${item}&property=P1733&props=&format=json&origin=*`)).json();
-    const claims = ((data.claims || {}).P1733 || []).filter((c) => c.rank !== "deprecated" && c.mainsnak.datavalue);
-    claims.sort((a, b) => (b.rank === "preferred") - (a.rank === "preferred"));
-    for (const c of claims.slice(0, 3)) if (await sharper(ref, steam(c.mainsnak.datavalue.value))) return;
-  }
+  const [own] = EXCLUSIVES[nameKey(ref.slice(5))] || NONE;
+  if (own && (await sharper(ref, psImage(own)))) return;
+  const { apps } = await steamTable();
+  for (const id of await steamIds(ref, (page && page.pageprops && page.pageprops.wikibase_item) || null)) if (await posterOf(ref, id, apps)) return;
   // Pas sur Steam : l'image de Wikipédia, si elle est plus grande que celle qu'on avait demandée
   const big = page && page.thumbnail;
   if (big && big.width > 380 && (await sharper(ref, big.source))) return;
@@ -444,6 +491,240 @@ async function sharpen(refs) {
   if (more.length && misses < 6) sharpen(more);
 }
 
+// Vrai si l'affiche supporte d'être montrée en grand
+export const isSharp = (ref) => String(ref).startsWith("data:") || hasHd(ref);
+
+// --- Grande image sans titre, et logo du jeu ---
+// Steam donne pour chaque jeu une image de 3840 × 1240 et son logo détouré. Demandés seulement pour le jeu qu'on regarde.
+const ART_KEY = "rota-art";
+let artInfo = {}; // référence -> { x, logo: [largeur, hauteur], at } une fois gardés ici, ou le jour d'une recherche sans résultat
+try {
+  artInfo = JSON.parse(localStorage.getItem(ART_KEY)) || {};
+} catch (e) {}
+const arts = new Map(); // référence -> { url, x, logo, ratio }
+const saveArt = (ref, info) => {
+  artInfo[ref] = info;
+  try {
+    localStorage.setItem(ART_KEY, JSON.stringify(artInfo));
+  } catch (e) {}
+};
+const showArt = (ref, art) => {
+  arts.set(ref, art);
+  watchers.forEach((f) => f());
+};
+
+// Télécharge une image. { blob } si le site la laisse lire, { src } si elle ne peut que s'afficher, null si elle n'existe pas
+async function grab(src, minWidth) {
+  let res = null;
+  try {
+    res = await fetch(src, { signal: AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined });
+  } catch (e) {
+    if (navigator.onLine === false) throw e;
+  }
+  if (res && !res.ok) {
+    if (res.status === 404 || res.status === 403) return null;
+    throw new Error(`refus ${res.status}`);
+  }
+  const probe = new Image();
+  if (!res) {
+    probe.src = src;
+    return (await probe.decode().then(() => true, () => false)) && probe.naturalWidth >= minWidth ? { src, w: probe.naturalWidth, h: probe.naturalHeight } : null;
+  }
+  const blob = await res.blob();
+  return /^image\//.test(blob.type) ? { blob } : null;
+}
+
+const canvasOf = (img, w, h) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const pen = c.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(img, 0, 0, w, h);
+  return [c, pen];
+};
+
+// Où regarder dans l'image : la bande la plus riche en détails, avec une préférence pour le milieu
+async function focusOf(blob) {
+  const img = await createImageBitmap(blob);
+  const [W, H] = [120, 39];
+  const px = canvasOf(img, W, H)[1].getImageData(0, 0, W, H).data;
+  img.close();
+  const lum = (x, y) => {
+    const i = (y * W + x) * 4;
+    return 0.3 * px[i] + 0.6 * px[i + 1] + 0.1 * px[i + 2];
+  };
+  const col = Array.from({ length: W }, (_, x) => {
+    let n = 0;
+    for (let y = 1; y < H - 1; y++) if (x && x < W - 1) n += Math.min(60, Math.abs(lum(x + 1, y) - lum(x - 1, y))) + Math.min(60, Math.abs(lum(x, y + 1) - lum(x, y - 1)));
+    return n;
+  });
+  const wide = Math.round(W * 0.2);
+  let best = [0, 0.5];
+  for (let x = 0; x + wide <= W; x++) {
+    const at = (x + wide / 2) / W;
+    const score = col.slice(x, x + wide).reduce((a, b) => a + b, 0) * (1 - 0.9 * Math.abs(at - 0.52));
+    if (score > best[0]) best = [score, at];
+  }
+  return Math.round(best[1] * 100) / 100;
+}
+
+// L'affiche est déjà centrée sur le personnage : on le retrouve dans la grande image en la glissant dessus, à plusieurs tailles.
+// Quand l'affiche montre autre chose, la ressemblance reste sous 0,64
+async function subjectOf(blob, ref) {
+  const poster = coverUrl(ref);
+  if (!poster || /^http/.test(poster)) return null;
+  const read = async (src, w, h) => {
+    const img = typeof src === "string" ? await loadImage(src) : await createImageBitmap(src);
+    const ratio = (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
+    const W = w || Math.round(h * ratio);
+    return { w: W, h, px: canvasOf(img, W, h)[1].getImageData(0, 0, W, h).data };
+  };
+  const big = await read(blob, 124, 40);
+  let best = [0.68, null];
+  for (const k of [0.77, 0.85, 0.93, 1, 1.1, 1.2, 1.32, 1.45, 1.6, 1.76, 1.95, 2.15]) {
+    const p = await read(poster, 0, Math.round(40 * k));
+    const [x0, x1, y0, y1] = [Math.floor(p.w * 0.08), Math.floor(p.w * 0.92), Math.floor(p.h * 0.34), Math.floor(p.h * 0.72)];
+    const [a, b] = [y1 - y0, x1 - x0];
+    if (a > big.h || b > big.w) continue;
+    const n = a * b;
+    const t = new Float32Array(n * 3);
+    const mean = [0, 0, 0];
+    for (let y = 0; y < a; y++) for (let x = 0; x < b; x++) for (let c = 0; c < 3; c++) mean[c] += (t[(y * b + x) * 3 + c] = p.px[((y + y0) * p.w + x + x0) * 4 + c]) / n;
+    let tt = 0;
+    for (let i = 0; i < t.length; i++) tt += (t[i] -= mean[i % 3]) ** 2;
+    for (let Y = 0; Y + a <= big.h; Y += 2)
+      for (let X = 0; X + b <= big.w; X++) {
+        let [cross, sq] = [0, 0];
+        const sum = [0, 0, 0];
+        for (let y = 0; y < a; y++)
+          for (let x = 0; x < b; x++) {
+            const at = ((Y + y) * big.w + X + x) * 4;
+            for (let c = 0; c < 3; c++) {
+              const v = big.px[at + c];
+              cross += v * t[(y * b + x) * 3 + c]; // t est centré : la moyenne de v ne compte pas
+              sum[c] += v;
+              sq += v * v;
+            }
+          }
+        const spread = sq - (sum[0] ** 2 + sum[1] ** 2 + sum[2] ** 2) / n;
+        const alike = spread > 0 && tt > 0 ? cross / Math.sqrt(spread * tt) : 0;
+        if (alike > best[0]) best = [alike, (X + b / 2) / big.w];
+      }
+    await wait(0); // laisse l'écran respirer entre deux tailles
+  }
+  return best[1] && Math.round(best[1] * 100) / 100;
+}
+const loadImage = async (src) => {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+};
+
+// Le logo arrive au milieu d'un cadre vide : on enlève les bords transparents
+async function trimmed(blob) {
+  const img = await createImageBitmap(blob);
+  const [w, h] = [img.width, img.height];
+  const [c, pen] = canvasOf(img, w, h);
+  img.close();
+  const px = pen.getImageData(0, 0, w, h).data;
+  let [l, t, r, b] = [w, h, 0, 0];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (px[(y * w + x) * 4 + 3] > 40) {
+        if (x < l) l = x;
+        if (x > r) r = x;
+        if (y < t) t = y;
+        if (y > b) b = y;
+      }
+  if (r - l < 40 || b - t < 12) return null; // vide
+  let [n, sum] = [0, 0];
+  for (let i = 0; i < px.length; i += 16) if (px[i + 3] > 160) n++, (sum += 0.3 * px[i] + 0.6 * px[i + 1] + 0.1 * px[i + 2]);
+  const out = document.createElement("canvas");
+  out.width = r - l + 1;
+  out.height = b - t + 1;
+  out.getContext("2d").drawImage(c, l, t, out.width, out.height, 0, 0, out.width, out.height);
+  return { blob: await new Promise((ok) => out.toBlob(ok, "image/png")), w: out.width, h: out.height, dark: sum / (n || 1) < 70 };
+}
+
+async function findArt(ref) {
+  const [, own] = EXCLUSIVES[nameKey(ref.slice(5))] || NONE;
+  const { apps } = await steamTable();
+  const list = await steamIds(ref);
+  let pic = own ? await grab(psImage(own), 1000) : null;
+  let logo = null;
+  for (const id of list) {
+    const coded = apps[id] && apps[id][1];
+    if (!pic && coded) pic = await grab(steam(id, `${coded}.jpg`), 1000);
+    if (!pic) pic = (await grab(steam(id, "library_hero_2x.jpg"), 1000)) || (await grab(steam(id, "library_hero.jpg"), 1000));
+    if (!pic) continue;
+    if (!hasHd(ref)) await posterOf(ref, id, apps).catch(() => false); // elle sert à cadrer
+    logo = await grab(steam(id, "logo.png"), 100).catch(() => null);
+    break;
+  }
+  if (!pic) return saveArt(ref, today());
+  const cut = logo && logo.blob ? await trimmed(logo.blob).catch(() => null) : logo && logo.src ? { src: logo.src, w: logo.w, h: logo.h } : null;
+  if (!pic.blob) return showArt(ref, { url: pic.src, x: 0.55, logo: cut && cut.src, ratio: cut && cut.w / cut.h });
+  const best = await fitted(pic.blob, 2880);
+  const x = (await subjectOf(best, ref).catch(() => null)) || (await focusOf(best).catch(() => 0.55));
+  const url = URL.createObjectURL(best);
+  const probe = new Image();
+  probe.src = url;
+  await probe.decode(); // prête avant de s'afficher : rien ne clignote
+  await keep(`art:${ref}`, best);
+  if (cut && cut.blob) await keep(`logo:${ref}`, cut.blob);
+  saveArt(ref, { x, logo: cut && cut.blob ? [cut.w, cut.h, cut.dark ? 1 : 0] : 0 });
+  showArt(ref, { url, x, logo: cut && (cut.blob ? URL.createObjectURL(cut.blob) : cut.src), ratio: cut && cut.w / cut.h, dark: !!(cut && cut.dark) });
+}
+
+const artQueue = [];
+let artBusy = 0;
+async function nextArt() {
+  if (artBusy >= 2 || !artQueue.length) return;
+  artBusy++;
+  const ref = artQueue.shift();
+  try {
+    const info = artInfo[ref];
+    if (info && typeof info === "object") {
+      const got = {};
+      await eachCached([`art:${ref}`, `logo:${ref}`], (key, blob) => (got[key.slice(0, 3)] = URL.createObjectURL(blob)));
+      if (got.art) showArt(ref, { url: got.art, x: info.x, logo: got.log || null, ratio: info.logo ? info.logo[0] / info.logo[1] : null, dark: !!(info.logo && info.logo[2]) });
+    }
+    if (!arts.has(ref) && navigator.onLine !== false) await findArt(ref);
+  } catch (e) {
+    wantedArt.delete(ref); // redemandée la prochaine fois
+  }
+  if (!arts.has(ref)) {
+    noArt.add(ref);
+    watchers.forEach((f) => f());
+  }
+  artBusy--;
+  nextArt();
+}
+const wantedArt = new Set();
+const noArt = new Set();
+export function loadArt(cover) {
+  const ref = isBox(cover) ? null : cover;
+  if (!ref || !ref.startsWith("wiki:") || arts.has(ref) || wantedArt.has(ref)) return;
+  const info = artInfo[ref];
+  if (typeof info === "number" && today() - info < 30) return void noArt.add(ref);
+  noArt.delete(ref);
+  wantedArt.add(ref);
+  artQueue.unshift(ref); // le dernier demandé est celui qu'on regarde
+  nextArt();
+}
+// L'image, undefined pendant qu'on la cherche, null s'il n'y en a pas
+export function useArt(cover) {
+  useEffect(() => loadArt(cover), [cover]);
+  return useSyncExternalStore(
+    (f) => {
+      watchers.add(f);
+      return () => watchers.delete(f);
+    },
+    () => arts.get(cover) || (wantedArt.has(cover) && !noArt.has(cover) ? undefined : null)
+  );
+}
+
 // --- Recherche ---
 export async function searchCovers(name, kind = "video game") {
   const q = await pages(`&generator=search&gsrlimit=8&gsrsearch=${encodeURIComponent(`${name} ${kind}`)}`);
@@ -496,7 +777,7 @@ export async function coverFromFile(file) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const k = Math.min(1, 480 / img.naturalWidth, 640 / img.naturalHeight);
+    const k = Math.min(1, 600 / img.naturalWidth, 800 / img.naturalHeight);
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * k);
     c.height = Math.round(img.naturalHeight * k);

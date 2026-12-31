@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { coverUrl, loadCovers, useCover } from "./covers.js";
+import { Trophy } from "./icons.jsx";
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -19,33 +20,29 @@ function fill(pen, img, x, y, w, h, top = 0.5) {
   pen.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * top, sw, sh, x, y, w, h);
 }
 
-// --- Fond du jeu en cours : la jaquette, déjà floue dans une image minuscule. Rien à recalculer pendant le défilement ---
-export function NowBackdrop({ cover, strength }) {
-  const url = useCover(cover);
-  const ref = useRef(null);
+// --- Trophée débloqué, comme sur console ---
+export function TrophyToast({ title, name, sub, platinum, onDone }) {
+  const done = useRef(null);
+  done.current = onDone;
   useEffect(() => {
-    if (cover) loadCovers([cover]);
-  }, [cover]);
-  useEffect(() => {
-    let here = true;
-    const el = ref.current;
-    if (!url || !el) return;
-    picture(url)
-      .then((img) => {
-        if (!here) return;
-        const pen = el.getContext("2d");
-        pen.filter = "blur(5px) saturate(1.3)";
-        fill(pen, img, -8, -8, el.width + 16, el.height + 16, 0.3);
-        el.style.opacity = strength;
-      })
-      .catch(() => {});
-    return () => {
-      here = false;
-      el.style.opacity = 0;
-    };
-  }, [url, strength]);
-  const mask = "linear-gradient(#000, rgba(0,0,0,0.55) 45%, transparent)";
-  return <canvas ref={ref} aria-hidden="true" data-now width={96} height={54} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: 340, zIndex: -1, opacity: 0, pointerEvents: "none", transition: "opacity 600ms ease", maskImage: mask, WebkitMaskImage: mask }} />;
+    const t = setTimeout(() => done.current(), 4200);
+    return () => clearTimeout(t);
+  }, []);
+  const metal = platinum ? "linear-gradient(140deg, #F4FAFF, #A9C9EA 45%, #E6F2FF 60%, #7FA6D0)" : "linear-gradient(140deg, #FFF1B8, #E7B12F 45%, #FFE28A 60%, #B97F12)";
+  return createPortal(
+    <div role="status" data-trophy style={{ position: "fixed", zIndex: 95, left: "50%", top: "calc(14px + env(safe-area-inset-top))", maxWidth: "min(420px, calc(100vw - 24px))", display: "flex", alignItems: "center", gap: 13, padding: "9px 24px 9px 10px", borderRadius: 34, overflow: "hidden", background: "rgba(24,24,28,0.92)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", boxShadow: "0 0 0 1px rgba(255,255,255,0.12), 0 14px 44px rgba(0,0,0,0.6)", color: "#fff", pointerEvents: "none", animation: "trophyIn 4200ms ease both" }}>
+      <span style={{ position: "relative", flexShrink: 0, width: 48, height: 48, borderRadius: 24, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", background: metal, color: platinum ? "#24415F" : "#5A3A00" }}>
+        <Trophy size={28} />
+        <span style={{ position: "absolute", top: -8, bottom: -8, left: 0, width: 16, background: "rgba(255,255,255,0.75)", filter: "blur(4px)", animation: "trophyShine 2600ms ease 500ms both" }} />
+      </span>
+      <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <span style={{ fontSize: 12, lineHeight: "16px", fontWeight: 650, color: platinum ? "#CFE4F8" : "#FFD766" }}>{title}</span>
+        <span style={{ fontSize: 16, lineHeight: "21px", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+        {sub && <span style={{ fontSize: 12, lineHeight: "16px", color: "rgba(255,255,255,0.7)" }}>{sub}</span>}
+      </span>
+    </div>,
+    document.querySelector(".rota-root") || document.body
+  );
 }
 
 // --- Jeu fini : la boîte se referme, puis part se ranger dans le Journal ---

@@ -61,8 +61,8 @@ import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
 import { editGame, mapOf, setStatuses, settle, statusOfName } from "./mirror.js";
 import { CaseStage, shutCase } from "./case3d.jsx";
-import { FinishFly, NowBackdrop, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
-import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching, boxCover } from "./covers.js";
+import { FinishFly, TrophyToast, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
+import { addCovers, boxCover, coverBroken, coverFailed, coverFromFile, findConsoles, findCover, isSharp, loadArt, loadCovers, searchCovers, setSearching, useArt, useCover, useCoverProgress, useTint } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -190,6 +190,7 @@ const FIELD = (desktop) => ({ height: desktop ? 34 : 56, borderRadius: desktop ?
 // Bouton posé dans un champ : même marge tout autour
 const IN_FIELD = (desktop) => ({ height: desktop ? 26 : 40, borderRadius: desktop ? 6 : 20 });
 const TAG_W = 68;
+const PLATINUM = "#BFD9F2"; // licence finie à 100 %
 const INK = "#17171A"; // le texte posé sur du blanc
 const groupShape = (desktop, first, last) => {
   const [out, inner] = desktop ? [SHAPE.macCard, 2] : [SHAPE.card, 4];
@@ -1239,9 +1240,16 @@ function GamePage({ T: base, name, setName, cover, setCover, shown, look, kicker
   const shade = tint ? `color-mix(in oklab, ${tint.bg} 34%, #0C0C0E)` : base.surfaceContainer;
   const T = glassy(base);
   const round = { borderRadius: 22, background: "rgba(20,20,22,0.5)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", color: "#fff" };
-  const art = (at, mask) => (
-    <div aria-hidden="true" style={{ position: "absolute", inset: 0, ...(url ? { backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: at } : null), maskImage: mask, WebkitMaskImage: mask }}>
-      {!url && <span className="flex items-center justify-center" style={{ position: "absolute", inset: 0, color: "rgba(255,255,255,0.25)" }}><Gamepad2 size={72} /></span>}
+  const wide = useArt(shown);
+  const banner = (w, h, at, mask) => (
+    <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: h, overflow: "hidden", maskImage: mask, WebkitMaskImage: mask }}>
+      {wide ? (
+        <div key={wide.url} style={{ position: "absolute", inset: 0, animation: "homeIn 420ms ease" }}>
+          <div className="art-drift" style={{ position: "absolute", inset: 0, backgroundImage: `url("${wide.url}")`, backgroundSize: "cover", backgroundPosition: aim(wide, w, h, at) }} />
+        </div>
+      ) : (
+        url && <div style={{ position: "absolute", inset: -60, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%", filter: "blur(38px) saturate(1.3)", opacity: 0.85 }} />
+      )}
     </div>
   );
   const change = (size) => (
@@ -1306,27 +1314,34 @@ function GamePage({ T: base, name, setName, cover, setCover, shown, look, kicker
   );
   if (desktop)
     return (
-      <div className="flex" style={{ minHeight: 540, background: `linear-gradient(120deg, ${shade}, color-mix(in oklab, ${shade} 55%, #0C0C0E))`, color: "#fff" }}>
-        <div className="relative shrink-0" style={{ width: 372 }}>
-          {art("50% 30%", "linear-gradient(90deg, #000 72%, transparent)")}
-          <div style={{ position: "absolute", left: 16, bottom: 16 }}>{change(36)}</div>
+      <div className="relative" style={{ minHeight: 480, background: `linear-gradient(${shade} 280px, color-mix(in oklab, ${shade} 55%, #0C0C0E))`, color: "#fff" }}>
+        {banner(880, 340, 0.68, "linear-gradient(#000 55%, transparent)")}
+        <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: 340, background: "linear-gradient(90deg, rgba(0,0,0,0.55), transparent 68%)", maskImage: "linear-gradient(#000 60%, transparent)", WebkitMaskImage: "linear-gradient(#000 60%, transparent)" }} />
+        <div className="relative flex items-start" style={{ gap: 30, padding: "150px 32px 14px" }}>
+          <div className="relative shrink-0" style={{ width: 200, borderRadius: 14, boxShadow: "0 18px 50px rgba(0,0,0,0.55)" }}>
+            <Cover cover={shown} T={T} radius={14} />
+            <div style={{ position: "absolute", right: 10, bottom: 10 }}>{change(32)}</div>
+          </div>
+          <div className="flex-1 min-w-0" style={{ paddingTop: 30 }}>{body}</div>
         </div>
-        <div className="relative flex-1 min-w-0" style={{ padding: "34px 32px 14px 18px", overflow: "hidden" }}>
-          {body}
-          <button onClick={onDone} aria-label="Fermer" title="Fermer (Échap)" className="press flex items-center justify-center" style={{ ...round, position: "absolute", right: 16, top: 16, width: 32, height: 32 }}><X size={18} /></button>
-        </div>
+        <button onClick={onDone} aria-label="Fermer" title="Fermer (Échap)" className="press flex items-center justify-center" style={{ ...round, position: "absolute", right: 16, top: 16, width: 32, height: 32 }}><X size={18} /></button>
       </div>
     );
   return (
     <div style={{ minHeight: "100%", background: `linear-gradient(${shade} 0, ${shade} 420px, color-mix(in oklab, ${shade} 45%, #060607) 900px)`, color: "#fff" }}>
-      <div className="relative" style={{ height: "min(452px, 50vh)" }}>
-        {art("50% 18%", "linear-gradient(#000 58%, transparent)")}
+      <div className="relative" style={{ height: "min(420px, 46vh)" }}>
+        {banner(window.innerWidth, 470, 0.5, "linear-gradient(#000 52%, transparent)")}
+        {!wide && wide !== undefined && (
+          <div style={{ position: "absolute", left: "50%", top: "calc(56px + env(safe-area-inset-top))", width: "min(210px, 24vh)", transform: "translateX(-50%)", borderRadius: 16, boxShadow: "0 20px 50px rgba(0,0,0,0.55)" }}>
+            <Cover cover={shown} T={T} radius={16} />
+          </div>
+        )}
         <div className="absolute flex justify-between" style={{ left: 14, right: 14, top: "calc(14px + env(safe-area-inset-top))" }}>
           <button onClick={onDone} aria-label="Fermer" className="press flex items-center justify-center" style={{ ...round, width: 44, height: 44 }}><ArrowLeft size={23} /></button>
           {change(44)}
         </div>
       </div>
-      <div className="relative" style={{ marginTop: -62, padding: "0 20px calc(20px + env(safe-area-inset-bottom))" }}>{body}</div>
+      <div className="relative" style={{ marginTop: -46, padding: "0 20px calc(20px + env(safe-area-inset-bottom))" }}>{body}</div>
     </div>
   );
 }
@@ -1853,12 +1868,12 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
         <span className="flex flex-col min-w-0 w-full" style={{ padding: "0 4px" }}>
           <span className="flex items-baseline min-w-0" style={{ gap: 8 }}>
             <span className="flex-1 min-w-0 truncate" style={{ fontSize: compact ? 14 : desktop ? 16 : 18, lineHeight: compact ? "20px" : "24px", fontWeight: 650 }}>{highlightMatch(f.name, query, hl)}</span>
-            {total > 0 && <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: full ? T.success : T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</span>}
+            {total > 0 && <span className="shrink-0" style={{ fontSize: 13, fontWeight: 600, color: full ? PLATINUM : T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{done}/{total}</span>}
           </span>
-          <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: compact ? 12 : 13, lineHeight: "18px", color: full ? T.success : T.onSurfaceVariant }}>
+          <span className="flex items-center min-w-0" style={{ gap: 6, fontSize: compact ? 12 : 13, lineHeight: "18px", color: full ? PLATINUM : T.onSurfaceVariant }}>
             {now && now.status !== "todo" && !hit && <StatusMark status={now.status} T={T} size={14} />}
-            {full && !hit && <StatusMark status="done" T={T} size={14} />}
-            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "todo" ? `${done ? "Ensuite" : "Pour commencer"} : ${now.name}` : now.name) : full ? "Terminée" : total ? "Le reste est abandonné" : "Vide pour l'instant"}</span>
+            {full && !hit && <Trophy size={compact ? 14 : 16} color={PLATINUM} />}
+            <span className="truncate">{hit ? highlightMatch(hit.name, query, hl) : now ? (now.status === "todo" ? `${done ? "Ensuite" : "Pour commencer"} : ${now.name}` : now.name) : full ? "Platine" : total ? "Le reste est abandonné" : "Vide pour l'instant"}</span>
           </span>
         </span>
         <span className="lic-shelf relative block w-full">
@@ -2266,6 +2281,7 @@ function useRow(onOrder, ...deps) {
   return { ref: drag.ref, grab, ends };
 }
 const STILL = { ends: [false, false] }; // rien à faire défiler
+const ConsoleBar = ({ name }) => <span className="shrink-0" style={{ width: 4, height: 18, marginRight: 3, borderRadius: 2, background: consoleColor(name).bg }} />;
 // Le titre d'une rangée. Sur Mac, deux flèches pour avancer sans pavé tactile
 function RowHead({ T, mark, label, count, onOpen, hint, row }) {
   const desktop = useContext(Desktop);
@@ -2296,7 +2312,7 @@ function ConsoleShelf({ name, head, list, many, spine, onOrder, onOpen, T }) {
   const label = head ? head.label : name || "Sans console";
   return (
     <section aria-label={label}>
-      <RowHead T={T} mark={head && head.mark} label={label} count={list.length} onOpen={name ? () => onOpen(name) : undefined} hint="Voir toute l'étagère" row={row} />
+      <RowHead T={T} mark={head ? head.mark : name && <ConsoleBar name={name} />} label={label} count={list.length} onOpen={name ? () => onOpen(name) : undefined} hint="Voir toute l'étagère" row={row} />
       <Plank T={T} scrollRef={row.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[2]))}>
         {list.slice(0, many).map(({ g }) => spine(g, row.grab))}
       </Plank>
@@ -2440,40 +2456,112 @@ function GameList({ shown, many, layout, columns, lettered, statuses, T, query, 
 }
 
 // --- La vitrine : le jeu du moment en grand, puis des rangées d'affiches ---
-// L'affiche derrière le haut de la page, fondue dans le fond
-function HeroArt({ cover, T }) {
+// Place le sujet de l'image dans un cadre large de w et haut de h : at = 0.5 au milieu, 0.7 plutôt à droite
+const ART_RATIO = 3840 / 1240;
+const aim = (art, w, h, at) => {
+  const wide = h * ART_RATIO;
+  return wide <= w ? "50% 40%" : `${Math.round(Math.min(1, Math.max(0, (art.x * wide - at * w) / (wide - w))) * 100)}% 40%`;
+};
+const SIDEBAR = 232;
+// Derrière le haut de la page : la grande image du jeu, qui bouge lentement et s'éloigne au défilement.
+// Sans grande image, son affiche reste petite et nette sur un fond flou : jamais étirée. quiet : juste une ambiance, pour le Journal
+function ArtLayer({ cover, T, quiet }) {
   const desktop = useContext(Desktop);
   const url = useCover(cover);
   const tint = useTint(cover);
-  if (!url) return null;
-  const pic = { position: "absolute", backgroundImage: `url("${url}")`, backgroundSize: "cover" };
-  const top = desktop ? 58 : 66; // sous le titre de la page
-  const down = desktop ? "linear-gradient(transparent, #000 16%, #000 48%, transparent)" : "linear-gradient(transparent, #000 13%, #000 42%, transparent 92%)";
-  const soft = "linear-gradient(#000 45%, transparent)";
+  const art = useArt(cover);
+  const h = desktop ? 640 : 580;
+  const w = window.innerWidth - (desktop ? SIDEBAR : 0);
+  const fade = desktop ? "linear-gradient(#000 50%, transparent)" : "linear-gradient(#000 48%, transparent 97%)";
+  const color = tint ? `color-mix(in oklab, ${tint.bg} 38%, ${T.surface})` : T.surfaceContainer;
+  const blur = { position: "absolute", inset: -70, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%", filter: "blur(44px) saturate(1.35)", opacity: 0.7 };
   return (
-    <div key={url} aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: desktop ? 620 : 680, zIndex: -1, overflow: "hidden", pointerEvents: "none", animation: "homeIn 500ms ease", ...(desktop ? { maskImage: "linear-gradient(#000 70%, transparent)", WebkitMaskImage: "linear-gradient(#000 70%, transparent)" } : null) }}>
-      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${tint ? `color-mix(in oklab, ${tint.bg} 55%, ${T.surface})` : T.surfaceContainerHigh}, ${T.surface})` }} />
-      {desktop && <div style={{ ...pic, inset: -60, filter: "blur(50px) saturate(1.3)", opacity: 0.5, maskImage: soft, WebkitMaskImage: soft }} />}
-      <div style={{ position: "absolute", right: 0, top, left: desktop ? "50%" : 0, height: desktop ? 540 : 560, maskImage: down, WebkitMaskImage: down }}>
-        <div style={{ ...pic, inset: 0, backgroundPosition: desktop ? "50% 12%" : "50% 0%", ...(desktop ? { maskImage: "linear-gradient(90deg, transparent, #000 55%)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 55%)" } : null) }} />
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: T.surface, animation: "homeIn 520ms ease" }}>
+      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${color}, color-mix(in oklab, ${color} 50%, ${T.surface}) 42%, ${T.surface} 96%)`, opacity: quiet ? 0.6 : 1 }} />
+      <div className="art-away" style={{ position: "absolute", left: 0, right: 0, top: 0, height: quiet ? 420 : h, overflow: "hidden", maskImage: quiet ? "linear-gradient(rgba(0,0,0,0.5), transparent)" : fade, WebkitMaskImage: quiet ? "linear-gradient(rgba(0,0,0,0.5), transparent)" : fade }}>
+        {art ? (
+          <div key={art.url} style={{ position: "absolute", inset: 0, animation: "homeIn 520ms ease" }}>
+            <div className="art-drift" style={{ position: "absolute", inset: 0, backgroundImage: `url("${art.url}")`, backgroundSize: "cover", backgroundPosition: aim(art, w, h, desktop ? 0.7 : 0.5) }} />
+          </div>
+        ) : (
+          url && <div style={blur} />
+        )}
+        {!quiet && <div style={{ position: "absolute", inset: 0, background: desktop ? "linear-gradient(90deg, rgba(0,0,0,0.74), rgba(0,0,0,0.34) 38%, transparent 64%), linear-gradient(rgba(0,0,0,0.5), transparent 130px)" : "linear-gradient(rgba(0,0,0,0.5), transparent 130px)" }} />}
+        {!art && art !== undefined && url && !quiet && (!desktop || w > 900) && (
+          <div style={{ position: "absolute", animation: "homeIn 400ms ease", aspectRatio: "3 / 4", backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 0%", borderRadius: 16, boxShadow: "0 24px 60px rgba(0,0,0,0.6)", ...(desktop ? { right: "8%", top: 96, width: isSharp(cover) ? 268 : 224 } : { left: "50%", top: 80, width: "min(156px, 15.6vh)", transform: "translateX(-50%)" }) }} />
+        )}
       </div>
-      <div style={{ position: "absolute", inset: 0, background: desktop ? "linear-gradient(90deg, rgba(0,0,0,0.42), transparent 62%)" : "none", maskImage: soft, WebkitMaskImage: soft }} />
     </div>
   );
 }
+// Le nouveau jeu apparaît en fondu par-dessus l'ancien
+function HeroArt({ cover, T, quiet }) {
+  const [layers, setLayers] = useState([cover]);
+  useEffect(() => {
+    setLayers((was) => (was[was.length - 1] === cover ? was : [was[was.length - 1], cover]));
+    const t = setTimeout(() => setLayers([cover]), 700);
+    return () => clearTimeout(t);
+  }, [cover]);
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: 1500, maxHeight: "100%", zIndex: -1, overflow: "hidden", pointerEvents: "none" }}>
+      {layers.map((c) => (
+        <ArtLayer key={c || "?"} cover={c} T={T} quiet={quiet} />
+      ))}
+    </div>
+  );
+}
+
+// Le vrai logo du jeu s'il existe, sinon son nom
+function GameTitle({ name, cover, size }) {
+  const desktop = useContext(Desktop);
+  const art = useArt(cover);
+  if (art && art.logo && art.ratio) {
+    // Même surface pour tous : un logo large prend de la longueur, un logo carré de la hauteur
+    const max = desktop ? 460 : Math.min(300, window.innerWidth - 90);
+    const w = Math.min(max, Math.sqrt((desktop ? 56000 : 27000) * art.ratio), (desktop ? 190 : 138) * art.ratio);
+    return <img src={art.logo} alt={name} draggable={false} style={{ display: "block", width: w, height: w / art.ratio, marginTop: 10, objectFit: "contain", objectPosition: "0 100%", filter: `${art.dark ? "brightness(0) invert(1) " : ""}drop-shadow(0 3px 14px rgba(0,0,0,0.5))` }} />;
+  }
+  return <div style={{ marginTop: 6, fontSize: size, lineHeight: 1.04, fontWeight: 850, letterSpacing: "-0.03em", textShadow: "0 2px 30px rgba(0,0,0,0.4)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", paddingBottom: 6, textWrap: "balance" }}>{name.replace(/-(?=\S)/g, "\u2011")}</div>;
+}
+
 // x : { id, name, kicker, cta, onOpen, licence, done, total, onLicence, games }
 function HeroText({ x, others = NONE, onChoose, T, children }) {
   const desktop = useContext(Desktop);
-  const pill = { height: desktop ? 40 : 48, borderRadius: 24, fontSize: desktop ? 15 : 16, fontWeight: 650 };
+  const pill = { height: desktop ? 42 : 50, borderRadius: 25, fontSize: desktop ? 15 : 16, fontWeight: 650 };
   const grow = desktop ? undefined : 1;
+  const touch = useRef(null);
+  const at = others.findIndex((o) => o.id === x.id);
+  const go = (way) => {
+    const next = others[(at + way + others.length) % others.length];
+    if (next && next.id !== x.id) onChoose(next.id);
+  };
+  // Les voisins sont prêts avant qu'on y aille
+  useEffect(() => {
+    [others[at + 1], others[at - 1]].forEach((o) => o && loadArt(o.cover));
+  }, [x.id, others.length]);
   return (
-    <section aria-label="À la une" className={`relative ${desktop ? "flex items-end" : ""}`} style={{ minHeight: desktop ? "clamp(280px, 38vh, 420px)" : undefined, padding: desktop ? "0 0 30px" : "clamp(150px, 25vh, 262px) 20px 14px", gap: 24, color: "#fff", boxSizing: "border-box" }}>
-      {!desktop && <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: "calc(clamp(150px, 25vh, 262px) - 96px)", bottom: -90, background: "linear-gradient(transparent, rgba(0,0,0,0.78) 104px, rgba(0,0,0,0.78) 70%, transparent)", pointerEvents: "none" }} />}
-      <div key={x.id} className="relative flex-1 min-w-0" style={{ maxWidth: 640, animation: "homeIn 360ms ease" }}>
-        <div className="truncate" style={{ fontSize: 13, lineHeight: "18px", fontWeight: 650, color: "rgba(255,255,255,0.76)" }}>{x.kicker}</div>
-        <div style={{ marginTop: 6, fontSize: desktop ? 46 : 34, lineHeight: desktop ? "50px" : "38px", fontWeight: 750, letterSpacing: "-1px", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", paddingBottom: 5, textWrap: "balance" }}>{x.name.replace(/-(?=\S)/g, "\u2011")}</div>
+    <section
+      aria-label="À la une"
+      className={`relative ${desktop ? "flex flex-col justify-end" : ""}`}
+      onTouchStart={others.length > 1 ? (e) => (touch.current = [e.touches[0].clientX, e.touches[0].clientY]) : undefined}
+      onTouchEnd={
+        others.length > 1
+          ? (e) => {
+              if (!touch.current || e.target.closest("[data-picks]")) return;
+              const [dx, dy] = [e.changedTouches[0].clientX - touch.current[0], e.changedTouches[0].clientY - touch.current[1]];
+              touch.current = null;
+              if (Math.abs(dx) > 56 && Math.abs(dx) > 2 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
+            }
+          : undefined
+      }
+      style={{ touchAction: others.length > 1 ? "pan-y" : undefined, minHeight: desktop ? "clamp(340px, 52vh, 540px)" : undefined, padding: desktop ? "0 0 22px" : "clamp(140px, 24vh, 250px) 20px 10px", color: "#fff", boxSizing: "border-box" }}
+    >
+      {!desktop && <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: "calc(clamp(140px, 24vh, 250px) - 96px)", bottom: -90, background: "linear-gradient(transparent, rgba(0,0,0,0.62) 130px, rgba(0,0,0,0.78) 60%, transparent)", pointerEvents: "none" }} />}
+      <div key={x.id} className="relative min-w-0" style={{ maxWidth: 640, animation: `textIn 420ms ${EASE}` }}>
+        <div className="truncate" style={{ fontSize: 13, lineHeight: "18px", fontWeight: 650, color: "rgba(255,255,255,0.8)" }}>{x.kicker}</div>
+        <GameTitle name={x.name} cover={x.cover} size={desktop ? 56 : 38} />
         {x.total > 0 && (
-          <button onClick={x.onLicence} disabled={!x.onLicence} aria-label={`${x.licence || "Avancement"} : ${x.done} sur ${x.total}`} className="flex items-center" style={{ marginTop: 12, gap: 12, width: "100%", maxWidth: 380, fontSize: 13, lineHeight: "18px", fontWeight: 500, color: "rgba(255,255,255,0.8)" }}>
+          <button onClick={x.onLicence} disabled={!x.onLicence} aria-label={`${x.licence || "Avancement"} : ${x.done} sur ${x.total}`} className="flex items-center" style={{ marginTop: 14, gap: 12, width: "100%", maxWidth: 380, fontSize: 13, lineHeight: "18px", fontWeight: 500, color: "rgba(255,255,255,0.85)" }}>
             {x.licence && <span className="truncate shrink-0" style={{ maxWidth: 190 }}>{x.licence}</span>}
             <span className="flex-1 min-w-0"><SegBar games={x.games} T={T} height={5} /></span>
             <span className="shrink-0" style={{ fontVariantNumeric: "tabular-nums" }}>{x.done}/{x.total}</span>
@@ -2482,13 +2570,13 @@ function HeroText({ x, others = NONE, onChoose, T, children }) {
         {(x.cta || x.onOpen) && (
           <div className="flex" style={{ marginTop: 18, gap: 10 }}>
             {x.cta && (
-              <button onClick={x.cta.go} className="m3-btn press flex items-center justify-center" style={{ ...pill, gap: 7, padding: desktop ? "0 22px 0 16px" : 0, flex: grow, background: "#fff", color: INK }}>
+              <button onClick={x.cta.go} className="m3-btn press flex items-center justify-center" style={{ ...pill, gap: 7, padding: desktop ? "0 24px 0 18px" : 0, flex: grow, background: "#fff", color: INK }}>
                 <x.cta.Icon size={21} />
                 {x.cta.label}
               </button>
             )}
             {x.onOpen && (
-              <button onClick={x.onOpen} className="m3-btn press flex items-center justify-center" style={{ ...pill, padding: desktop ? "0 22px" : 0, flex: grow, background: "rgba(255,255,255,0.17)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", color: "#fff" }}>
+              <button onClick={x.onOpen} className="m3-btn press flex items-center justify-center" style={{ ...pill, padding: desktop ? "0 24px" : 0, flex: grow, background: "rgba(255,255,255,0.18)", backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)", color: "#fff" }}>
                 Voir la fiche
               </button>
             )}
@@ -2496,27 +2584,44 @@ function HeroText({ x, others = NONE, onChoose, T, children }) {
         )}
       </div>
       {children}
-      {others.length > 1 && desktop && <HeroPicks others={others} on={x.id} onChoose={onChoose} T={T} />}
+      {others.length > 1 && <HeroPicks others={others} on={x.id} onChoose={onChoose} T={T} />}
     </section>
   );
 }
-// Les autres jeux en cours : un appui le met en grand
+// L'écran d'accueil d'une console : une vignette par jeu, celle qu'on regarde s'élargit et le fond la suit
 function HeroPicks({ others, on, onChoose, T }) {
   const desktop = useContext(Desktop);
+  const row = useRef(null);
+  useEffect(() => {
+    const el = row.current && row.current.querySelector("[aria-pressed=true]");
+    if (!el) return;
+    const [a, b] = [el.offsetLeft, row.current];
+    b.scrollTo({ left: a - b.clientWidth / 2 + PICK_W / 2, behavior: "smooth" });
+  }, [on]);
   return (
-    <div role="group" aria-label="Tes jeux en cours" className="no-scrollbar flex overflow-x-auto" style={desktop ? { flex: "0 1 auto", minWidth: 58, maxWidth: 352, gap: 10, margin: "0 -4px -4px auto", padding: 4 } : { gap: 10, margin: "0 -16px 4px", padding: "4px 16px" }}>
+    <div ref={row} data-picks role="group" aria-label="Tes jeux" className="no-scrollbar relative flex overflow-x-auto" style={{ gap: 11, margin: desktop ? "-6px -24px -22px" : "-10px -20px -22px", padding: desktop ? "34px 24px 36px" : "34px 20px 36px" }}>
       {others.map((o) => (
-        <button key={o.id} onClick={() => onChoose(o.id)} aria-pressed={o.id === on} aria-label={o.name} title={desktop ? o.name : undefined} className="press shrink-0" style={{ width: desktop ? 58 : 62, borderRadius: 9, opacity: o.id === on ? 1 : 0.72, boxShadow: o.id === on ? "0 0 0 2px #fff" : "none", transition: "opacity 200ms ease, box-shadow 200ms ease" }}>
-          <Cover cover={o.cover} T={T} radius={9} icon={18} />
-        </button>
+        <Pick key={o.id} o={o} on={o.id === on} onChoose={onChoose} T={T} size={desktop ? 78 : 72} />
       ))}
     </div>
   );
 }
+const PICK_W = 138;
+function Pick({ o, on, onChoose, T, size }) {
+  const url = useCover(o.cover);
+  const art = useArt(on ? o.cover : null);
+  const tint = useTint(o.cover);
+  const pic = on && art ? { backgroundImage: `url("${art.url}")`, backgroundPosition: aim(art, PICK_W, size, 0.5) } : url ? { backgroundImage: `url("${url}")`, backgroundPosition: "50% 18%" } : null;
+  return (
+    <button onClick={() => onChoose(o.id)} aria-pressed={on} aria-label={o.name} title={o.name} className="pick press shrink-0 relative overflow-hidden" style={{ width: on ? PICK_W : size, height: size, borderRadius: 16, backgroundColor: T.surfaceContainerHigh, backgroundSize: "cover", ...pic, opacity: on ? 1 : 0.82, boxShadow: on ? `0 0 0 2.5px ${T.surface}, 0 0 0 5px #fff, 0 6px 34px 2px ${tint ? tint.bg : "rgba(255,255,255,0.3)"}` : "0 4px 14px rgba(0,0,0,0.35)" }}>
+      {!url && <Gamepad2 size={24} color={T.onSurfaceVariant} style={{ margin: "auto" }} />}
+    </button>
+  );
+}
 // Des affiches côte à côte. La suite s'affiche quand on s'en approche
-function PosterRow({ head, title, list, big, T, statuses, onOpen, onOrder, query, onEdit, onMenu, onToggleDone, quiet }) {
+function PosterRow({ head, title, mark, list, T, statuses, onOpen, onOrder, query, onEdit, onMenu, onToggleDone, quiet }) {
   const desktop = useContext(Desktop);
-  const W = big ? (desktop ? 206 : 172) : desktop ? 164 : 136;
+  const W = desktop ? 164 : 136;
   const gap = desktop ? 16 : 12;
   const pad = desktop ? 24 : 16;
   const screen = Math.ceil(window.innerWidth / (W + gap)) + 2;
@@ -2531,7 +2636,7 @@ function PosterRow({ head, title, list, big, T, statuses, onOpen, onOrder, query
   const textH = !quiet || list.some(({ g }) => g.want || g.format === "Démat") ? 56 : 40;
   return (
     <section aria-label={label}>
-      <RowHead T={T} mark={head && head.mark} label={label} count={list.length} onOpen={onOpen} hint="Tout voir" row={row} />
+      <RowHead T={T} mark={head ? head.mark : mark} label={label} count={list.length} onOpen={onOpen} hint="Tout voir" row={row} />
       <div ref={row.ref} onScroll={more} className="no-scrollbar flex overflow-x-auto" style={{ gap, margin: `0 -${pad}px`, padding: `8px ${pad}px 6px`, "--tile": `${(W * 4) / 3 + 6 + textH}px` }}>
         {list.slice(0, many).map(({ g }) => (
           <div key={g.id} data-order={row.grab ? g.id : undefined} onPointerDown={row.grab ? (e) => row.grab(e, g.id) : undefined} className="shrink-0" style={{ width: W, borderRadius: desktop ? SHAPE.macCard : SHAPE.card }}>
@@ -2544,7 +2649,7 @@ function PosterRow({ head, title, list, big, T, statuses, onOpen, onOrder, query
 }
 
 // all : la page Avancement, tous les jeux rangés par avancement
-function CollectionView({ hero, all, onAll, onOpenStatus, items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, observe, onObserve, sort, format, setFormat, onFilters, onOrderGames, startY }) {
+function CollectionView({ hero, heroOthers, onHero, all, onAll, onOpenStatus, items, loaded, T, scrolled, query, setQuery, filter, setFilter, status, setStatus, onPick, onEdit, onImport, onSettings, layout, onLayout, statuses, onAdd, onMenu, onToggleDone, onOrder, unsorted, onSort, onSortLater, observe, onObserve, sort, format, setFormat, onFilters, onOrderGames, startY }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const covers = useCoverProgress();
@@ -2619,12 +2724,10 @@ function CollectionView({ hero, all, onAll, onOpenStatus, items, loaded, T, scro
     if (all || active.length || status || format) return null;
     const by = new Map(groups.map(([name]) => [name, []]));
     shown.forEach((x) => (by.has(x.group) ? by.get(x.group).push(x) : by.set(x.group, [x])));
-    const also = showcase && hero.playing ? shown.filter((x) => statusOf(x) === "playing" && x.g.id !== hero.id) : [];
     return [
-      ...(also.length ? [{ key: "playing", title: "Aussi en cours", big: true, list: also, onOpen: () => setStatus("playing") }] : []),
-      ...[...by].filter(([, list]) => list.length).map(([name, list]) => ({ key: name || "?", title: name || "Sans console", quiet: true, list, onOpen: name ? () => setFilter([name]) : undefined })),
+      ...[...by].filter(([, list]) => list.length).map(([name, list]) => ({ key: name || "?", title: name || "Sans console", mark: name && <ConsoleBar name={name} />, quiet: true, list, onOpen: name ? () => setFilter([name]) : undefined })),
     ];
-  }, [layout, dq, overview, parts, all, active, status, format, groups, shown, statuses, hero && hero.id]);
+  }, [layout, dq, overview, parts, all, active, status, format, groups, shown, statuses]);
   const listProps = { layout, columns, lettered, statuses, T, query: dq, onEdit, onMenu, onToggleDone: toggle, onOrder: onOrderGames };
   const count = (n) => `${n} ${n > 1 ? "jeux" : "jeu"}`;
   let before = 0; // jeux déjà affichés dans les parties d'avant
@@ -2640,7 +2743,7 @@ function CollectionView({ hero, all, onAll, onOpenStatus, items, loaded, T, scro
         placeholder="Est-ce que je l'ai ?"
         searchLabel="Rechercher dans la collection"
         wide
-        hero={showcase && !desktop ? <HeroText x={hero} T={T} /> : null}
+        hero={showcase && !desktop ? <HeroText x={hero} others={heroOthers} onChoose={onHero} T={T} /> : null}
         onAdd={onAdd}
         addLabel="Ajouter"
         actions={
@@ -2700,7 +2803,7 @@ function CollectionView({ hero, all, onAll, onOpenStatus, items, loaded, T, scro
             </Btn>
           </div>
         )}
-        {desktop && showcase && <HeroText x={hero} T={T} />}
+        {desktop && showcase && <HeroText x={hero} others={heroOthers} onChoose={onHero} T={T} />}
         {desktop && items.length > 0 && (
           <PillRow T={T} chips={[status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => setStatus(null)], format && [format, null, () => setFormat(null)]]}>
             <ButtonGroup T={T} value={active} onPick={(v) => setFilter(v === null ? [] : flipIn(active, v))} options={pills} />
@@ -3695,6 +3798,7 @@ function CollectionSheet({ initial, items, consoles, T, onSave, onImport, onClos
 function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, addIcon, children }) {
   const desktop = useContext(Desktop);
   const narrow = useContext(Rail);
+  const finder = useRef(null);
   const width = wide ? "max-w-5xl" : "max-w-md";
   if (desktop) {
     const rail = narrow;
@@ -3773,6 +3877,19 @@ function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, 
           <h1 className="m-0" style={{ fontSize: 32, lineHeight: "38px", fontWeight: 700, letterSpacing: "-0.6px" }}>{title}</h1>
           {sub && !hero && <span className="block truncate" style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
         </span>
+        {hero && (
+          <IconBtn
+            onClick={() => {
+              const field = finder.current;
+              window.scrollTo({ top: field.getBoundingClientRect().top + window.scrollY - 12 });
+              field.focus({ preventScroll: true });
+            }}
+            label="Rechercher"
+            T={T}
+          >
+            <Search size={24} />
+          </IconBtn>
+        )}
         {actions}
       </div>
       {hero}
@@ -3782,6 +3899,7 @@ function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, 
             <div className="flex-1 flex items-center gap-3 rounded-full pl-5 min-w-0" style={{ height: 48, paddingRight: 8, background: hero && !scrolled ? "rgba(255,255,255,0.13)" : T.surfaceContainerHigh, transition: "background-color 200ms ease" }}>
               <Search size={21} color={T.onSurfaceVariant} className="shrink-0" />
               <input
+                ref={finder}
                 data-fixed-field
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -4090,6 +4208,7 @@ export default function App() {
   const [tooMany, setTooMany] = useState(true); // prévenir à partir de 4 jeux en cours
   const [nowName, setNowName] = useState(null); // le dernier jeu commencé
   const [fly, setFly] = useState(null);
+  const [trophy, setTrophy] = useState(null); // { key, title, name, sub, platinum }
   const [collectionStatus, setCollectionStatus] = useState(null);
   const [byStatus, setByStatus] = useState(false); // la page Avancement
   const [playPicker, setPlayPicker] = useState(false);
@@ -4251,6 +4370,8 @@ export default function App() {
     const near = touched.current && Date.now() - touched.current.at < 2500 ? touched.current.rect : null;
     const [w, h] = [96, 128];
     const from = near && near.width ? near : { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h };
+    const n = journalRef.current.filter((e) => yearOf(e) === new Date().getFullYear()).length;
+    setTrophy({ key: uid(), title: "Trophée débloqué", name: entry.name, sub: n ? `${n === 1 ? "1er" : `${n}e`} jeu fini en ${new Date().getFullYear()}` : null });
     setFly({ key: uid(), from, cover: boxCover(entry.cover, entry.console, entry.name), wide: isCart(entry.console), color: (consoleColor(entry.console) || { bg: T.primary }).bg });
   }
   // --- Collection, Progression, Journal et listes : un seul état, lu et écrit ensemble (voir mirror.js) ---
@@ -5199,6 +5320,12 @@ export default function App() {
       if (next) e.preventDefault(), setSelectedFid(next.id);
       return;
     }
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && heroItems.length > 1 && heroShown && !page && !modal && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && window.scrollY < 480) {
+      const at = heroItems.findIndex((x) => x.id === heroShown.id) + (e.key === "ArrowRight" ? 1 : -1);
+      e.preventDefault();
+      setHeroId(heroItems[(at + heroItems.length) % heroItems.length].id);
+      return;
+    }
     if (!(MAC ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey) return;
     const k = e.key.toLowerCase();
     if (k === "z" && (typing || !undo || !undo.restore || undo.action)) return;
@@ -5465,6 +5592,7 @@ export default function App() {
     const a = next.find((f) => f.id === fid);
     if (a && b && !isFullyDone(b) && isFullyDone(a)) {
       buzz("success");
+      setTrophy({ key: uid(), title: "Platine", name: a.name, sub: "Licence terminée à 100 %", platinum: true });
       setCelebrateId(fid);
       setTimeout(() => setCelebrateId((cur) => (cur === fid ? null : cur)), 1300);
       return true;
@@ -5869,33 +5997,35 @@ export default function App() {
       const gaveUp = flat.filter((g) => g.status === "dropped").length;
       const link = now && links.games.get(now.id); // rien pour un livre ou un film
       const missing = !!link && ownLabel(link) === "missing";
-      if (!now) return [inLicence(page, flat[flat.length - 1], { name: page.name, licence: null, onLicence: undefined, onOpen: undefined, kicker: gaveUp ? `${gaveUp > 1 ? `${gaveUp} abandonnés` : "1 abandonné"}, plus rien à faire ici` : "Licence terminée, bravo !" })];
+      if (!now) return [inLicence(page, flat[flat.length - 1], { name: page.name, licence: null, onLicence: undefined, onOpen: undefined, kicker: gaveUp ? `${gaveUp > 1 ? `${gaveUp} abandonnés` : "1 abandonné"}, plus rien à faire ici` : "Platine · Licence terminée à 100 %" })];
       const kicker = [{ playing: "En cours", paused: "En pause" }[now.status] || (flat.some((g) => g.status === "done") ? "À suivre" : "Pour commencer"), missing && "À acheter", follow ? `Ensuite : ${follow.name}` : "Le dernier de la licence"].filter(Boolean).join(" · ");
       return [inLicence(page, now, { licence: null, onLicence: undefined, kicker, cta: startCta(now.status, () => (now.status === "playing" ? advanceFranchise(page.id, now.id) : cycleStatus(page.id, now.id))) })];
     }
     if (view === "home") {
       if (playingItems.length) return playingItems.map(({ f, g, follow }) => inLicence(f, g, { kicker: follow ? `En cours · Ensuite : ${follow.name}` : "En cours · Le dernier de la licence", cta: startCta("playing", () => advanceFranchise(f.id, g.id)) }));
       const next = franchises.map((f) => ({ f, g: nextStep(f.games) })).filter((x) => x.g);
-      const one = next.find((x) => x.g.status === "paused") || next[0];
-      return one ? [inLicence(one.f, one.g, { kicker: one.g.status === "paused" ? "En pause" : "À suivre", cta: startCta(one.g.status, () => cycleStatus(one.f.id, one.g.id)) })] : NONE;
+      next.sort((a, b) => (b.g.status === "paused") - (a.g.status === "paused"));
+      return next.slice(0, 8).map(({ f, g }) => inLicence(f, g, { kicker: g.status === "paused" ? "En pause" : "À suivre", cta: startCta(g.status, () => cycleStatus(f.id, g.id)) }));
     }
     if (view !== "collection" || byStatus || collectionStatus || collectionFilter.length || collectionFormat || collectionQuery.trim() || collectionLayout === "list") return NONE;
-    const shown = collection.filter((g) => !noCover(g.cover));
-    const having = (st) => shown.filter((g) => (links.statuses.get(g.id) || "todo") === st);
-    const st = ["playing", "paused", "todo"].find((x) => having(x).some((g) => x === "playing" || !notOwned(g)));
-    if (!st) return NONE;
-    // À commencer : un jeu différent chaque jour
-    const list = st === "playing" ? having(st) : having(st).filter((g) => !notOwned(g));
-    const kept = st === "todo" ? [list[Math.floor(Date.now() / 86400000) % list.length]] : list;
+    const statusOf = (g) => links.statuses.get(g.id) || "todo";
+    const having = (st) => collection.filter((g) => !noCover(g.cover) && statusOf(g) === st && (st === "playing" || !notOwned(g)));
+    let kept = [...having("playing"), ...having("paused")].slice(0, 14);
+    if (!kept.length) {
+      // Rien de commencé : quelques idées, différentes chaque jour
+      const list = having("todo");
+      const day = Math.floor(Date.now() / 86400000);
+      kept = [...new Set(Array.from({ length: Math.min(7, list.length) }, (_, i) => list[(day * 7 + i * 13) % list.length]))];
+    }
     return kept.map((g) => {
       const own = (links.linked.get(g.id) || [])[0];
       const f = own && franchises.find((x) => x.games.some((y) => y.id === own.gid));
+      const st = statusOf(g);
       const to = st === "playing" ? "done" : "playing";
       return {
         id: g.id,
         name: g.name,
         cover: picOf(g),
-        playing: st === "playing",
         kicker: [{ playing: "En cours", paused: "En pause", todo: "Et si tu commençais…" }[st], g.console].filter(Boolean).join(" · "),
         ...(f ? { licence: f.name, games: f.games, done: f.games.filter((x) => x.status === "done").length, total: f.games.length, onLicence: () => (openTab("home"), setSelectedFid(f.id)) } : null),
         cta: startCta(st, () => changeOwned(g, to, to === "done" ? `« ${g.name} » terminé` : `« ${g.name} » est en cours`)),
@@ -5904,7 +6034,14 @@ export default function App() {
     });
   }
   const heroItems = heroList();
+  const chooseHero = (id) => {
+    buzz("light");
+    setHeroId(id);
+  };
   const heroShown = heroItems.find((x) => x.id === heroId) || heroItems.find((x) => nowName && keyOf(x.name) === keyOf(nowName)) || heroItems[0] || null;
+  // Sans jeu en grand, une page garde l'ambiance d'un jeu : le dernier fini dans le Journal, celui en cours ailleurs
+  const lastDone = view === "journal" && journal.length ? journal[journal.length - 1] : null;
+  const ambience = view === "settings" || page ? null : lastDone ? journalItem(lastDone).cover || nowCover : nowCover;
   const newName = sheet && sheet.type === "addGame" ? newGameInputs[sheet.fid] || "" : "";
   const newCat = (sheet && newGameCategory[sheet.fid]) || "jeux";
 
@@ -5913,7 +6050,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.6 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5957,7 +6094,9 @@ export default function App() {
         .titlebar button, .titlebar input { -webkit-app-region: no-drag; app-region: no-drag; }
         .on-hover { opacity: 0; transition: opacity 120ms ease; }
         .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
-        .desk .tile:hover .cover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.55); }
+        .desk .tile:hover .cover { transform: scale(1.035); box-shadow: 0 0 0 2.5px #fff, 0 16px 36px rgba(0,0,0,0.6); }
+        .cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,0.28) 50%, transparent 62%); transform: translateX(-120%); }
+        .desk .tile:hover .cover::after { transform: translateX(120%); transition: transform 620ms ease; }
         .done-check:active > span { transform: scale(0.82); }
         .desk .done-check:hover > span { box-shadow: 0 0 0 2px var(--next) !important; }
         ${desktop ? "html { color-scheme: dark; }" : ""}
@@ -5988,7 +6127,7 @@ export default function App() {
         .lic-shelf { transition: transform 260ms ${EASE}; }
         .desk .lic:hover .lic-shelf { transform: translateY(-3px); }
         .lic:active .lic-shelf { transform: scale(0.985); }
-        .tile .cover { transition: transform 360ms ${SPRING}; }
+        .tile .cover { transition: transform 360ms ${SPRING}, box-shadow 160ms ease; }
         .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
         .sync-spin { animation: syncSpin 900ms linear infinite; }
@@ -6001,6 +6140,15 @@ export default function App() {
         @keyframes itemIn { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
         @keyframes viewIn { from { opacity: 0; transform: translate3d(32px,0,0); } to { opacity: 1; transform: none; } }
         @keyframes viewBack { from { opacity: 0; transform: translate3d(-32px,0,0); } to { opacity: 1; transform: none; } }
+        @keyframes artDrift { from { transform: scale(1.005); } to { transform: scale(1.075) translate3d(-0.8%, -0.7%, 0); } }
+        @keyframes artAway { to { transform: translate3d(0, 90px, 0); opacity: 0.12; } }
+        .art-drift { animation: artDrift 24s ease-in-out infinite alternate; }
+        @supports (animation-timeline: scroll()) { .art-away { animation: artAway linear both; animation-timeline: scroll(root); animation-range: 0 620px; } }
+        @keyframes textIn { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
+        .pick { transition: width 320ms ${SPRING}, box-shadow 200ms ease, opacity 200ms ease; }
+        .desk .pick:hover { opacity: 1 !important; }
+        @keyframes trophyIn { 0% { opacity: 0; transform: translate(-50%, -130%) scale(0.86); } 12% { opacity: 1; transform: translate(-50%, 8px) scale(1.02); } 17%, 88% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -110%) scale(0.94); } }
+        @keyframes trophyShine { 0%, 22% { transform: translateX(-130%) skewX(-20deg); } 46%, 100% { transform: translateX(230%) skewX(-20deg); } }
         @keyframes homeIn { from { opacity: 0; } to { opacity: 1; } }
         .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -6008,7 +6156,8 @@ export default function App() {
       `}</style>
 
       {heroShown && <HeroArt cover={heroShown.cover} T={T} />}
-      {!heroShown && nowBack && nowCover && view !== "settings" && !page && <NowBackdrop cover={nowCover} strength={desktop ? 0.34 : 0.5} />}
+      {!heroShown && nowBack && ambience && <HeroArt cover={ambience} T={T} quiet />}
+      {trophy && <TrophyToast key={trophy.key} {...trophy} onDone={() => setTrophy(null)} />}
       {fly && (
         <FinishFly
           key={fly.key}
@@ -6024,6 +6173,8 @@ export default function App() {
           <ShelfLook.Provider value={shelfStyle}>
           <CollectionView
             hero={heroShown}
+            heroOthers={heroItems}
+            onHero={chooseHero}
             all={byStatus}
             onAll={byStatus && !collectionStatus ? leaveStatuses : openStatuses}
             onOpenStatus={openStatus}
@@ -6160,7 +6311,7 @@ export default function App() {
             placeholder="Rechercher"
             searchLabel="Rechercher une licence"
             wide
-            hero={heroShown && !desktop && !page ? <HeroText x={heroShown} T={T} /> : null}
+            hero={heroShown && !desktop && !page ? <HeroText x={heroShown} others={heroItems} onChoose={chooseHero} T={T} /> : null}
             onAdd={page ? () => openAddGame(page.id) : openNewFranchise}
             addLabel={page ? "Ajouter un jeu" : "Nouvelle licence"}
             actions={
@@ -6229,18 +6380,7 @@ export default function App() {
               </div>
             )}
 
-            {heroShown && desktop && <HeroText x={heroShown} others={heroItems} onChoose={setHeroId} T={T} />}
-            {heroShown && !desktop && heroItems.length > 1 && (
-              <HeroPicks
-                others={heroItems}
-                on={heroShown.id}
-                onChoose={(id) => {
-                  setHeroId(id);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                T={T}
-              />
-            )}
+            {heroShown && desktop && <HeroText x={heroShown} others={heroItems} onChoose={chooseHero} T={T} />}
 
             {!desktop && missingCount > 0 && !dq.trim() && (
               <button onClick={() => setShowMissing(true)} className="m3-btn w-full flex items-center text-left" style={{ marginTop: 12, height: 52, gap: 12, padding: "0 12px 0 18px", borderRadius: 26, background: T.surfaceContainer, color: T.onSurface, fontSize: 15 }}>
@@ -6403,7 +6543,7 @@ export default function App() {
             </SettingsSection>
 
             <SettingsSection T={T} title="En jouant" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="fond jaquette jeu en cours trop de jeux prévenir quatre" query={settingsQuery}>
-              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Jeu en cours en grand" sub="Son affiche en haut de Collection et de Progression" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
+              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Jeu en grand" sub="Tes jeux en haut de Collection et de Progression" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
               <SettingRow T={T} icon={<Gamepad2 size={20} />} title="Trop de jeux en cours" sub="Un message à partir du quatrième" right={<Switch on={tooMany} T={T} />} onClick={() => toggleSetting("rota-too-many", !tooMany, setTooMany)} />
             </SettingsSection>
 
