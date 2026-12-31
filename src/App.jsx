@@ -60,6 +60,7 @@ import { PALETTE, categoryMembers, choicesFor, cleanSupports, consoleGroup, find
 import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
 import { editGame, mapOf, setStatuses, settle, statusOfName } from "./mirror.js";
+import { CaseStage, shutCase } from "./case3d.jsx";
 import { FinishFly, NowBackdrop, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
 import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching, boxCover } from "./covers.js";
 
@@ -1929,49 +1930,11 @@ function boxOf(name, desktop) {
   const tall = Math.round((desktop ? 270 : 288) * h);
   return [tall, Math.round((desktop ? 34 : 38) * w), tall];
 }
-const HEADROOM = 10; // le couvercle d'une boîte DS ou 3DS dépasse un peu en s'ouvrant
-const roomOf = (name, desktop) => boxOf(name, desktop)[2] + (isCart(name) ? HEADROOM : 0);
-// Les boîtes DS et 3DS : plus larges que hautes, avec une cartouche dedans
+// Les boîtes DS et 3DS : plus larges que hautes
 const isCart = (name) => /^3?DS\b/i.test(name || "");
 
-// L'intérieur d'une boîte DS ou 3DS, sa cartouche à sa place
-function CartInside({ g, url, tint, T, lifted }) {
-  const light = /^3/.test(g.console);
-  const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
-  const shell = light ? "#D5D7DB" : "#45464D";
-  return (
-    <span className="absolute" style={{ inset: 0, borderRadius: "0 6px 6px 0", background: light ? "linear-gradient(100deg, #C9CCD2, #E9EBEE 45%, #D3D6DB)" : "linear-gradient(100deg, #16171A, #2A2B30 45%, #1D1E22)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.10), inset 0 0 22px rgba(0,0,0,0.35)" }}>
-      <span className="absolute" style={{ right: "7%", top: "9%", width: "43%", height: "49%", borderRadius: 10, background: "rgba(0,0,0,0.22)", boxShadow: "inset 0 2px 5px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.12)" }} />
-      <span className="absolute" style={{ right: "10.5%", top: "12.5%", width: "36%", height: "42%", borderRadius: "7px 7px 5px 5px", background: shell, boxShadow: "0 3px 8px rgba(0,0,0,0.5)", transform: lifted ? "none" : "translateY(10px) scale(0.94)", opacity: lifted ? 1 : 0, transition: `transform 380ms ${SPRING} 120ms, opacity 200ms ease 120ms` }}>
-        {light && <span className="absolute" style={{ right: -5, top: 6, width: 6, height: 12, borderRadius: "0 3px 3px 0", background: shell }} />}
-        <span className="absolute" style={{ left: "24%", right: "24%", top: 4, height: 6, background: "repeating-linear-gradient(rgba(0,0,0,0.28) 0 1px, transparent 1px 3px)" }} />
-        <span className="absolute overflow-hidden flex flex-col" style={{ left: 5, right: 5, top: 13, bottom: 6, borderRadius: 3, background: tint ? tint.bg : T.surfaceContainerHighest, boxShadow: "0 0 0 1px rgba(0,0,0,0.25)" }}>
-          <span className="shrink-0 truncate text-center" style={{ height: 11, background: look.bg, color: look.fg, fontSize: 8, lineHeight: "11px", fontWeight: 700 }}>{g.console}</span>
-          {url && <span className="flex-1" style={{ backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%" }} />}
-        </span>
-        <span className="absolute" style={{ inset: 0, borderRadius: "inherit", background: "linear-gradient(160deg, rgba(255,255,255,0.25), transparent 40%, rgba(0,0,0,0.18))" }} />
-      </span>
-    </span>
-  );
-}
-
 // n : place dans l'année ou dans la liste (Journal). status absent : une année du Journal, tout y est fini
-const Spine = memo(function Spine({ g, n, status, open, T, onPick, onEdit, onMenu, onToggleDone, grab }) {
-  const desktop = useContext(Desktop);
-  useSupports();
-  const [out, shown] = useMountTransition(open, 320);
-  const pic = picOf(g);
-  const url = useCover(pic);
-  const tint = useTint(pic);
-  const [, W, H] = boxOf(g.console, desktop);
-  const cart = isCart(g.console);
-  // DS et 3DS : une fois la boîte sortie, son couvercle s'ouvre sur la cartouche
-  const [ajar, setAjar] = useState(false);
-  useEffect(() => {
-    if (!cart || !open || !shown) return setAjar(false);
-    const t = setTimeout(() => setAjar(true), 420);
-    return () => clearTimeout(t);
-  }, [cart, open, shown]);
+function SpineFace({ g, n, status, url, T, size: [W, H], dark }) {
   const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
   const Mark = statusIcon(status);
   const label = g.console || "";
@@ -1981,107 +1944,114 @@ const Spine = memo(function Spine({ g, n, status, open, T, onPick, onEdit, onMen
   // Un titre court tient sur une ligne ; un long passe sur deux, en plus petit
   const one = g.name.length * 7.1 <= room;
   const size = one ? 13 : g.name.length * 3.3 <= room ? 11.5 : 10.5;
-  const face = Math.round(H * (cart ? 1.12 : 0.75));
   const marks = [
     g.want && [BUY_BG, BUY_FG, <ShoppingBag key="want" size={11} />],
     n !== undefined && ["rgba(0,0,0,0.78)", "#fff", n],
     status && status !== "todo" && [...statusLook(T)[status], <Mark key="mark" size={status === "paused" ? 12 : 13} />],
   ].filter(Boolean);
-  const front = <Cover cover={pic} T={T} radius={cart ? "0 6px 6px 0" : "0 8px 8px 0"} icon={40} ratio={cart ? "1.12" : undefined} />;
   return (
-    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex items-end" style={{ height: H, perspective: out ? (cart ? 1900 : 1100) : undefined, perspectiveOrigin: cart ? "50% 100%" : undefined }}>
+    <>
+      <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700 }}>
+        <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
+      </span>
+      <span className="absolute flex items-center" style={{ left: W, top: band + 9, width: room, height: W, transform: "rotate(90deg)", transformOrigin: "0 0" }}>
+        <span style={{ fontSize: size, lineHeight: `${Math.round(size * 1.15)}px`, fontWeight: 600, display: "-webkit-box", WebkitLineClamp: one ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
+      </span>
+      {url && <span className="absolute" style={{ left: 0, right: 0, bottom: 0, height: art, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%" }} />}
+      {/* Le relief de la boîte : une arête claire à gauche, l'ombre à droite */}
+      <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />
+      <span aria-hidden="true" className={dark && status === "done" ? "veil veil-on" : "veil"} />
+      {marks.length > 0 && (
+        <span className="absolute flex flex-col items-center" style={{ left: 0, right: 0, bottom: 6, gap: 3 }}>
+          {marks.map(([bg, fg, what], i) => (
+            <span key={i} className={i === marks.length - 1 && status && status !== "todo" ? "done-check flex items-center justify-center" : "flex items-center justify-center"} style={{ minWidth: 18, height: 18, padding: typeof what === "number" ? "0 4px" : 0, boxSizing: "border-box", borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: bg, color: fg, fontSize: 10.5, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {what}
+            </span>
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+const Spine = memo(function Spine({ g, n, status, open, T, onPick, onMenu, grab }) {
+  const desktop = useContext(Desktop);
+  useSupports();
+  const pic = picOf(g);
+  const url = useCover(pic);
+  const tint = useTint(pic);
+  const [, W, H] = boxOf(g.console, desktop);
+  return (
+    <div data-order={grab ? g.id : undefined} data-spine={g.id} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0" style={{ height: H }}>
       <button
         onClick={() => onPick(g.id)}
         onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())}
         aria-expanded={open}
         aria-label={[[g.name, g.console, g.want && "à acheter"].filter(Boolean).join(", "), status && lower(STATUS_LABEL[status])].filter(Boolean).join(" : ")}
         title={desktop ? g.name : undefined}
-        className="spine-box relative shrink-0 overflow-hidden text-left"
+        className="spine-box relative block shrink-0 overflow-hidden text-left"
         style={{
           width: W,
           height: H,
           contentVisibility: "auto", // hors de l'écran, une tranche ne coûte rien
-          borderRadius: open ? "4px 0 0 4px" : 4,
+          visibility: open ? "hidden" : undefined, // elle est sortie : sa place reste vide
+          borderRadius: 4,
           background: tint ? tint.bg : T.surfaceContainerHighest,
           color: tint ? tint.fg : T.onSurface,
           boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
         }}
       >
-        <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700 }}>
-          <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
-        </span>
-        <span className="absolute flex items-center" style={{ left: W, top: band + 9, width: room, height: W, transform: "rotate(90deg)", transformOrigin: "0 0" }}>
-          <span style={{ fontSize: size, lineHeight: `${Math.round(size * 1.15)}px`, fontWeight: 600, display: "-webkit-box", WebkitLineClamp: one ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
-        </span>
-        {url && <span className="absolute" style={{ left: 0, right: 0, bottom: 0, height: art, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%" }} />}
-        {/* Le relief de la boîte : une arête claire à gauche, l'ombre à droite */}
-        <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />
-        <span aria-hidden="true" className={status === "done" ? "veil veil-on" : "veil"} />
-        {marks.length > 0 && (
-          <span className="absolute flex flex-col items-center" style={{ left: 0, right: 0, bottom: 6, gap: 3 }}>
-            {marks.map(([bg, fg, what], i) => (
-              <span key={i} className={i === marks.length - 1 && status && status !== "todo" ? "done-check flex items-center justify-center" : "flex items-center justify-center"} style={{ minWidth: 18, height: 18, padding: typeof what === "number" ? "0 4px" : 0, boxSizing: "border-box", borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: bg, color: fg, fontSize: 10.5, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-                {what}
-              </span>
-            ))}
-          </span>
-        )}
+        <SpineFace g={g} n={n} status={status} url={url} T={T} size={[W, H]} dark />
       </button>
-      {/* La place est prise d'un coup : ce sont les voisines qui glissent (voir pick dans Shelves) */}
-      {(open || out) && (
-        <div className="relative shrink-0" style={{ width: open ? face : 0, height: H, transformStyle: cart ? "preserve-3d" : undefined }}>
-          <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}`, transformStyle: cart ? "preserve-3d" : undefined }}>
-            <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="relative block w-full" style={{ height: H, transformStyle: cart ? "preserve-3d" : undefined }}>
-              {cart ? (
-                <>
-                  <CartInside g={g} url={url} tint={tint} T={T} lifted={ajar} />
-                  <span data-lid={ajar ? "open" : "shut"} className="absolute block" style={{ inset: 0, transformOrigin: "0 100%", transform: ajar ? "rotateY(-64deg)" : "none", transition: `transform 520ms ${EASE}`, willChange: "transform", backfaceVisibility: "hidden" }}>
-                    {front}
-                  </span>
-                </>
-              ) : (
-                front
-              )}
-            </button>
-            {(g.want || g.format) && (
-              <span className="absolute" style={{ right: 8, top: 8, pointerEvents: "none", opacity: ajar ? 0 : 1, transition: "opacity 200ms ease" }}>
-                <FormatBadge format={g.want || g.format} T={T} onCover />
-              </span>
-            )}
-            {onToggleDone && (
-              <span className="absolute" style={{ right: 0, bottom: 0 }}>
-                <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} inset={8} />
-              </span>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 });
 
-// Une planche et ses boîtes. Trop longue, elle défile de gauche à droite
-function Plank({ children, T, opened, scrollRef, contained, full, tall }) {
+// La boîte sortie, au milieu de l'écran (voir case3d.jsx)
+function OpenCase({ g, n, status, T, onEdit, onMenu, onToggleDone, onGone }) {
   const desktop = useContext(Desktop);
-  const own = useRef(null);
+  const pic = picOf(g);
+  const url = useCover(pic);
+  const tint = useTint(pic);
+  const [, W, H] = boxOf(g.console, desktop);
+  const first = useRef(status);
+  const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
+  return (
+    <CaseStage
+      g={g}
+      url={url}
+      tint={tint}
+      look={look}
+      T={T}
+      desktop={desktop}
+      font={FONT}
+      shelf={[W, H]}
+      spine={(dark) => <SpineFace g={g} n={n} status={status} url={url} T={T} size={[W, H]} dark={dark} />}
+      done={status === "done" && first.current !== "done"}
+      onMenu={(e) => onMenu(e, g)}
+      onGone={onGone}
+      actions={
+        <>
+          {onToggleDone && (
+            <button role="checkbox" aria-checked={status === "done" ? true : status === "todo" ? false : "mixed"} aria-label={`${g.name} : ${lower(STATUS_LABEL[status])}`} title={desktop ? `Un clic : ${lower(STATUS_LABEL[nextOf(status)])}` : undefined} onClick={() => ((first.current = status), onToggleDone(g))} className="m3-btn press shrink-0 flex items-center justify-center" style={{ ...BUTTON(desktop), gap: 8, padding: "0 16px 0 10px", background: "rgba(255,255,255,0.14)", color: "#fff" }}>
+              <StatusMark status={status} T={T} size={20} />
+              {STATUS_LABEL[status]}
+            </button>
+          )}
+          <Btn T={T} kind="primary" onClick={() => onEdit(g)}>Voir la fiche</Btn>
+        </>
+      }
+    />
+  );
+}
+
+// Une planche et ses boîtes. Trop longue, elle défile de gauche à droite
+function Plank({ children, T, scrollRef, contained, full, tall }) {
+  const desktop = useContext(Desktop);
   const decor = shelfLook(useContext(ShelfLook), T);
-  const box = scrollRef || own;
-  // La boîte qu'on sort doit se voir en entier
-  useEffect(() => {
-    if (!opened) return;
-    const t = setTimeout(() => {
-      const view = box.current;
-      const el = view && view.querySelector(`[data-spine="${CSS.escape(opened)}"]`);
-      if (!el) return;
-      const [a, b] = [view.getBoundingClientRect(), el.getBoundingClientRect()];
-      const by = b.right > a.right - SHELF_PAD ? Math.min(b.right - a.right + SHELF_PAD, b.left - a.left - SHELF_PAD) : b.left < a.left + SHELF_PAD ? b.left - a.left - SHELF_PAD : 0;
-      if (by) view.scrollBy({ left: by, behavior: "smooth" });
-    }, 330);
-    return () => clearTimeout(t);
-  }, [opened]);
   return (
     <div style={{ borderRadius: `${desktop ? SHAPE.macCard : SHAPE.row}px ${desktop ? SHAPE.macCard : SHAPE.row}px 0 0`, background: decor.back, boxShadow: decor.ring }}>
-      <div ref={box} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ minHeight: tall ? tall + 18 : undefined, boxSizing: "border-box", gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, overflowX: contained && opened ? "auto" : undefined, justifyContent: full && !opened ? "space-between" : undefined }}>
+      <div ref={scrollRef} className={`no-scrollbar flex items-end ${contained ? "" : "overflow-x-auto"}`} style={{ minHeight: tall ? tall + 18 : undefined, boxSizing: "border-box", gap: SPINE_GAP, padding: `18px ${SHELF_PAD}px 0`, justifyContent: full ? "space-between" : undefined }}>
         {children}
       </div>
       <div style={{ position: "relative", height: 9, borderRadius: "0 0 4px 4px", background: decor.board, boxShadow: "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 14px rgba(0,0,0,0.4)" }} />
@@ -2090,7 +2060,7 @@ function Plank({ children, T, opened, scrollRef, contained, full, tall }) {
 }
 
 // Toutes les consoles : une planche par console
-function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
+function ConsoleShelf({ name, list, many, spine, onOrder, onOpen, T }) {
   const desktop = useContext(Desktop);
   const drag = useReorder({ axis: "x", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
   const down = useRef(null);
@@ -2111,7 +2081,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
       el.removeEventListener("scroll", read);
       watch.disconnect();
     };
-  }, [list.length, many, opened]);
+  }, [list.length, many]);
   const slide = (way) => drag.ref.current.scrollBy({ left: way * drag.ref.current.clientWidth * 0.8, behavior: "smooth" });
   const look = consoleColor(name);
   return (
@@ -2130,7 +2100,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
           </button>
         ))}
       </div>
-      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => roomOf(x.g.console, desktop)))}>
+      <Plank T={T} scrollRef={drag.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[2]))}>
         {list.slice(0, many).map(({ g }) => spine(g, grab))}
       </Plank>
     </section>
@@ -2138,7 +2108,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
 }
 
 // Une seule console : ses jeux remplissent autant de planches qu'il faut
-function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
+function FullShelf({ list, spine, onOrder, T, scope, startY }) {
   const desktop = useContext(Desktop);
   const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to), key) });
   const down = useRef(null);
@@ -2173,7 +2143,7 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   return (
     <div ref={drag.ref} className="flex flex-col" style={{ gap: desktop ? 20 : 16 }}>
       {rows.slice(0, many).map((row, i) => (
-        <Plank key={i} T={T} contained tall={Math.max(...row.map((x) => roomOf(x.g.console, desktop)))} full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
+        <Plank key={i} T={T} contained tall={Math.max(...row.map((x) => boxOf(x.g.console, desktop)[2]))} full={i < rows.length - 1}>
           {row.map(({ g }) => spine(g, grab))}
         </Plank>
       ))}
@@ -2184,9 +2154,15 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
 function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
   const desktop = useContext(Desktop);
   const [opened, setOpened] = useState(null); // la boîte sortie
-  const root = useRef(null);
-  const pick = useMemo(() => (id) => flip(root.current, () => flushSync(() => setOpened((was) => (was === id ? null : id))), { ms: 320, ease: EASE }), []);
-  const spine = (g, grab) => <Spine key={g.id} g={g} n={ranks && ranks.get(g.id)} status={statuses ? statuses.get(g.id) || "todo" : undefined} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
+  const pick = useMemo(() => (id) => setOpened((was) => was || id), []);
+  const statusOf = (g) => (statuses ? statuses.get(g.id) || "todo" : undefined);
+  const spine = (g, grab) => <Spine key={g.id} g={g} n={ranks && ranks.get(g.id)} status={statusOf(g)} open={opened === g.id} T={T} onPick={pick} onMenu={onMenu} grab={grab} />;
+  const own = opened && list.find((x) => x.g.id === opened);
+  // Supprimé, ou caché par un filtre : plus rien à montrer
+  useEffect(() => {
+    if (opened && !own) setOpened(null);
+  }, [opened, !own]);
+  const stage = own && <OpenCase key={opened} g={own.g} n={ranks && ranks.get(opened)} status={statusOf(own.g)} T={T} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} onGone={() => setOpened(null)} />;
   // Ce qui reste à acheter va au bout de la planche, dans l'ordre de A à Z
   const rowed = useMemo(() => (!wantsLast ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, wantsLast]);
   // Dans l'ordre du menu ; les consoles qu'on y a cachées viennent après
@@ -2200,15 +2176,17 @@ function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, 
   const many = useGradual(full ? 0 : Math.max(...shelves.map(([, games]) => games.length), inView + 1), scope, () => inView, 12);
   if (full)
     return (
-      <div ref={root}>
-        <FullShelf list={rowed} opened={opened} spine={spine} onOrder={onOrder} T={T} scope={scope} startY={startY} />
-      </div>
+      <>
+        <FullShelf list={rowed} spine={spine} onOrder={onOrder} T={T} scope={scope} startY={startY} />
+        {stage}
+      </>
     );
   const near = ((startY || 0) + window.innerHeight) / 300; // planches visibles à l'ouverture
   return (
-    <div ref={root} className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
+    <div className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
+      {stage}
       {shelves.map(([name, games], i) => (
-        <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} list={games} opened={games.some((x) => x.g.id === opened) ? opened : null} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
+        <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} list={games} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
       ))}
     </div>
   );
@@ -3835,8 +3813,8 @@ export default function App() {
   const started = useRef(null);
   useEffect(() => {
     const f = (e) => {
-      const tile = e.target.closest && e.target.closest(".tile, .spine, [data-order], [data-entry]");
-      const pic = tile && (tile.querySelector(".cover") || tile);
+      const tile = e.target.closest && e.target.closest(".tile, .spine, [data-order], [data-entry], [data-case]");
+      const pic = tile && (tile.querySelector(".cover, [data-case-box]") || tile);
       touched.current = pic ? { rect: pic.getBoundingClientRect(), at: Date.now() } : null;
     };
     window.addEventListener("pointerdown", f, true);
@@ -4517,6 +4495,7 @@ export default function App() {
     if (journalFilters) return setJournalFilters(null), true;
     if (wall) return setWall(null), true;
     if (leftDone) return setLeftDone(null), true;
+    if (shutCase()) return true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
@@ -5412,7 +5391,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.2 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.3 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5472,7 +5451,7 @@ export default function App() {
         .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
         .morph:active { transform: scale(0.97); }
         .spine-box { transition: transform 220ms ${EASE}, background-color 200ms ease; }
-        .desk .spine-box:hover:not([aria-expanded=true]) { transform: translateY(-10px); }
+        .desk .spine-box:hover { transform: translateY(-10px); }
         .veil { position: absolute; inset: 0; background: #17171A; opacity: 0; pointer-events: none; transition: opacity 420ms ${EASE}; }
         .veil-on { opacity: 0.64; }
         .done-name { opacity: 0.6; transition: opacity 420ms ${EASE}; }
@@ -6413,8 +6392,8 @@ export default function App() {
         )}
       </Overlay>
 
-      {/* Barre Annuler */}
-      {undo && (
+      {/* Barre Annuler, même au-dessus d'une boîte ouverte */}
+      {undo && createPortal(
         <div
           key={undo.key}
           className={`rota-root ${desktop ? "desk" : ""}`}
@@ -6455,7 +6434,8 @@ export default function App() {
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Journal : les mêmes tris et filtres, et l'avancement pour une liste */}
