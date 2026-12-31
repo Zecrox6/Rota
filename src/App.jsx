@@ -105,7 +105,6 @@ const DESKTOP_HELP = [
   ["← →", "Passer d'une licence à l'autre"],
   ["Échap", "Fermer ce qui est ouvert"],
   ["Clic droit", "Actions sur un jeu ou une licence"],
-  [`${CMD}clic`, "Ajouter une console au filtre"],
   ["Glisser", "Ranger jeux, listes, licences et consoles"],
   ["→", "Trois autres jeux dans « Je joue à quoi ? »"],
   [`${CMD}${MAC ? "↩" : "Entrée"}`, "Valider une liste de jeux collée"],
@@ -422,10 +421,11 @@ const BUY_FG = "#5E1133";
 const lower = (format) => format.toLowerCase();
 // Un filtre porte la couleur de sa console, ou le rose des jeux à acheter
 const filterColor = (name) => (name === BUY ? { bg: BUY_BG, fg: BUY_FG } : consoleColor(name));
-// Filtre : une liste de consoles et, à part, « À acheter ». « À acheter » + PS4 + Switch : les jeux à acheter sur l'une ou l'autre
+// Filtre : une seule console à la fois et, à part, « À acheter ». « À acheter » + PS4 : les jeux à acheter sur PS4
 const consolesOf = (filter) => filter.filter((x) => x !== BUY);
 const inFilter = (g, filter) => (!filter.includes(BUY) || !!g.want) && (!consolesOf(filter).length || filter.includes(consoleGroup(g.console)));
-const flipIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+// Un nouvel appui enlève le choix, une autre console le remplace
+const flipIn = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : x === BUY ? [BUY, ...list] : [...list.filter((y) => y === BUY), x]);
 const formatOf = (g) => g.want || g.format;
 
 // Ce qu'une ligne affiche : « missing », « owned » (sans support connu) ou les supports
@@ -2576,7 +2576,7 @@ function CollectionView({ hero, all, onAll, onOpenStatus, items, loaded, T, scro
   const consoles = consolesOf(active);
   const buyCount = found.filter((x) => x.g.want && (!consoles.length || consoles.includes(x.group)) && (!status || statusOf(x) === status)).length;
   const inGroup = active.length ? found.filter((x) => inFilter(x.g, active)) : found;
-  const where = [buying && BUY, consoles.join(" + ")].filter(Boolean).join(" · ");
+  const where = [buying && BUY, consoles[0]].filter(Boolean).join(" · ");
   // Un jeu qu'on vient de cocher reste un instant à l'écran, le temps d'appuyer encore
   const overview = all && !status;
   const [held, setHeld] = useState(null); // { id, was } : son avancement d'avant
@@ -3095,7 +3095,7 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
   const act = useMemo(() => ({ edit: (g) => calls.current.edit(g), menu: (ev, g) => calls.current.menu(ev, g), toggle: (g) => calls.current.toggle(g) }), []);
   const onToggleDone = list ? act.toggle : undefined;
   const count = (n, one, more) => `${n} ${n > 1 ? more : one}`;
-  const where = [buying && BUY, consoles.join(" + "), format, list && status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
+  const where = [buying && BUY, consoles[0], format, list && status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
   const sub = [
     where,
     searching
@@ -3492,24 +3492,31 @@ function GameSheet({ initial, status: savedStatus, items, consoles, licence, lea
   const [cover, setCover] = useState(initial.cover);
   const [status, setStatus] = useState(savedStatus || "todo");
   const [note, setNote] = useState(initial.note || "");
-  const [buy, setBuy] = useState(!!initial.want);
-  // Le format choisi est celui qu'on a, ou celui à acheter quand l'interrupteur est activé
-  const [format, setFormat] = useState(initial.want || initial.format || "Physique");
-  const has = !notOwned(initial) ? initial.format : null;
+  // have : le format qu'on possède, rien si on ne l'a pas encore. want : celui à acheter
+  const [have, setHave] = useState(notOwned(initial) ? null : initial.format || "Physique");
+  const [want, setWant] = useState(initial.want || null);
+  // Déjà en démat : on peut le vouloir en plus en physique. Sinon, à acheter veut dire qu'on ne l'a pas
+  const extra = have && (want ? want !== have : have === "Démat");
+  const other = have === "Démat" ? "Physique" : "Démat";
   useEffect(() => {
     if (cover) loadCovers([cover]);
   }, [cover]);
   const title = name.trim() || initial.name;
   const twin = title !== initial.name && items.find((g) => g.id !== initial.id && keyOf(g.name) === keyOf(title) && g.console === cons);
-  const next = { name: title, console: cons, cover, note: note.trim() || undefined, ...(buy ? { format: has || format, want: format } : { format, want: undefined }) };
+  const next = { name: title, console: cons, cover, note: note.trim() || undefined, format: have || want, want: want || undefined };
   const dirty = status !== (savedStatus || "todo") || Object.keys(next).some((k) => (next[k] || "") !== ((k === "format" ? initial.format || "Physique" : initial[k]) || ""));
   const save = useSaveOnLeave({ leave, dirty, onClose, commit: (keep) => onSave({ id: initial.id, names: [title], ...next, status, keep }) });
+  const setFormat = (f) => {
+    if (have) setHave(f), setWant(null);
+    else setWant(f);
+  };
   const toggleBuy = () => {
-    if (buy && has) setFormat(has);
-    setBuy(!buy);
+    if (extra) return setWant(want ? null : other);
+    setHave(want);
+    setWant(have);
   };
   const all = { id: initial.id, names: [title], ...next, status };
-  const bought = () => onSave({ ...all, format, want: undefined, bought: true });
+  const bought = () => onSave({ ...all, format: want, want: undefined, bought: true });
   const G = glassy(T);
   return (
     <GamePage
@@ -3519,9 +3526,9 @@ function GameSheet({ initial, status: savedStatus, items, consoles, licence, lea
       cover={cover}
       setCover={setCover}
       shown={picOf({ ...initial, console: cons, cover })}
-      kicker={[cons, buy ? "À acheter" : format, STATUS_LABEL[status]].filter(Boolean).join(" · ")}
+      kicker={[cons, have || "À acheter", STATUS_LABEL[status]].filter(Boolean).join(" · ")}
       warn={twin && `Tu as déjà ce jeu${cons ? ` sur ${cons}` : ""}.`}
-      cta={buy && initial.want && !has ? { label: "C'est acheté", Icon: ShoppingBag, go: bought } : ctaOf(status, (st) => onSave({ ...all, status: st }))}
+      cta={!have && initial.want ? { label: "C'est acheté", Icon: ShoppingBag, go: bought } : ctaOf(status, (st) => onSave({ ...all, status: st }))}
       family={licence && { ...licence, onOpen: onLicence }}
       remove="Supprimer"
       onRemove={() => onDelete(initial)}
@@ -3529,19 +3536,19 @@ function GameSheet({ initial, status: savedStatus, items, consoles, licence, lea
     >
       <StatusRow T={T} value={status} onPick={setStatus} />
       <ConsoleRow T={G} value={cons} onPick={setCons} presets={consoles} />
-      <Row T={G} Icon={Disc3} label={buy ? "Format à acheter" : "Format"}>
-        <Segments T={G} label="Format" options={FORMATS.map((f) => [f, f])} value={format} onPick={setFormat} />
+      <Row T={G} Icon={Disc3} label={have ? "Format" : "Format à acheter"}>
+        <Segments T={G} label="Format" options={FORMATS.map((f) => [f, f])} value={have || want} onPick={setFormat} />
       </Row>
       <div>
-        <button onClick={toggleBuy} role="switch" aria-checked={buy} aria-label="À acheter" className="m3-btn w-full block text-left" style={{ color: G.onSurface }}>
-          <Row T={G} Icon={ShoppingBag} color={buy ? BUY_BG : undefined} label="À acheter" sub={buy && has && has !== format ? `Tu l'as déjà en ${lower(has)}` : null}>
-            <Switch on={buy} T={G} />
+        <button onClick={toggleBuy} role="switch" aria-checked={!!want} aria-label={extra ? `À acheter en ${lower(other)}` : "À acheter"} className="m3-btn w-full block text-left" style={{ color: G.onSurface }}>
+          <Row T={G} Icon={ShoppingBag} color={want ? BUY_BG : undefined} label={extra ? `À acheter en ${lower(other)}` : "À acheter"}>
+            <Switch on={!!want} T={G} />
           </Row>
         </button>
-        <Collapse open={!!initial.want && buy && !!has}>
+        <Collapse open={!!initial.want && !!want && !!have}>
           <div style={{ padding: "0 12px 12px" }}>
             <Btn T={G} onClick={bought} icon={<Check size={18} />} style={{ width: "100%", background: "rgba(255,255,255,0.14)" }}>
-              C'est acheté
+              {`Je l'ai acheté en ${lower(want || other)}`}
             </Btn>
           </div>
         </Collapse>
@@ -3937,7 +3944,7 @@ function Sidebar({ all: overview, onAll, onOrder, onConsoleMenu, T, view, filter
             return (
               <div key={name} {...(consoles && name !== BUY && !choicesFor(name) ? { "data-order": name, onPointerDown: (e) => drag.onDown(e, name) } : null)} style={{ borderRadius: SHAPE.mac }}>
                 <Collapse open={consoles || (on && !rail)} ms={FOLD_MS}>
-                  {item({ key: name, label: name, n, on, go: (e) => onCollection(name, e.metaKey || e.ctrlKey), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={7} /> })}
+                  {item({ key: name, label: name, n, on, go: () => onCollection(name), menu: (e) => onConsoleMenu(e, name), mark: <ConsoleDot color={filterColor(name).bg} size={7} /> })}
                 </Collapse>
               </div>
             );
@@ -5754,7 +5761,7 @@ export default function App() {
     const there = (x) => collectionGroups.some(([n]) => n === x);
     if (collectionFilter.every(there)) return;
     const moved = collectionFilter.map((x) => (x === BUY || there(x) ? x : consoleGroup(x.split("/")[0])));
-    setCollectionFilter([...new Set(moved.filter(there))]);
+    setCollectionFilter(moved.filter(there).reduce((list, x) => (list.includes(x) ? list : flipIn(list, x)), []));
   }, [collectionGroups, collectionFilter]);
   const unsorted = useMemo(() => collection.filter((g) => choicesFor(g.console)), [collection, supports]);
   // Les jeux en cours, une seule fois chacun, qu'ils soient dans la collection ou seulement dans une licence
@@ -5906,7 +5913,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.5 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.6 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -6565,9 +6572,9 @@ export default function App() {
           total={collection.length}
           stats={stats}
           missingCount={missingCount}
-          onCollection={(name, add) => {
+          onCollection={(name) => {
             toTop();
-            setCollectionFilter(!name ? NONE : add ? flipIn(collectionFilter, name) : [name]);
+            setCollectionFilter(!name ? NONE : [name]);
             if (!name) setByStatus(false), setCollectionStatus(null), setCollectionFormat(null);
             openTab("collection");
           }}
