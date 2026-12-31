@@ -49,10 +49,9 @@ export function NowBackdrop({ cover, strength }) {
 }
 
 // --- Jeu fini : la boîte se referme, puis part se ranger dans le Journal ---
-const W = 132;
-const H = 176;
 const EDGE = 20;
-export function FinishFly({ from, cover, color, onDone }) {
+export function FinishFly({ from, cover, color, wide, onDone }) {
+  const [W, H] = wide ? [176, 157] : [132, 176]; // les boîtes DS et 3DS sont plus larges que hautes
   const url = useCover(cover);
   const box = useRef(null);
   const face = useRef(null);

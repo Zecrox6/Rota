@@ -61,7 +61,7 @@ import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
 import { editGame, mapOf, setStatuses, settle, statusOfName } from "./mirror.js";
 import { FinishFly, NowBackdrop, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
-import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
+import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching, boxCover } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -1019,15 +1019,18 @@ function SectionLabel({ children, T }) {
   return <div style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, color: desktop ? T.onSurface : T.primary, margin: desktop ? "24px 0 8px" : "24px 16px 8px" }}>{children}</div>;
 }
 
+// La jaquette à montrer pour un jeu : celle de sa boîte pour la DS et la 3DS
+const picOf = (g) => boxCover(g.cover, g.console, g.name);
+
 // --- Onglet Collection ---
 // Jaquette au format 3:4. Les boîtes d'un autre format restent entières, sur leur propre image floutée.
 // dim : jeu terminé, sa jaquette s'assombrit (le mode observation enlève ce voile)
-const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint, Icon = Gamepad2, dim }) {
+const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint, Icon = Gamepad2, dim, ratio }) {
   const known = useCover(cover);
   const url = src || known;
   const [fit, setFit] = useState("cover");
   return (
-    <div className="cover relative overflow-hidden w-full" style={{ aspectRatio: "3 / 4", borderRadius: radius, background: tint ? `linear-gradient(160deg, ${tint.c3}, ${tint.c1})` : T.surfaceContainerHigh }}>
+    <div className="cover relative overflow-hidden w-full" style={{ aspectRatio: ratio || "3 / 4", borderRadius: radius, background: tint ? `linear-gradient(160deg, ${tint.c3}, ${tint.c1})` : T.surfaceContainerHigh }}>
       {url ? (
         <>
           {fit === "contain" && <img src={url} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "blur(14px) brightness(0.5)", transform: "scale(1.2)" }} />}
@@ -1037,8 +1040,8 @@ const Cover = memo(function Cover({ cover, src, T, radius = 12, icon = 28, tint,
             draggable={false}
             onError={() => !src && coverBroken(cover)}
             onLoad={(e) => {
-              const ratio = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight;
-              setFit(ratio > 0.9 || ratio < 0.62 ? "contain" : "cover");
+              const shape = e.currentTarget.naturalWidth / e.currentTarget.naturalHeight;
+              setFit(ratio ? (shape < 0.95 ? "contain" : "cover") : shape > 0.9 || shape < 0.62 ? "contain" : "cover");
             }}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit }}
           />
@@ -1147,7 +1150,7 @@ const CollectionTile = memo(function CollectionTile({ g, status, T, query, onEdi
     <div data-flip="scale" data-order={grab ? g.id : undefined} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="tile relative min-w-0" style={{ contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }}>
       <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
-          <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
+          <Cover cover={picOf(g)} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
           <span style={{ position: "absolute", right: 8, top: 8 }}>
             <FormatBadge format={g.want || g.format} T={T} onCover />
           </span>
@@ -1236,11 +1239,16 @@ function CoverPicker({ name, cover, onPick, T }) {
   );
 }
 
-const CollectionRow = memo(function CollectionRow({ g, status, letter, first, last, T, query, onEdit, onMenu, onToggleDone, grab }) {
+const CollectionRow = memo(function CollectionRow({ g, status, n, letter, first, last, T, query, onEdit, onMenu, onToggleDone, grab }) {
   const desktop = useContext(Desktop);
   useSupports();
   return (
     <div data-order={grab ? g.id : undefined} onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="flex items-stretch min-w-0" style={{ gap: 4, marginTop: first ? 10 : 0, contentVisibility: "auto", containIntrinsicSize: `auto ${desktop ? 46 : 72}px` }}>
+      {n !== undefined && (
+        <span className="shrink-0 flex items-center justify-center" style={{ width: desktop ? 30 : 28, fontSize: 13, fontWeight: 600, color: T.onSurfaceVariant, fontVariantNumeric: "tabular-nums" }}>
+          {n}
+        </span>
+      )}
       {letter !== null && (
       <span className={`shrink-0 flex items-center ${desktop ? "" : "justify-center"}`} style={{ width: 24, fontSize: 18, fontWeight: 700, fontVariationSettings: ROUND, color: T.primary }}>
         {letter}
@@ -1254,7 +1262,7 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
         style={{ minHeight: desktop ? 46 : 72, gap: desktop ? 12 : 10, padding: desktop ? "4px 10px 4px 8px" : "8px 2px 8px 10px", color: T.onSurface, borderRadius: "inherit" }}
       >
         <span className="shrink-0" style={{ width: desktop ? 28 : 42 }}>
-          <Cover cover={g.cover} T={T} radius={desktop ? 5 : 10} icon={desktop ? 14 : 18} dim={status === "done"} />
+          <Cover cover={picOf(g)} T={T} radius={desktop ? 5 : 10} icon={desktop ? 14 : 18} dim={status === "done"} />
         </span>
         <span className={`flex flex-col flex-1 min-w-0 ${status === "done" ? "done-name" : ""}`}>
           <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", overflowWrap: "anywhere" }}>
@@ -1269,16 +1277,16 @@ const CollectionRow = memo(function CollectionRow({ g, status, letter, first, la
         </span>
         {desktop ? (
           <span className="shrink-0 flex items-center" style={{ width: 96, gap: 8, fontSize: 12, color: T.onSurfaceVariant }}>
-            <FormatBadge format={g.want || g.format} T={T} />
+            {(g.want || g.format) && <FormatBadge format={g.want || g.format} T={T} />}
             {g.want || g.format}
           </span>
         ) : (
-          <FormatBadge format={g.want || g.format} T={T} />
+          (g.want || g.format) && <FormatBadge format={g.want || g.format} T={T} />
         )}
         {/* Largeur fixe, même sans console : les logos restent en colonne d'une ligne à l'autre */}
         {g.console ? <Tag T={T} look={consoleColor(g.console)} column title={g.console}>{g.console}</Tag> : <span className="shrink-0" style={{ width: TAG_W }} />}
       </button>
-      <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} />
+      {onToggleDone && <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} />}
       </div>
     </div>
   );
@@ -1368,7 +1376,7 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
   const keys = useRef(null);
   keys.current = { again, choose: (i) => games[i] && setChoice(games[i].id) };
   useEffect(() => {
-    loadCovers(games.map((g) => g.cover));
+    loadCovers(games.map(picOf));
   }, [turn]);
   useEffect(() => {
     if (!desktop) return;
@@ -1410,7 +1418,7 @@ function PlayPicker({ items, statuses, startGroup, T, onPlay, onClose }) {
           return (
             <button key={g.id} data-pick role="radio" aria-checked={on} aria-label={[g.name, g.console, st !== "todo" && lower(STATUS_LABEL[st])].filter(Boolean).join(", ")} onClick={() => (on ? go() : (buzz("light"), setChoice(g.id)))} className="flex flex-col text-left min-w-0" style={{ gap: 8, animation: `pickIn ${desktop ? 260 : 420}ms ${desktop ? EASE : SPRING} ${i * 60}ms backwards`, opacity: game && !on ? 0.5 : 1, transition: "opacity 180ms ease" }}>
               <span className="relative block w-full" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, boxShadow: on ? `0 0 0 3px ${T.primary}` : "none", transition: "box-shadow 160ms ease" }}>
-                <Cover cover={g.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={36} />
+                <Cover cover={picOf(g)} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} icon={36} />
                 {g.console && <Tag T={T} look={consoleColor(g.console)} onCover style={{ position: "absolute", left: 6, bottom: 6, minWidth: 0, maxWidth: "calc(100% - 12px)" }}>{g.console}</Tag>}
                 {st !== "todo" && (
                   <span style={{ position: "absolute", right: 6, top: 6 }}>
@@ -1721,7 +1729,7 @@ function GameGrid({ f, items, first, lc, T, query, compact, covers, own, justAdd
         <GameTile key={g.id} g={g} fid={f.id} n={first.get(g.id)} cover={covers.get(g.id)} own={own.get(g.id)} lc={lc} T={T} query={query} compact={compact} justAdded={justAddedGameId === g.id} act={act} grab={grab} />
       ))}
       {onAdd && (
-        <button data-flip="scale" onClick={onAdd} className="m3-btn w-full flex flex-col items-center justify-center" style={{ aspectRatio: "3 / 4", gap: 6, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, border: `1.5px dashed ${T.outlineVariant}`, boxSizing: "border-box", fontSize: 13, fontWeight: 500, color: T.onSurfaceVariant }}>
+        <button data-flip="scale" onClick={onAdd} className="m3-btn w-full flex flex-col items-center justify-center" style={{ aspectRatio: "3 / 4", gap: 6, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, fontSize: 13, fontWeight: 500, color: T.onSurfaceVariant }}>
           <Plus size={24} color={T.primary} />
           {addLabel}
         </button>
@@ -1914,25 +1922,56 @@ function LayoutPick({ T, value, onPick }) {
 // --- Étagère : les jeux rangés sur la tranche, dans une boîte à la taille de leur console ---
 const SPINE_GAP = 4;
 const SHELF_PAD = 14;
-const BOX = { ds: [0.76, 1.12], "3ds": [0.76, 1], switch: [1, 0.85], "switch 2": [1, 0.85], gog: [1.06, 1], pc: [1.06, 1] }; // hauteur, épaisseur (boîte PS5 = 1)
+const BOX = { ds: [0.74, 1.12], "3ds": [0.74, 1], switch: [1, 0.85], "switch 2": [1, 0.85], gog: [1.06, 1], pc: [1.06, 1] }; // hauteur, épaisseur (boîte PS5 = 1)
 function boxOf(name, desktop) {
   const support = findSupport(name || "");
-  const [h, w] = (support && BOX[support.id]) || [1, 1];
+  const [h, w] = (support && BOX[support.id]) || (isCart(name) ? BOX["3ds"] : [1, 1]); // « DS/3DS », pas encore rangé, a la même boîte
   const tall = Math.round((desktop ? 270 : 288) * h);
-  if (isCart(name)) return [desktop ? 146 : 156, desktop ? 134 : 144, tall];
   return [tall, Math.round((desktop ? 34 : 38) * w), tall];
 }
-// Les jeux DS et 3DS sont des cartouches : on les voit de face, avec leur étiquette
+const HEADROOM = 10; // le couvercle d'une boîte DS ou 3DS dépasse un peu en s'ouvrant
+const roomOf = (name, desktop) => boxOf(name, desktop)[2] + (isCart(name) ? HEADROOM : 0);
+// Les boîtes DS et 3DS : plus larges que hautes, avec une cartouche dedans
 const isCart = (name) => /^3?DS\b/i.test(name || "");
 
-const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, onToggleDone, grab }) {
+// L'intérieur d'une boîte DS ou 3DS, sa cartouche à sa place
+function CartInside({ g, url, tint, T, lifted }) {
+  const light = /^3/.test(g.console);
+  const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
+  const shell = light ? "#D5D7DB" : "#45464D";
+  return (
+    <span className="absolute" style={{ inset: 0, borderRadius: "0 6px 6px 0", background: light ? "linear-gradient(100deg, #C9CCD2, #E9EBEE 45%, #D3D6DB)" : "linear-gradient(100deg, #16171A, #2A2B30 45%, #1D1E22)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.10), inset 0 0 22px rgba(0,0,0,0.35)" }}>
+      <span className="absolute" style={{ right: "7%", top: "9%", width: "43%", height: "49%", borderRadius: 10, background: "rgba(0,0,0,0.22)", boxShadow: "inset 0 2px 5px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.12)" }} />
+      <span className="absolute" style={{ right: "10.5%", top: "12.5%", width: "36%", height: "42%", borderRadius: "7px 7px 5px 5px", background: shell, boxShadow: "0 3px 8px rgba(0,0,0,0.5)", transform: lifted ? "none" : "translateY(10px) scale(0.94)", opacity: lifted ? 1 : 0, transition: `transform 380ms ${SPRING} 120ms, opacity 200ms ease 120ms` }}>
+        {light && <span className="absolute" style={{ right: -5, top: 6, width: 6, height: 12, borderRadius: "0 3px 3px 0", background: shell }} />}
+        <span className="absolute" style={{ left: "24%", right: "24%", top: 4, height: 6, background: "repeating-linear-gradient(rgba(0,0,0,0.28) 0 1px, transparent 1px 3px)" }} />
+        <span className="absolute overflow-hidden flex flex-col" style={{ left: 5, right: 5, top: 13, bottom: 6, borderRadius: 3, background: tint ? tint.bg : T.surfaceContainerHighest, boxShadow: "0 0 0 1px rgba(0,0,0,0.25)" }}>
+          <span className="shrink-0 truncate text-center" style={{ height: 11, background: look.bg, color: look.fg, fontSize: 8, lineHeight: "11px", fontWeight: 700 }}>{g.console}</span>
+          {url && <span className="flex-1" style={{ backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%" }} />}
+        </span>
+        <span className="absolute" style={{ inset: 0, borderRadius: "inherit", background: "linear-gradient(160deg, rgba(255,255,255,0.25), transparent 40%, rgba(0,0,0,0.18))" }} />
+      </span>
+    </span>
+  );
+}
+
+// n : place dans l'année ou dans la liste (Journal). status absent : une année du Journal, tout y est fini
+const Spine = memo(function Spine({ g, n, status, open, T, onPick, onEdit, onMenu, onToggleDone, grab }) {
   const desktop = useContext(Desktop);
   useSupports();
   const [out, shown] = useMountTransition(open, 320);
-  const url = useCover(g.cover);
-  const tint = useTint(g.cover);
-  const [low, W, H] = boxOf(g.console, desktop); // low : hauteur posée sur la planche ; H : celle de la jaquette sortie
+  const pic = picOf(g);
+  const url = useCover(pic);
+  const tint = useTint(pic);
+  const [, W, H] = boxOf(g.console, desktop);
   const cart = isCart(g.console);
+  // DS et 3DS : une fois la boîte sortie, son couvercle s'ouvre sur la cartouche
+  const [ajar, setAjar] = useState(false);
+  useEffect(() => {
+    if (!cart || !open || !shown) return setAjar(false);
+    const t = setTimeout(() => setAjar(true), 420);
+    return () => clearTimeout(t);
+  }, [cart, open, shown]);
   const look = consoleColor(g.console) || { bg: T.surfaceContainerHighest, fg: T.onSurface };
   const Mark = statusIcon(status);
   const label = g.console || "";
@@ -1942,73 +1981,78 @@ const Spine = memo(function Spine({ g, status, open, T, onPick, onEdit, onMenu, 
   // Un titre court tient sur une ligne ; un long passe sur deux, en plus petit
   const one = g.name.length * 7.1 <= room;
   const size = one ? 13 : g.name.length * 3.3 <= room ? 11.5 : 10.5;
-  const face = Math.round(H * 0.75);
+  const face = Math.round(H * (cart ? 1.12 : 0.75));
+  const marks = [
+    g.want && [BUY_BG, BUY_FG, <ShoppingBag key="want" size={11} />],
+    n !== undefined && ["rgba(0,0,0,0.78)", "#fff", n],
+    status && status !== "todo" && [...statusLook(T)[status], <Mark key="mark" size={status === "paused" ? 12 : 13} />],
+  ].filter(Boolean);
+  const front = <Cover cover={pic} T={T} radius={cart ? "0 6px 6px 0" : "0 8px 8px 0"} icon={40} ratio={cart ? "1.12" : undefined} />;
   return (
-    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex items-end" style={{ height: open || out ? H : low, perspective: out ? 1100 : undefined }}>
+    <div data-order={grab ? g.id : undefined} data-spine={g.id} data-flip="move" onPointerDown={grab ? (e) => grab(e, g.id) : undefined} className="spine shrink-0 flex items-end" style={{ height: H, perspective: out ? (cart ? 1900 : 1100) : undefined, perspectiveOrigin: cart ? "50% 100%" : undefined }}>
       <button
         onClick={() => onPick(g.id)}
         onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())}
         aria-expanded={open}
-        aria-label={`${[g.name, g.console, g.want && "à acheter"].filter(Boolean).join(", ")} : ${lower(STATUS_LABEL[status])}`}
+        aria-label={[[g.name, g.console, g.want && "à acheter"].filter(Boolean).join(", "), status && lower(STATUS_LABEL[status])].filter(Boolean).join(" : ")}
         title={desktop ? g.name : undefined}
         className="spine-box relative shrink-0 overflow-hidden text-left"
         style={{
           width: W,
-          height: low,
+          height: H,
           contentVisibility: "auto", // hors de l'écran, une tranche ne coûte rien
-          borderRadius: cart ? "7px 7px 5px 5px" : open ? "4px 0 0 4px" : 4,
-          background: g.want ? "transparent" : cart ? (/^3/.test(g.console) ? "#D5D7DB" : "#3B3C42") : tint ? tint.bg : T.surfaceContainerHighest,
-          color: g.want || !tint ? T.onSurface : tint.fg,
-          boxShadow: g.want ? "none" : "0 2px 6px rgba(0,0,0,0.45)",
+          borderRadius: open ? "4px 0 0 4px" : 4,
+          background: tint ? tint.bg : T.surfaceContainerHighest,
+          color: tint ? tint.fg : T.onSurface,
+          boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
         }}
       >
-        {cart ? (
-          <>
-            {/* Les rainures du haut, puis l'étiquette */}
-            {!g.want && <span className="absolute" style={{ left: "22%", right: "22%", top: 5, height: 7, background: "repeating-linear-gradient(rgba(0,0,0,0.28) 0 1px, transparent 1px 3px)" }} />}
-            <span className="absolute overflow-hidden flex flex-col" style={{ left: 8, right: 8, top: 17, bottom: 9, borderRadius: 4, background: tint ? tint.bg : T.surfaceContainerHighest, color: tint ? tint.fg : T.onSurface, opacity: g.want ? 0.6 : 1, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.25)" }}>
-              <span className="shrink-0 truncate" style={{ height: 16, padding: "0 6px", background: look.bg, color: look.fg, fontSize: 10, lineHeight: "16px", fontWeight: 700 }}>{label}</span>
-              {url ? <span className="flex-1" style={{ backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%" }} /> : <span className="flex-1" style={{ padding: 6, fontSize: 12, lineHeight: "15px", fontWeight: 600, overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>}
-            </span>
-            {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(160deg, rgba(255,255,255,0.22), transparent 40%, rgba(0,0,0,0.2))" }} />}
-          </>
-        ) : (
-          <>
-        <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700, opacity: g.want ? 0.75 : 1 }}>
+        <span className="absolute flex items-center justify-center" style={{ left: 0, right: 0, top: 0, height: band, background: look.bg, color: look.fg, fontSize: 10, lineHeight: "12px", fontWeight: 700 }}>
           <span className="truncate" style={label.length > 3 ? { writingMode: "vertical-rl", maxHeight: band - 8 } : undefined}>{label}</span>
         </span>
         <span className="absolute flex items-center" style={{ left: W, top: band + 9, width: room, height: W, transform: "rotate(90deg)", transformOrigin: "0 0" }}>
           <span style={{ fontSize: size, lineHeight: `${Math.round(size * 1.15)}px`, fontWeight: 600, display: "-webkit-box", WebkitLineClamp: one ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{g.name}</span>
         </span>
-        {url && <span className="absolute" style={{ left: 0, right: 0, bottom: 0, height: art, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%", opacity: g.want ? 0.6 : 1 }} />}
+        {url && <span className="absolute" style={{ left: 0, right: 0, bottom: 0, height: art, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 30%" }} />}
         {/* Le relief de la boîte : une arête claire à gauche, l'ombre à droite */}
-        {!g.want && <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />}
-        {g.want && <span className="absolute" style={{ inset: 0, borderRadius: 4, border: `1.5px dashed ${T.outline}` }} />}
-          </>
-        )}
-        {g.want && <span className="absolute" style={{ inset: 0, borderRadius: cart ? 7 : 4, border: `1.5px dashed ${T.outline}` }} />}
+        <span className="absolute" style={{ inset: 0, background: "linear-gradient(90deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04) 14%, transparent 60%, rgba(0,0,0,0.28))" }} />
         <span aria-hidden="true" className={status === "done" ? "veil veil-on" : "veil"} />
-        {status !== "todo" && (
-          <span className="done-check absolute flex items-center justify-center" style={{ ...(cart ? { right: 12, bottom: 13 } : { left: "50%", bottom: 6, marginLeft: -9 }), width: 18, height: 18, borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: statusLook(T)[status][0], color: statusLook(T)[status][1] }}>
-            <Mark size={status === "paused" ? 12 : 13} />
+        {marks.length > 0 && (
+          <span className="absolute flex flex-col items-center" style={{ left: 0, right: 0, bottom: 6, gap: 3 }}>
+            {marks.map(([bg, fg, what], i) => (
+              <span key={i} className={i === marks.length - 1 && status && status !== "todo" ? "done-check flex items-center justify-center" : "flex items-center justify-center"} style={{ minWidth: 18, height: 18, padding: typeof what === "number" ? "0 4px" : 0, boxSizing: "border-box", borderRadius: 9, boxShadow: "0 1px 4px rgba(0,0,0,0.5)", background: bg, color: fg, fontSize: 10.5, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                {what}
+              </span>
+            ))}
           </span>
         )}
       </button>
       {/* La place est prise d'un coup : ce sont les voisines qui glissent (voir pick dans Shelves) */}
       {(open || out) && (
-        <div className="relative shrink-0" style={{ width: open ? face : 0, height: H }}>
-          <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}` }}>
-            <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="block w-full" style={{ height: H }}>
-              <Cover cover={g.cover} T={T} radius="0 8px 8px 0" icon={40} />
+        <div className="relative shrink-0" style={{ width: open ? face : 0, height: H, transformStyle: cart ? "preserve-3d" : undefined }}>
+          <div className="absolute" style={{ left: 0, top: 0, width: face, height: H, transformOrigin: "0 50%", transform: shown ? "none" : "rotateY(88deg)", transition: `transform 320ms ${EASE}`, transformStyle: cart ? "preserve-3d" : undefined }}>
+            <button onClick={() => onEdit(g)} onContextMenu={(e) => (desktop ? onMenu(e, g) : e.preventDefault())} aria-label={`Ouvrir la fiche de ${g.name}`} title={desktop ? "Ouvrir la fiche" : undefined} className="relative block w-full" style={{ height: H, transformStyle: cart ? "preserve-3d" : undefined }}>
+              {cart ? (
+                <>
+                  <CartInside g={g} url={url} tint={tint} T={T} lifted={ajar} />
+                  <span data-lid={ajar ? "open" : "shut"} className="absolute block" style={{ inset: 0, transformOrigin: "0 100%", transform: ajar ? "rotateY(-64deg)" : "none", transition: `transform 520ms ${EASE}`, willChange: "transform", backfaceVisibility: "hidden" }}>
+                    {front}
+                  </span>
+                </>
+              ) : (
+                front
+              )}
             </button>
             {(g.want || g.format) && (
-              <span className="absolute" style={{ right: 8, top: 8, pointerEvents: "none" }}>
+              <span className="absolute" style={{ right: 8, top: 8, pointerEvents: "none", opacity: ajar ? 0 : 1, transition: "opacity 200ms ease" }}>
                 <FormatBadge format={g.want || g.format} T={T} onCover />
               </span>
             )}
-            <span className="absolute" style={{ right: 0, bottom: 0 }}>
-              <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} inset={8} />
-            </span>
+            {onToggleDone && (
+              <span className="absolute" style={{ right: 0, bottom: 0 }}>
+                <DoneCheck g={g} status={status} onToggle={onToggleDone} T={T} inset={8} />
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -2086,7 +2130,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
           </button>
         ))}
       </div>
-      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => boxOf(x.g.console, desktop)[2]))}>
+      <Plank T={T} opened={opened} scrollRef={drag.ref} tall={Math.max(...list.map((x) => roomOf(x.g.console, desktop)))}>
         {list.slice(0, many).map(({ g }) => spine(g, grab))}
       </Plank>
     </section>
@@ -2096,7 +2140,7 @@ function ConsoleShelf({ name, list, many, opened, spine, onOrder, onOpen, T }) {
 // Une seule console : ses jeux remplissent autant de planches qu'il faut
 function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   const desktop = useContext(Desktop);
-  const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to)) });
+  const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => onOrder(moveKey(keys, key, to), key) });
   const down = useRef(null);
   down.current = drag.onDown;
   const grab = useMemo(() => (onOrder ? (e, id) => down.current(e, id) : undefined), [!onOrder]);
@@ -2129,7 +2173,7 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   return (
     <div ref={drag.ref} className="flex flex-col" style={{ gap: desktop ? 20 : 16 }}>
       {rows.slice(0, many).map((row, i) => (
-        <Plank key={i} T={T} contained tall={Math.max(...row.map((x) => boxOf(x.g.console, desktop)[2]))} full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
+        <Plank key={i} T={T} contained tall={Math.max(...row.map((x) => roomOf(x.g.console, desktop)))} full={i < rows.length - 1} opened={row.some((x) => x.g.id === opened) ? opened : null}>
           {row.map(({ g }) => spine(g, grab))}
         </Plank>
       ))}
@@ -2137,12 +2181,12 @@ function FullShelf({ list, opened, spine, onOrder, T, scope, startY }) {
   );
 }
 
-function Shelves({ list, groups, wantsLast, single, T, statuses, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
+function Shelves({ list, groups, wantsLast, single, T, statuses, ranks, onEdit, onMenu, onToggleDone, onOrder, onOpen, scope, startY }) {
   const desktop = useContext(Desktop);
   const [opened, setOpened] = useState(null); // la boîte sortie
   const root = useRef(null);
   const pick = useMemo(() => (id) => flip(root.current, () => flushSync(() => setOpened((was) => (was === id ? null : id))), { ms: 320, ease: EASE }), []);
-  const spine = (g, grab) => <Spine key={g.id} g={g} status={statuses.get(g.id) || "todo"} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
+  const spine = (g, grab) => <Spine key={g.id} g={g} n={ranks && ranks.get(g.id)} status={statuses ? statuses.get(g.id) || "todo" : undefined} open={opened === g.id} T={T} onPick={pick} onEdit={onEdit} onMenu={onMenu} onToggleDone={onToggleDone} grab={grab} />;
   // Ce qui reste à acheter va au bout de la planche, dans l'ordre de A à Z
   const rowed = useMemo(() => (!wantsLast ? list : [...list.filter((x) => !x.g.want), ...list.filter((x) => x.g.want)]), [list, wantsLast]);
   // Dans l'ordre du menu ; les consoles qu'on y a cachées viennent après
@@ -2165,6 +2209,23 @@ function Shelves({ list, groups, wantsLast, single, T, statuses, onEdit, onMenu,
     <div ref={root} className="flex flex-col" style={{ gap: desktop ? 18 : 12 }}>
       {shelves.map(([name, games], i) => (
         <ConsoleShelf many={many > inView || i < near ? many : 0} key={name || "?"} name={name} list={games} opened={games.some((x) => x.g.id === opened) ? opened : null} spine={spine} onOrder={onOrder} onOpen={onOpen} T={T} />
+      ))}
+    </div>
+  );
+}
+
+// Mac : les consoles restent toujours sous la main. À droite, les autres filtres en cours, à enlever d'un clic
+function PillRow({ T, chips, children }) {
+  const on = chips.filter(Boolean);
+  return (
+    <div data-pills className="flex items-center" style={{ gap: 12, margin: "-4px 0 12px" }}>
+      <div className="no-scrollbar flex-1 min-w-0 overflow-x-auto" style={{ padding: "4px 0" }}>{children}</div>
+      {on.map(([label, mark, off]) => (
+        <button key={label} onClick={off} aria-label={`Enlever le filtre ${label}`} title="Enlever ce filtre" className="m3-btn shrink-0 flex items-center" style={{ ...BUTTON(true), gap: 6, padding: mark ? "0 8px 0 10px" : "0 8px 0 12px", background: T.surfaceContainerHighest, color: T.onSurface, animation: `homeIn ${FOLD_MS}ms ease` }}>
+          {mark}
+          {label}
+          <X size={16} color={T.onSurfaceVariant} />
+        </button>
       ))}
     </div>
   );
@@ -2240,7 +2301,7 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
       <ScreenHeader
         T={T}
         title="Collection"
-        sub={items.length > 0 ? (scope || dq.trim() ? `${scope ? `${scope} · ` : ""}${matching.length} ${matching.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}${covers ? ` · jaquettes ${covers.done}/${covers.total}` : ""}`) : null}
+        sub={items.length > 0 ? (scope || dq.trim() ? `${scope ? `${scope} · ` : ""}${matching.length} ${matching.length > 1 ? "jeux" : "jeu"}` : `${items.length} ${items.length > 1 ? "jeux" : "jeu"}${covers ? ` · ${covers.hd ? "affiches HD" : "jaquettes"} ${covers.done}/${covers.total}` : ""}`) : null}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
@@ -2315,18 +2376,10 @@ function CollectionView({ items, loaded, T, scrolled, query, setQuery, filter, s
             </Btn>
           </div>
         )}
-        {desktop && (active.length > 0 || status || format) && (
-          <div className="no-scrollbar flex items-center overflow-x-auto" style={{ gap: 6, margin: "-4px 0 12px", padding: "4px 0" }}>
-            {[status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => setStatus(null)], format && [format, null, () => setFormat(null)]].filter(Boolean).map(([label, mark, off]) => (
-              <button key={label} onClick={off} aria-label={`Enlever le filtre ${label}`} title="Enlever ce filtre" className="m3-btn shrink-0 flex items-center" style={{ ...BUTTON(true), gap: 6, padding: mark ? "0 8px 0 10px" : "0 8px 0 12px", background: T.surfaceContainerHighest, color: T.onSurface }}>
-                {mark}
-                {label}
-                <X size={16} color={T.onSurfaceVariant} />
-              </button>
-            ))}
-            {/* Une console ou « À acheter » : on peut en ajouter d'autres d'un clic */}
-            {active.length > 0 && <ButtonGroup T={T} value={active} onPick={(v) => setFilter(v === null ? [] : flipIn(active, v))} options={pills} />}
-          </div>
+        {desktop && items.length > 0 && (
+          <PillRow T={T} chips={[status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => setStatus(null)], format && [format, null, () => setFormat(null)]]}>
+            <ButtonGroup T={T} value={active} onPick={(v) => setFilter(v === null ? [] : flipIn(active, v))} options={pills} />
+          </PillRow>
         )}
         {!desktop && format && (
           <button onClick={() => setFormat(null)} aria-label={`Enlever le filtre ${format}`} className="m3-btn flex items-center" style={{ ...BUTTON(false), gap: 6, padding: "0 12px 0 16px", marginBottom: 12, background: T.primary, color: T.onPrimary }}>
@@ -2610,16 +2663,17 @@ const NO_LINKS = new Map();
 const monthOf = (e) => (e.day ? new Date(e.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "");
 
 // Un jeu du journal : même jaquette que dans Collection, avec son numéro. Dans une liste, il a aussi sa coche
-const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, list, T, query, onEdit, onMenu, onToggle, grab }) {
+const JournalTile = memo(function JournalTile({ e, n, showYear, status, T, query, onEdit, onMenu, onToggle, grab }) {
   const desktop = useContext(Desktop);
   useSupports();
   const info = [monthOf(e), showYear && yearOf(e)].filter(Boolean).join(" ");
   const room = status ? 42 : 16;
   return (
     <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }) }}>
-      <button onClick={() => onEdit(e, list)} onContextMenu={(ev) => (desktop ? onMenu(ev, e, list) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
+      <button onClick={() => onEdit(e)} onContextMenu={(ev) => (desktop ? onMenu(ev, e) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
-          <Cover cover={cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
+          <Cover cover={e.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
+          {(e.want || e.format) && <span style={{ position: "absolute", right: 8, top: 8 }}>{e.want ? <BuyBadge want={e.want} /> : <FormatBadge format={e.format} T={T} onCover />}</span>}
           <span className="flex items-center justify-center" style={{ position: "absolute", left: 8, top: 8, minWidth: 24, height: 24, padding: "0 6px", boxSizing: "border-box", borderRadius: 12, background: "rgba(0,0,0,0.72)", color: "#fff", fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums", boxShadow: "0 1px 5px rgba(0,0,0,0.45)" }}>{n}</span>
           {e.console && (
             <Tag T={T} look={consoleColor(e.console)} onCover title={e.console} style={{ position: "absolute", left: 8, bottom: 8, minWidth: `min(${TAG_W}px, calc(100% - ${room}px))`, maxWidth: `calc(100% - ${room}px)` }}>
@@ -2636,48 +2690,98 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
       </button>
       {status && (
         <span className="flex items-end justify-end" style={{ position: "absolute", left: 0, right: 0, top: 0, aspectRatio: "3 / 4", pointerEvents: "none" }}>
-          <DoneCheck g={e} status={status} onToggle={() => onToggle(list, e)} T={T} inset={8} />
+          <DoneCheck g={e} status={status} onToggle={onToggle} T={T} inset={8} />
         </span>
       )}
     </div>
   );
 });
 
-// Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main
-function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
+// Tris du Journal. « date » : l'ordre des jeux finis dans une année, l'ordre choisi à la main dans une liste
+const JOURNAL_SORTS = [
+  ["date", "Mon ordre"],
+  ["az", "De A à Z"],
+  ["za", "De Z à A"],
+  ["console", "Par console"],
+  ["status", "Avancement"],
+];
+
+// Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main.
+// look : { layout, sort, filter, format, status } et leurs réglages, les mêmes que dans Collection
+function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
   const desktop = useContext(Desktop);
+  const supports = useSupports();
   const columns = useColumns();
+  const [consolesOpen, foldConsoles] = useFold("journal-consoles");
+  const { layout, filter, format, status } = look;
   const thisYear = new Date().getFullYear();
-  const q = searchForms(query);
-  const searching = !!query.trim();
+  const dq = useDeferredValue(query);
+  const searching = !!dq.trim();
   const list = !searching && lists.find((l) => l.id === pick);
+  const listId = list ? list.id : undefined;
   const shownYear = typeof pick === "number" ? pick : thisYear;
+  const page = list ? list.id : searching ? "?" : shownYear;
+  const sort = !list && look.sort === "status" ? "date" : look.sort;
   const rank = useMemo(() => {
     const count = new Map();
     return new Map(entries.map((e) => [e.id, count.set(yearOf(e), (count.get(yearOf(e)) || 0) + 1).get(yearOf(e))]));
   }, [entries]);
   const years = [...new Set([thisYear, ...entries.map(yearOf)])].sort((a, b) => b - a);
   const inYear = (y) => entries.filter((e) => yearOf(e) === y);
-  const dated = list ? [] : searching ? entries.filter((e) => matchesGame(searchForms(e.name), q)) : inYear(shownYear);
-  const shown = list ? list.items : oldest ? dated : [...dated].reverse();
-  const many = useGradual(shown.length, `${list ? list.id : shownYear} ${oldest}`, tilesUpTo(desktop, columns), desktop ? 24 : 15, startY);
-  const finished = list ? list.items.filter((x) => statusOf(x) === "done").length : 0;
-  const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => (list ? onOrder(list.id, moveKey(keys, key, to)) : onOrderYear(key, moveKey(keys, key, to))) });
+  // Les jeux de la page, avec ce que Collection sait d'eux : jaquette, format, à acheter
+  const raw = useMemo(() => {
+    if (list) return list.items;
+    const q = searchForms(dq);
+    const found = searching ? entries.filter((e) => matchesGame(searchForms(e.name), q)) : inYear(shownYear);
+    return oldest ? found : found.reverse();
+  }, [entries, lists, page, dq, oldest]);
+  const all = useMemo(() => raw.map((e) => itemOf(e)), [raw, stamp, supports]);
+  const statuses = useMemo(() => (list ? new Map(all.map((e) => [e.id, statusOf(e)])) : null), [all, stamp]);
+  const ranks = useMemo(() => (list ? new Map(list.items.map((e, i) => [e.id, i + 1])) : rank), [page, raw, rank]);
+  const kept = all.filter((e) => (!format || formatOf(e) === format) && (!list || !status || statuses.get(e.id) === status));
+  const hasBuy = all.some((e) => e.want);
+  const groupsAll = menuFamilies(new Map([...new Set(all.map((e) => consoleGroup(e.console)))].map((name) => [name, 0])), consoleGroup).map(([name]) => name).filter((name) => all.some((e) => consoleGroup(e.console) === name));
+  const active = filter.filter((x) => (x === BUY ? hasBuy : groupsAll.includes(x)));
+  const buying = active.includes(BUY);
+  const consoles = consolesOf(active);
+  const groups = groupsAll.map((name) => [name, kept.filter((e) => consoleGroup(e.console) === name && (!buying || e.want)).length]);
+  const pills = [[null, "Tous", kept.length], ...(hasBuy ? [[BUY, BUY, kept.filter((e) => e.want && (!consoles.length || consoles.includes(consoleGroup(e.console)))).length, filterColor(BUY)]] : []), ...groups.map(([name, n]) => [name, name, n, filterColor(name)])];
+  const filtering = active.length > 0 || !!format || !!(list && status);
+  const within = active.length ? kept.filter((e) => inFilter(e, active)) : kept;
+  const shown = sort === "date" ? within : arrange(within, sort, statuses || NO_LINKS);
+  const scope = `${page} ${oldest} ${layout} ${active} ${format} ${status} ${sort}`;
+  const rowed = layout === "grid" ? tilesUpTo(desktop, columns) : (y) => Math.ceil(y / (desktop ? 46 : 72)) + 1;
+  const many = useGradual(layout === "shelf" ? 0 : shown.length, scope, rowed, desktop ? 24 : 15, startY);
+  const finished = list ? shown.filter((x) => statuses.get(x.id) === "done").length : 0;
+  const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => move(moveKey(keys, key, to), key) });
+  const move = (keys, key) => (list ? onOrder(list.id, keys) : onOrderYear(key, keys));
   const down = useRef(null);
   down.current = drag.onDown;
-  useTileHeight(drag.ref, list ? list.id : shownYear, columns, shown.length > 0);
-  const grab = useMemo(() => (e, id) => down.current(e, id), []);
+  useTileHeight(drag.ref, `${layout} ${page}`, columns, shown.length > 0);
+  const hold = useMemo(() => (e, id) => down.current(e, id), []);
+  const movable = !searching && sort === "date"; // triés autrement, les jeux ne se déplacent pas
+  const grab = movable ? hold : undefined;
+  // Les tuiles gardent les mêmes fonctions d'un affichage à l'autre : elles ne se redessinent pas pour rien
   const calls = useRef(null);
-  calls.current = { onEdit, onMenu, onToggle };
-  const act = useMemo(() => ({ onEdit: (...a) => calls.current.onEdit(...a), onMenu: (...a) => calls.current.onMenu(...a), onToggle: (...a) => calls.current.onToggle(...a) }), []);
+  const own = (g) => raw.find((e) => e.id === g.id) || g;
+  calls.current = { edit: (g) => onEdit(own(g), listId), menu: (ev, g) => onMenu(ev, own(g), listId), toggle: (g) => onToggle(listId, own(g)) };
+  const act = useMemo(() => ({ edit: (g) => calls.current.edit(g), menu: (ev, g) => calls.current.menu(ev, g), toggle: (g) => calls.current.toggle(g) }), []);
+  const onToggleDone = list ? act.toggle : undefined;
   const count = (n, one, more) => `${n} ${n > 1 ? more : one}`;
-  const sub = searching
-    ? count(shown.length, "résultat", "résultats")
-    : list
-      ? [count(shown.length, "jeu", "jeux"), finished && count(finished, "fini", "finis")].filter(Boolean).join(" · ")
-      : shown.length
-        ? `${count(shown.length, "jeu fini", "jeux finis")} en ${shownYear}`
-        : String(shownYear);
+  const where = [buying && BUY, consoles.join(" + "), format, list && status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
+  const sub = [
+    where,
+    searching
+      ? count(shown.length, "résultat", "résultats")
+      : list
+        ? [count(shown.length, "jeu", "jeux"), finished && !status && count(finished, "fini", "finis")].filter(Boolean).join(" · ")
+        : shown.length
+          ? `${count(shown.length, "jeu fini", "jeux finis")} en ${shownYear}`
+          : String(shownYear),
+  ].filter(Boolean).join(" · ");
+  const group = <ButtonGroup T={T} value={active} onPick={(v) => look.setFilter(v === null ? NONE : flipIn(active, v))} options={pills} />;
+  const chips = [list && status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => look.setStatus(null)], format && [format, null, () => look.setFormat(null)]];
+  const byConsole = pills.length > 2 || active.length > 0; // une seule console : rien à filtrer
   return (
     <div>
       <ScreenHeader
@@ -2694,8 +2798,8 @@ function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, q
         addLabel="Ajouter"
         actions={
           <>
-            {!list && !searching && dated.length > 0 && (
-              <IconBtn onClick={() => onWall(shownYear, dated.map((e) => ({ ...e, cover: coverOf(e) })))} label={`Mur de ${shownYear}`} T={T}>
+            {!list && !searching && all.length > 0 && (
+              <IconBtn onClick={() => onWall(shownYear, inYear(shownYear).map((e) => itemOf(e)))} label={`Mur de ${shownYear}`} T={T}>
                 <PhotoWall size={24} />
               </IconBtn>
             )}
@@ -2704,6 +2808,12 @@ function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, q
                 <Pencil size={22} />
               </IconBtn>
             )}
+            {all.length > 1 && (
+              <IconBtn onClick={() => look.onFilters(!!list)} label="Trier et filtrer" T={T}>
+                <SlidersHorizontal size={24} color={sort !== "date" || format || (list && status) ? T.primary : undefined} />
+              </IconBtn>
+            )}
+            {all.length > 0 && <LayoutPick T={T} value={layout} onPick={look.setLayout} />}
             {!desktop && (
               <IconBtn onClick={onSettings} label="Paramètres" T={T}>
                 <Settings size={24} />
@@ -2712,9 +2822,9 @@ function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, q
           </>
         }
       />
-      <main className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
+      <main data-bright={list && status === "done" ? "" : undefined} className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
         {!searching && (
-          <div className="no-scrollbar overflow-x-auto" style={desktop ? { marginBottom: 16 } : { margin: "0 -16px 14px", padding: "0 16px" }}>
+          <div className="no-scrollbar overflow-x-auto" style={desktop ? { marginBottom: 12 } : { margin: "0 -16px 8px", padding: "0 16px" }}>
             <ButtonGroup
               T={T}
               value={list ? list.id : shownYear}
@@ -2725,7 +2835,8 @@ function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, q
               onMenu={onListMenu}
               start={
                 !list &&
-                dated.length > 1 && (
+                sort === "date" &&
+                all.length > 1 && (
                   <button onClick={onOldest} aria-label={oldest ? "Trier : les plus anciens d'abord" : "Trier : les plus récents d'abord"} title={desktop ? "Changer le tri" : undefined} className="m3-btn morph shrink-0 flex items-center justify-center" style={{ ...BUTTON(desktop), gap: 4, padding: desktop ? "0 12px 0 8px" : "0 14px 0 10px", border: `1px solid ${T.outlineVariant}`, color: T.primary, whiteSpace: "nowrap" }}>
                     <SwapVert size={18} />
                     {oldest ? "Anciens" : "Récents"}
@@ -2740,23 +2851,58 @@ function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, q
             </ButtonGroup>
           </div>
         )}
+        {desktop && (byConsole || chips.some(Boolean)) && (
+          <PillRow T={T} chips={chips}>
+            {byConsole && group}
+          </PillRow>
+        )}
+        {!desktop && byConsole && (
+          <div style={{ margin: "0 -16px" }}>
+            <FilterHead T={T} Icon={Gamepad2} label="Consoles" open={consolesOpen} onToggle={foldConsoles} value={[buying && BUY, consoles.join(" + ")].filter(Boolean).join(" · ")} />
+            <Collapse open={consolesOpen} ms={FOLD_MS}>
+              <div className="no-scrollbar overflow-x-auto" style={{ padding: "0 16px 12px" }}>{group}</div>
+            </Collapse>
+          </div>
+        )}
+        {!desktop && chips.some(Boolean) && (
+          <div className="flex flex-wrap" style={{ gap: 8, marginBottom: 12 }}>
+            {chips.filter(Boolean).map(([label, , off]) => (
+              <button key={label} onClick={off} aria-label={`Enlever le filtre ${label}`} className="m3-btn flex items-center" style={{ ...BUTTON(false), gap: 6, padding: "0 12px 0 16px", background: T.primary, color: T.onPrimary }}>
+                {label}
+                <X size={18} />
+              </button>
+            ))}
+          </div>
+        )}
         {loaded && !shown.length && (
           <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: "64px 24px" }}>
             {list ? <ListChecks size={48} color={T.primary} /> : <Trophy size={48} color={T.primary} />}
-            <span style={{ fontSize: 18, fontWeight: 600 }}>{searching ? "Pas dans tes jeux finis" : list ? "Cette liste est vide" : `Aucun jeu fini en ${shownYear} pour l'instant`}</span>
-            {!searching && <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, maxWidth: 420 }}>{list ? "Ajoute les jeux que tu veux, même ceux que tu n'as pas." : "Les jeux que tu passes en « Terminé » arrivent ici tout seuls. Chaque année a sa page."}</span>}
-            {list && (
+            <span style={{ fontSize: 18, fontWeight: 600 }}>{filtering && all.length ? "Aucun jeu avec ces filtres" : searching ? "Pas dans tes jeux finis" : list ? "Cette liste est vide" : `Aucun jeu fini en ${shownYear} pour l'instant`}</span>
+            {!searching && !all.length && <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, maxWidth: 420 }}>{list ? "Ajoute les jeux que tu veux, même ceux que tu n'as pas." : "Les jeux que tu passes en « Terminé » arrivent ici tout seuls. Chaque année a sa page."}</span>}
+            {filtering && all.length > 0 && <Btn T={T} kind="tonal" onClick={look.clear}>Voir tous les jeux</Btn>}
+            {list && !all.length && (
               <Btn T={T} kind="primary" onClick={onAdd} icon={<Plus size={desktop ? 18 : 20} />}>
                 Ajouter des jeux
               </Btn>
             )}
           </div>
         )}
-        <div ref={drag.ref} key={list ? list.id : shownYear} className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
-          {shown.slice(0, many).map((e, i) => (
-            <JournalTile key={e.id} e={e} n={list ? i + 1 : rank.get(e.id)} cover={coverOf(e)} showYear={searching} status={list ? statusOf(e) : undefined} list={list ? list.id : undefined} T={T} query={query} onEdit={act.onEdit} onMenu={act.onMenu} onToggle={act.onToggle} grab={searching ? undefined : grab} />
+        {shown.length > 0 &&
+          (layout === "shelf" ? (
+            <Shelves key={page} list={shown.map((g) => ({ g, group: consoleGroup(g.console) }))} groups={groups} single={sort !== "console" || consoles.length === 1} T={T} statuses={statuses} ranks={ranks} onEdit={act.edit} onMenu={act.menu} onToggleDone={onToggleDone} onOrder={movable ? move : undefined} onOpen={(name) => look.setFilter([name])} scope={scope} startY={startY} />
+          ) : layout === "list" ? (
+            <div ref={drag.ref} key={`list ${page}`} className={`flex flex-col ${desktop ? "" : "mx-auto max-w-2xl"}`} style={{ gap: desktop ? 1 : 2 }}>
+              {shown.slice(0, many).map((g, i) => (
+                <CollectionRow key={g.id} g={g} n={ranks.get(g.id)} status={statuses ? statuses.get(g.id) : undefined} letter={null} first={i === 0} last={i === shown.length - 1} T={T} query={dq} onEdit={act.edit} onMenu={act.menu} onToggleDone={onToggleDone} grab={grab} />
+              ))}
+            </div>
+          ) : (
+            <div ref={drag.ref} key={`grid ${page}`} className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
+              {shown.slice(0, many).map((g) => (
+                <JournalTile key={g.id} e={g} n={ranks.get(g.id)} showYear={searching} status={statuses ? statuses.get(g.id) : undefined} T={T} query={dq} onEdit={act.edit} onMenu={act.menu} onToggle={act.toggle} grab={grab} />
+              ))}
+            </div>
           ))}
-        </div>
       </main>
     </div>
   );
@@ -3648,6 +3794,25 @@ export default function App() {
   const [journalQuery, setJournalQuery] = useState("");
   const [journalPick, setJournalPick] = useState(null); // une année, l'identifiant d'une liste, ou null : l'année en cours
   const [journalOldest, setJournalOldest] = useState(false); // les plus anciens d'abord
+  const [journalLayout, setJournalLayout] = useState(null); // tant qu'on n'a rien choisi : comme Collection
+  const [journalSort, setJournalSort] = useState("date");
+  const [journalFilter, setJournalFilter] = useState(NONE);
+  const [journalFormat, setJournalFormat] = useState(null);
+  const [journalStatus, setJournalStatus] = useState(null);
+  const [journalFilters, setJournalFilters] = useState(null); // la fenêtre de tri : « year » ou « list »
+  function clearJournal() {
+    setJournalFilter(NONE);
+    setJournalFormat(null);
+    setJournalStatus(null);
+  }
+  function sortJournal(sort) {
+    if (sort === "recent" || sort === "oldest") {
+      if ((sort === "oldest") !== journalOldest) toggleSetting("rota-journal-oldest", sort === "oldest", setJournalOldest);
+      sort = "date";
+    }
+    setJournalSort(sort);
+    store.set("rota-journal-sort", sort);
+  }
   const [lists, setLists] = useState([]);
   const listsRef = useRef(lists);
   const [listSheet, setListSheet] = useState(null);
@@ -3681,7 +3846,7 @@ export default function App() {
     const near = touched.current && Date.now() - touched.current.at < 2500 ? touched.current.rect : null;
     const [w, h] = [96, 128];
     const from = near && near.width ? near : { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h };
-    setFly({ key: uid(), from, cover: entry.cover, color: (consoleColor(entry.console) || { bg: T.primary }).bg });
+    setFly({ key: uid(), from, cover: boxCover(entry.cover, entry.console, entry.name), wide: isCart(entry.console), color: (consoleColor(entry.console) || { bg: T.primary }).bg });
   }
   // --- Collection, Progression, Journal et listes : un seul état, lu et écrit ensemble (voir mirror.js) ---
   const readAll = () => ({ licences: franchisesRef.current, collection: collectionRef.current, lists: listsRef.current, journal: journalRef.current });
@@ -3781,7 +3946,7 @@ export default function App() {
   useEffect(() => {
     if (!collectionLoaded || !collection.length) return;
     const go = async () => {
-      await loadCovers(collectionRef.current.map((g) => g.cover));
+      await loadCovers(collectionRef.current.map(picOf));
       findMissingCovers();
     };
     const t = setTimeout(go, 150);
@@ -3810,6 +3975,12 @@ export default function App() {
     const own = licCovers[g.id];
     if (own && own[2]) return own[1];
     return links.covers.get(g.id) || (own && own[0] === searchName(f, g) && !noCover(own[1]) ? own[1] : undefined);
+  }
+  // Celle qu'on montre : la boîte, si le jeu de la collection est sur DS ou 3DS
+  function licencePic(f, g) {
+    const cover = licenceCover(f, g);
+    const twin = links.twins.get(g.id);
+    return twin && twin.cover === cover ? picOf(twin) : cover;
   }
   async function findLicenceCovers() {
     const run = licSearch.current;
@@ -3878,7 +4049,7 @@ export default function App() {
   }
   useEffect(() => {
     if (!collectionLoaded || view !== "journal" || !(journal.length || lists.length)) return;
-    loadCovers([...journal, ...lists.flatMap((l) => l.items)].map((e) => e.cover));
+    loadCovers([...journal, ...lists.flatMap((l) => l.items)].map((e) => journalItem(e).cover));
     findJournalCovers();
   }, [journal, lists, collectionLoaded, view]);
   // Le même jeu dans la collection : c'est son avancement qui compte
@@ -3894,6 +4065,14 @@ export default function App() {
   const coverOfItem = (x) => {
     const own = (itemMap.ownByKey.get(keyOf(x.name)) || []).map((id) => itemMap.own.get(id).c).find((g) => !noCover(g.cover));
     return own ? own.cover : noCover(x.cover) ? undefined : x.cover;
+  };
+  // Un jeu du Journal tel qu'on le montre : la jaquette de sa boîte, et ce que Collection sait de lui
+  const journalItem = (x) => {
+    const same = (itemMap.ownByKey.get(keyOf(x.name)) || []).map((id) => itemMap.own.get(id).c);
+    const own = same.find((g) => x.console && placesOf(g.console).some((p) => placesOf(x.console).includes(p))) || same[0];
+    const cons = x.console || (own && own.console) || "";
+    const twin = own && own.console === cons && !noCover(own.cover);
+    return { ...x, console: cons, cover: twin ? picOf(own) : boxCover(coverOfItem(x), cons, x.name), ...(own && own.format ? { format: own.format } : {}), ...(own && own.want ? { want: own.want } : {}) };
   };
   function toggleListItem(id, x) {
     changeStatuses([[{ name: x.name, console: x.console }, nextOf(statusOfItem(x))]]);
@@ -3932,7 +4111,10 @@ export default function App() {
   }
   function orderListItems(id, ids) {
     const before = listsRef.current;
-    persistLists(withOrder(before, id, ids));
+    const list = before.find((l) => l.id === id);
+    if (!list) return;
+    // Avec un filtre, les jeux cachés gardent leur place
+    persistLists(withOrder(before, id, reorder(list.items, ids).map((x) => x.id)));
     offerUndo(() => persistLists(before), "Ordre de la liste changé");
   }
   // Ajoute des jeux à une année ou à une liste, et renvoie combien. Fini cette année-là : fini aussi dans Collection et Progression
@@ -4165,6 +4347,9 @@ export default function App() {
       const order = (await store.get("rota-collection-sort")) || ((await store.get("rota-collection-manual")) === "1" ? "manual" : "az");
       if (SORTS.some(([k]) => k === order)) setCollectionSort(order);
       if ((await store.get("rota-journal-oldest")) === "1") setJournalOldest(true);
+      const [view2, sort2] = [await store.get("rota-journal-layout"), await store.get("rota-journal-sort")];
+      if (LAYOUTS.some(([x]) => x === view2)) setJournalLayout(view2);
+      if (JOURNAL_SORTS.some(([k]) => k === sort2)) setJournalSort(sort2);
       try {
         const saved = JSON.parse(await store.get("rota-supports"));
         // Avant la 3.12, une simple liste de noms : on garde ceux que l'utilisateur avait ajoutés
@@ -4329,6 +4514,7 @@ export default function App() {
     if (confirmDelete) return setConfirmDelete(null), true;
     if (showOptions) return setShowOptions(false), true;
     if (showFilters) return setShowFilters(false), true;
+    if (journalFilters) return setJournalFilters(null), true;
     if (wall) return setWall(null), true;
     if (leftDone) return setLeftDone(null), true;
     if (view === "settings") {
@@ -4341,6 +4527,7 @@ export default function App() {
     }
     if (view === "journal") {
       if (journalQuery) return setJournalQuery(""), true;
+      if (journalFilter.length || journalFormat || journalStatus) return clearJournal(), true;
       if (journalPick) return setJournalPick(null), true;
       return false;
     }
@@ -4804,7 +4991,7 @@ export default function App() {
           completed.size ? `${completed.size} ${completed.size > 1 ? "jeux complétés" : "jeu complété"}` : null,
         ].filter(Boolean);
         if (!parts.length) {
-          loadCovers(collectionRef.current.map((g) => g.cover)); // réimporter relance au moins les jaquettes ratées
+          loadCovers(collectionRef.current.map(picOf)); // réimporter relance au moins les jaquettes ratées
           return offerUndo(null, files.length > 1 ? "Rien de nouveau dans ces fichiers" : "Rien de nouveau dans ce fichier");
         }
         offerUndo(() => {
@@ -5091,7 +5278,7 @@ export default function App() {
   useEffect(() => {
     if (!collectionLoaded || !franchises.length) return;
     const go = () => {
-      loadCovers(franchisesRef.current.flatMap((f) => f.games.map((g) => licenceCover(f, g))).filter(Boolean));
+      loadCovers(franchisesRef.current.flatMap((f) => f.games.map((g) => licencePic(f, g))).filter(Boolean));
       findLicenceCovers();
     };
     const t = setTimeout(go, 400);
@@ -5147,7 +5334,7 @@ export default function App() {
   }, [loaded, collectionLoaded]);
   const nowPlaying = useMemo(() => {
     const linked = new Set([...links.linked.values()].flat().map((x) => x.gid));
-    const loose = franchises.flatMap((f) => f.games.filter((g) => g.status === "playing" && normalizeCategory(g.category) === "jeux" && !linked.has(g.id)).map((g) => ({ name: searchName(f, g), cover: licenceCover(f, g) })));
+    const loose = franchises.flatMap((f) => f.games.filter((g) => g.status === "playing" && normalizeCategory(g.category) === "jeux" && !linked.has(g.id)).map((g) => ({ name: searchName(f, g), cover: licencePic(f, g) })));
     const all = [...collection.filter((g) => links.statuses.get(g.id) === "playing"), ...loose];
     const seen = new Set();
     return all.filter((g) => !seen.has(keyOf(g.name)) && seen.add(keyOf(g.name)));
@@ -5192,7 +5379,23 @@ export default function App() {
   const act = useMemo(() => new Proxy({}, { get: (_, k) => (...a) => actRef.current[k](...a) }), []);
 
   // Tout ce qu'une licence affiche, en valeurs simples : une carte ne se redessine que si elle change
-  const coversKeyOf = (f) => JSON.stringify(f.games.map((g) => [g.id, licenceCover(f, g)]).filter((x) => x[1]));
+  const shelfChoice = (
+    <>
+      <FieldLabel T={T} style={{ margin: "18px 0 8px" }}>Étagère</FieldLabel>
+      <Choices
+        T={T}
+        cols={4}
+        label="Étagère"
+        value={shelfStyle}
+        onPick={(k) => {
+          setShelfStyle(k);
+          store.set("rota-shelf", k);
+        }}
+        options={SHELF_LOOKS}
+      />
+    </>
+  );
+  const coversKeyOf = (f) => JSON.stringify(f.games.map((g) => [g.id, licencePic(f, g)]).filter((x) => x[1]));
   const cardProps = (f) => ({ f, coversKey: coversKeyOf(f), T, query: dq, celebrate: celebrateId === f.id, act });
   const page = (selectedFid && !dq.trim() && franchises.find((f) => f.id === selectedFid)) || null;
   const pageOwn = page && collection.length ? JSON.stringify(page.games.filter((g) => links.games.has(g.id)).map((g) => [g.id, ownLabel(links.games.get(g.id))])) : "";
@@ -5209,7 +5412,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.1 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.2 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5357,13 +5560,34 @@ export default function App() {
         </div>
       ) : view === "journal" ? (
         <div key="journal" style={{ animation: "homeIn 240ms ease" }}>
+          <ShelfLook.Provider value={shelfStyle}>
           <JournalView
             onWall={(year, items) => setWall({ year, items })}
             startY={scrollPos.current.journal}
             entries={journal}
             lists={lists}
             statusOf={statusOfItem}
-            coverOf={coverOfItem}
+            itemOf={journalItem}
+            stamp={itemMap}
+            look={{
+              layout: journalLayout || collectionLayout,
+              setLayout: (id) => {
+                setJournalLayout(id);
+                store.set("rota-journal-layout", id);
+              },
+              sort: journalSort,
+              filter: journalFilter,
+              setFilter: (v) => {
+                setJournalFilter(v);
+                toTop();
+              },
+              format: journalFormat,
+              setFormat: setJournalFormat,
+              status: journalStatus,
+              setStatus: setJournalStatus,
+              onFilters: (list) => setJournalFilters(list ? "list" : "year"),
+              clear: clearJournal,
+            }}
             loaded={collectionLoaded}
             T={T}
             scrolled={scrolled}
@@ -5372,6 +5596,7 @@ export default function App() {
             pick={journalPick}
             setPick={(v) => {
               setJournalPick(v);
+              clearJournal();
               window.scrollTo(0, 0);
             }}
             onEdit={editJournal}
@@ -5407,6 +5632,7 @@ export default function App() {
             onAdd={openAddJournal}
             onSettings={openSettings}
           />
+          </ShelfLook.Provider>
         </div>
       ) : view === "home" ? (
         <div key={page ? page.id : "home"} style={{ animation: desktop ? "homeIn 240ms ease" : page ? `viewIn 320ms ${EASE}` : navDir === "back" ? `viewBack 320ms ${EASE}` : "homeIn 240ms ease" }}>
@@ -5516,7 +5742,7 @@ export default function App() {
                 </div>
                 <div className={desktop ? "grid" : "no-scrollbar flex overflow-x-auto"} style={desktop ? { gap: 12, gridTemplateColumns: `repeat(${Math.max(Math.min(continueColumns, 4), 1)}, minmax(0, 1fr))` } : { gap: 12, margin: "0 -16px", padding: "0 16px", scrollSnapType: "x mandatory", scrollPaddingLeft: 16 }}>
                   {playingItems.map(({ f, g, follow }) => (
-                    <ContinueCard key={g.id} f={f} g={g} follow={follow} cover={licenceCover(f, g)} T={T} act={act} alone={playingItems.length === 1} />
+                    <ContinueCard key={g.id} f={f} g={g} follow={follow} cover={licencePic(f, g)} T={T} act={act} alone={playingItems.length === 1} />
                   ))}
                 </div>
               </>
@@ -5963,7 +6189,7 @@ export default function App() {
 
       <ContextMenu menu={menu} onClose={() => setMenu(null)} T={T} />
       {dropping && (
-        <div className="flex items-center justify-center" style={{ position: "fixed", inset: 10, zIndex: 99, pointerEvents: "none", borderRadius: 16, border: `2px dashed ${T.primary}`, background: glass(T.surface, 0.8), fontSize: 16, fontWeight: 600 }}>
+        <div className="flex items-center justify-center" style={{ position: "fixed", inset: 10, zIndex: 99, pointerEvents: "none", borderRadius: 16, border: `2px solid ${T.primary}`, background: glass(T.surface, 0.8), fontSize: 16, fontWeight: 600 }}>
           Dépose ta sauvegarde pour l'importer
         </div>
       )}
@@ -6232,6 +6458,32 @@ export default function App() {
         </div>
       )}
 
+      {/* Journal : les mêmes tris et filtres, et l'avancement pour une liste */}
+      <Overlay open={!!journalFilters} onClose={() => setJournalFilters(null)} T={T} kind="sheet">
+        <div className="flex flex-col px-6 pt-2">
+          <SheetTitle style={{ marginBottom: desktop ? 8 : 16 }}>Trier et filtrer</SheetTitle>
+          <FieldLabel T={T} style={{ marginBottom: 8 }}>Trier les jeux</FieldLabel>
+          <div style={{ marginBottom: 18 }}>
+            {journalFilters === "list" ? (
+              <Choices T={T} cols={3} label="Tri" value={journalSort} onPick={sortJournal} options={JOURNAL_SORTS} />
+            ) : (
+              <Choices T={T} cols={3} label="Tri" value={journalSort === "date" || journalSort === "status" ? (journalOldest ? "oldest" : "recent") : journalSort} onPick={sortJournal} options={[["recent", "Récents"], ["oldest", "Anciens"], ...JOURNAL_SORTS.slice(1, 4)]} />
+            )}
+          </div>
+          {journalFilters === "list" && (
+            <>
+              <FieldLabel T={T} style={{ marginBottom: 8 }}>Avancement</FieldLabel>
+              <div style={{ marginBottom: 18 }}>
+                <Choices T={T} cols={3} label="Avancement" value={journalStatus} onPick={setJournalStatus} options={[[null, "Tous"], ...STATUSES.map((st) => [st, STATUS_LABEL[st]])]} />
+              </div>
+            </>
+          )}
+          <FieldLabel T={T} style={{ marginBottom: 8 }}>Format</FieldLabel>
+          <Choices T={T} cols={3} label="Format" value={journalFormat} onPick={setJournalFormat} options={[[null, "Tous"], ...FORMATS.map((x) => [x, x])]} />
+          {(journalLayout || collectionLayout) === "shelf" && shelfChoice}
+        </div>
+      </Overlay>
+
       {/* Collection : tri et format */}
       <Overlay open={showFilters} onClose={() => setShowFilters(false)} T={T} kind="sheet">
         <div className="flex flex-col px-6 pt-2">
@@ -6242,22 +6494,7 @@ export default function App() {
           </div>
           <FieldLabel T={T} style={{ marginBottom: 8 }}>Format</FieldLabel>
           <Choices T={T} cols={3} label="Format" value={collectionFormat} onPick={setCollectionFormat} options={[[null, "Tous"], ...FORMATS.map((x) => [x, x])]} />
-          {collectionLayout === "shelf" && (
-            <>
-              <FieldLabel T={T} style={{ margin: "18px 0 8px" }}>Étagère</FieldLabel>
-              <Choices
-                T={T}
-                cols={4}
-                label="Étagère"
-                value={shelfStyle}
-                onPick={(k) => {
-                  setShelfStyle(k);
-                  store.set("rota-shelf", k);
-                }}
-                options={SHELF_LOOKS}
-              />
-            </>
-          )}
+          {collectionLayout === "shelf" && shelfChoice}
           <span style={{ marginTop: 16, fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{desktop ? `Pour voir plusieurs consoles à la fois, clique dessus dans le menu en gardant ${MAC ? "⌘" : "Ctrl"} appuyé.` : "Pour voir plusieurs consoles à la fois, touche-les l'une après l'autre."}</span>
         </div>
       </Overlay>

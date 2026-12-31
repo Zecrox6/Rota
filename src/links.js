@@ -116,6 +116,7 @@ export function linkAll(franchises, collection, isGame) {
   const games = new Map();
   const linked = new Map();
   const covers = new Map(); // jaquette d'un jeu de licence, reprise de la collection
+  const twins = new Map(); // et le jeu de la collection d'où elle vient
   for (const f of franchises) {
     for (const g of f.games) {
       if (!isGame(g)) continue;
@@ -123,7 +124,7 @@ export function linkAll(franchises, collection, isGame) {
       copies.forEach((c) => linked.set(c.id, [...(linked.get(c.id) || []), { fid: f.id, gid: g.id, status: g.status || "todo" }]));
       const mine = copies.filter((c) => !notOwned(c));
       const shown = [...mine, ...copies].find((c) => c.cover && c.cover !== "none" && c.cover !== "?");
-      if (shown) covers.set(g.id, shown.cover);
+      if (shown) covers.set(g.id, shown.cover), twins.set(g.id, shown);
       if (g.own === "no") games.set(g.id, { state: "missing" });
       else if (mine.length) games.set(g.id, { state: "owned", consoles: [...new Set(mine.map((c) => c.console).filter(Boolean))] });
       else if (g.own === "yes") games.set(g.id, { state: "owned", consoles: [] });
@@ -131,7 +132,7 @@ export function linkAll(franchises, collection, isGame) {
     }
   }
   const statuses = new Map(collection.map((c) => [c.id, statusOf(c, linked.get(c.id))]));
-  return { games, linked, statuses, covers };
+  return { games, linked, statuses, covers, twins };
 }
 
 // Nom complet d'un jeu de licence, pour le chercher : « DMC5 » ou « 5 » dans Devil May Cry s'écrit « Devil May Cry 5 »

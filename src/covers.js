@@ -4,8 +4,18 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 const WIKI = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1";
 const API = `${WIKI}&prop=pageimages&pilicense=any&piprop=thumbnail&pithumbsize=330&pilimit=50`;
+const HD_API = `${WIKI}&prop=pageimages|pageprops&ppprop=wikibase_item&pilicense=any&piprop=thumbnail&pithumbsize=600&pilimit=50`;
 const urls = new Map(); // référence -> adresse affichable
 const watchers = new Set();
+
+// Boîtes DS et 3DS : « box:3ds|Nom du jeu|wiki:Titre ». Le scan de la vraie boîte s'il existe, sinon l'image de Wikipédia
+const isBox = (ref) => String(ref).startsWith("box:");
+const plainOf = (ref) => (isBox(ref) ? ref.slice(ref.lastIndexOf("|") + 1) : ref);
+export function boxCover(cover, console, name) {
+  const m = /^(3?ds)\b/i.exec(console || "");
+  if (!m || (cover && cover !== "?" && !cover.startsWith("wiki:"))) return cover; // sans jaquette, ou une image choisie : on n'y touche pas
+  return `box:${m[1].toLowerCase()}|${String(name).replace(/\|/g, " ")}|${cover && cover !== "?" ? cover : ""}`;
+}
 
 function publish(ref, url) {
   urls.set(ref, url);
@@ -18,11 +28,11 @@ export function useCover(ref) {
       watchers.add(f);
       return () => watchers.delete(f);
     },
-    () => (!ref || ref === "none" ? null : ref.startsWith("data:") ? ref : urls.get(ref) || null)
+    () => coverUrl(ref)
   );
 }
 
-export const coverUrl = (ref) => (!ref || ref === "none" ? null : ref.startsWith("data:") ? ref : urls.get(ref) || null);
+export const coverUrl = (ref) => (!ref || ref === "none" ? null : ref.startsWith("data:") ? ref : urls.get(ref) || (isBox(ref) && urls.get(plainOf(ref))) || null);
 
 // --- Images gardées sur l'appareil ---
 let dbPromise = null;
@@ -110,8 +120,18 @@ async function download(ref, src) {
 
 // Image illisible à l'affichage : on l'oublie et on la redemande, deux fois au plus
 const broken = new Map();
-export function coverBroken(ref) {
+export function coverBroken(asked) {
+  const ref = urls.has(asked) ? asked : plainOf(asked || "");
   if (!ref || !urls.has(ref)) return;
+  // L'image HD ne passe pas : on revient à l'image de base
+  if (hasHd(ref)) {
+    markHd(ref, today());
+    keep(`hd:${ref}`, null);
+    urls.delete(ref);
+    watchers.forEach((f) => f());
+    loadCovers([ref]);
+    return;
+  }
   const n = (broken.get(ref) || 0) + 1;
   broken.set(ref, n);
   urls.delete(ref);
@@ -122,7 +142,7 @@ export function coverBroken(ref) {
 }
 
 // Vrai si on sait que cette jaquette ne s'affiche pas (et pas juste qu'elle charge encore)
-export const coverFailed = (ref) => !!ref && !urls.has(ref) && (noImage.has(ref) || failed.has(ref));
+export const coverFailed = (ref) => !!ref && !coverUrl(ref) && (noImage.has(plainOf(ref)) || failed.has(plainOf(ref)));
 
 // Images livrées avec un fichier importé : affichées tout de suite, sans passer par Wikipédia
 export function addCovers(images) {
@@ -177,8 +197,16 @@ export async function loadCovers(refs) {
   loading = true;
   clearTimeout(retryTimer);
   // Les ratés d'avant repartent avec chaque nouvelle demande
-  const wanted = [...new Set([...refs, ...failed])].filter((r) => r && r.startsWith("wiki:") && !urls.has(r) && !noImage.has(r));
+  const asked = [...new Set(refs)].filter((r) => r && (r.startsWith("wiki:") || isBox(r)));
   try {
+    // Les images HD déjà sur l'appareil d'abord ; une boîte trouvée se passe de l'image de Wikipédia
+    await eachCached(asked.filter((r) => !urls.has(r) && hd[r] === 1).map((r) => `hd:${r}`), (key, blob) => publish(key.slice(3), URL.createObjectURL(blob)));
+    for (const ref of asked) {
+      if (urls.has(ref)) continue;
+      if (hd[ref] === 1) delete hd[ref]; // l'appareil a fait de la place : on la redemandera
+      else if (typeof hd[ref] === "string" && navigator.onLine !== false) publish(ref, hd[ref]);
+    }
+    const wanted = [...new Set([...asked.filter((r) => !coverUrl(r)).map(plainOf), ...failed])].filter((r) => r.startsWith("wiki:") && !urls.has(r) && !noImage.has(r));
     await eachCached(wanted, (ref, blob) => publish(ref, URL.createObjectURL(blob)));
     const missing = wanted.filter((r) => !urls.has(r));
     if (missing.length > 3) setProgress({ done: 0, total: missing.length });
@@ -230,12 +258,190 @@ export async function loadCovers(refs) {
   if (queued) {
     const more = queued;
     queued = null;
-    return loadCovers(more);
+    return loadCovers([...refs, ...more]);
   }
   // Ce qui a échoué est redemandé tout seul, de moins en moins souvent
   const left = [...failed].filter((r) => !urls.has(r));
   if (left.length) retryTimer = setTimeout(() => loadCovers(left), Math.min(300000, 10000 * 2 ** retries++));
   else retries = 0;
+  sharpen(refs);
+}
+
+// --- Images HD ---
+// Wikipédia n'a que de petites images (environ 270 × 360). Une fois l'app affichée, on cherche mieux en arrière-plan :
+// l'affiche de Steam (600 × 900) pour les jeux qui y sont, le scan de la boîte (512 × 456) pour la DS et la 3DS.
+const HD_KEY = "rota-hd-covers";
+let hd = {}; // référence -> 1 (gardée ici), une adresse (affichée en direct), ou le jour de la dernière recherche sans résultat
+try {
+  hd = JSON.parse(localStorage.getItem(HD_KEY)) || {};
+} catch (e) {}
+let hdSave = null;
+const today = () => Math.floor(Date.now() / 86400000);
+function markHd(ref, value) {
+  hd[ref] = value;
+  clearTimeout(hdSave);
+  hdSave = setTimeout(() => {
+    try {
+      localStorage.setItem(HD_KEY, JSON.stringify(hd));
+    } catch (e) {}
+  }, 400);
+}
+const hasHd = (ref) => hd[ref] === 1 || typeof hd[ref] === "string";
+const settled = (ref) => hasHd(ref) || (hd[ref] > 1 && today() - hd[ref] < 30);
+
+const steam = (id) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900_2x.jpg`;
+
+// Une image lourde est ramenée à la taille utile à l'écran
+async function fitted(blob) {
+  const img = await createImageBitmap(blob);
+  const k = Math.min(1, 640 / img.width);
+  if (k === 1 && blob.type === "image/jpeg") return img.close(), blob;
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  img.close();
+  return new Promise((resolve) => c.toBlob((b) => resolve(b || blob), "image/jpeg", 0.88));
+}
+
+// Prend l'image si elle existe. Vrai si elle est affichée
+async function sharper(ref, src) {
+  let res = null;
+  try {
+    res = await fetch(src, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });
+  } catch (e) {
+    if (navigator.onLine === false) throw e;
+  }
+  if (res && !res.ok) {
+    if (res.status === 404 || res.status === 403) return false;
+    throw new Error(`refus ${res.status}`);
+  }
+  const probe = new Image();
+  if (!res) {
+    // Le site ne se laisse pas lire, mais l'image s'affiche peut-être directement
+    probe.src = src;
+    if (!(await probe.decode().then(() => true, () => false)) || probe.naturalWidth < 400) return false;
+    markHd(ref, src);
+    publish(ref, src);
+    return true;
+  }
+  const blob = await res.blob();
+  if (!/^image\//.test(blob.type)) return false;
+  const best = await fitted(blob);
+  const url = URL.createObjectURL(best);
+  probe.src = url;
+  await probe.decode(); // prête avant de remplacer l'autre : rien ne clignote
+  await keep(`hd:${ref}`, best);
+  markHd(ref, 1);
+  publish(ref, url);
+  return true;
+}
+
+// Les noms des scans de boîtes, dans un fichier livré avec l'app
+let shelf = null;
+const nameKey = (t) =>
+  String(t)
+    .replace(/\([^)]*\)/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f'’]/g, "")
+    .toLowerCase()
+    .replace(/colours/g, "colors")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\b(the|le|la|les|l)\b/g, " ")
+    .replace(/ +/g, " ")
+    .trim();
+async function boxFile(sys, titles) {
+  if (!shelf) {
+    const data = await (await fetch(new URL("boites-ds.json", document.baseURI))).json();
+    shelf = Object.fromEntries(Object.entries(data).map(([k, files]) => [k, files.map((f) => [nameKey(f), f])]));
+  }
+  const files = shelf[sys] || [];
+  const keys = titles.map(nameKey).filter(Boolean);
+  // France, puis Europe, puis Amérique
+  const best = (list) => list.sort((a, b) => region(a[1]) - region(b[1]) || a[0].length - b[0].length)[0];
+  for (const k of keys) {
+    const same = best(files.filter(([f]) => f === k));
+    if (same) return same[1];
+  }
+  for (const k of keys) {
+    const longer = k.includes(" ") && best(files.filter(([f]) => f.startsWith(`${k} `)));
+    if (longer) return longer[1];
+  }
+  return null;
+}
+const region = (f) => ["(France", "(Europe", "(World", "(USA"].findIndex((r) => f.includes(r));
+const REPO = { ds: "Nintendo_-_Nintendo_DS", "3ds": "Nintendo_-_Nintendo_3DS" };
+
+async function sharpenBox(ref) {
+  const [first, name] = ref.slice(4).split("|");
+  // Rangé en « DS » ou « 3DS » par erreur : l'autre console en secours
+  let sys = first;
+  let file = null;
+  for (sys of [first, first === "ds" ? "3ds" : "ds"]) if ((file = await boxFile(sys, [name, plainOf(ref).slice(5)]))) break;
+  if (!file || !(await sharper(ref, `https://raw.githubusercontent.com/libretro-thumbnails/${REPO[sys]}/master/Named_Boxarts/${encodeURIComponent(file)}.png`))) markHd(ref, today());
+}
+
+async function sharpenGame(ref, page) {
+  const item = page && page.pageprops && page.pageprops.wikibase_item;
+  if (item) {
+    const data = await (await get(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${item}&property=P1733&props=&format=json&origin=*`)).json();
+    const claims = ((data.claims || {}).P1733 || []).filter((c) => c.rank !== "deprecated" && c.mainsnak.datavalue);
+    claims.sort((a, b) => (b.rank === "preferred") - (a.rank === "preferred"));
+    for (const c of claims.slice(0, 3)) if (await sharper(ref, steam(c.mainsnak.datavalue.value))) return;
+  }
+  // Pas sur Steam : l'image de Wikipédia, si elle est plus grande que celle qu'on avait demandée
+  const big = page && page.thumbnail;
+  if (big && big.width > 380 && (await sharper(ref, big.source))) return;
+  markHd(ref, today());
+}
+
+let sharpening = null; // demandes en attente pendant une recherche
+async function sharpen(refs) {
+  const wanted = refs.filter((r) => r && (r.startsWith("wiki:") || isBox(r)) && !settled(r));
+  if (sharpening) return void sharpening.push(...wanted);
+  if (!wanted.length || navigator.onLine === false) return;
+  sharpening = [];
+  await wait(1500); // l'écran d'abord
+  const todo = [...new Set(wanted)];
+  let done = 0;
+  let misses = 0;
+  const turn = async (jobs, go) => {
+    const next = async () => {
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        if (misses >= 6 || navigator.onLine === false) return;
+        try {
+          await go(job);
+          misses = 0;
+        } catch (e) {
+          misses++;
+        }
+        done++;
+        if (todo.length > 3) setProgress({ done, total: todo.length, hd: true });
+      }
+    };
+    await Promise.all([next(), next(), next()]);
+  };
+  try {
+    await turn(todo.filter(isBox), sharpenBox);
+    const games = todo.filter((r) => !isBox(r));
+    for (let i = 0; i < games.length && misses < 6; i += 40) {
+      const part = games.slice(i, i + 40);
+      const q = await pages(`&titles=${encodeURIComponent(part.map((r) => r.slice(5)).join("|"))}`, HD_API);
+      const moved = new Map([...(q.normalized || []), ...(q.redirects || [])].map((m) => [m.from, m.to]));
+      const byTitle = new Map((q.pages || []).map((p) => [p.title, p]));
+      await turn([...part], (ref) => {
+        let t = ref.slice(5);
+        for (let n = 0; n < 4 && moved.has(t); n++) t = moved.get(t);
+        return sharpenGame(ref, byTitle.get(t));
+      });
+    }
+  } catch (e) {
+    // Wikipédia ne répond pas : ce sera pour la prochaine ouverture
+  }
+  if (progress && progress.hd) setProgress(null);
+  const more = sharpening;
+  sharpening = null;
+  if (more.length && misses < 6) sharpen(more);
 }
 
 // --- Recherche ---
@@ -290,18 +496,20 @@ export async function coverFromFile(file) {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const k = Math.min(1, 300 / img.naturalWidth, 420 / img.naturalHeight);
+    const k = Math.min(1, 480 / img.naturalWidth, 640 / img.naturalHeight);
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * k);
     c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.8);
+    const webp = c.toDataURL("image/webp", 0.8); // deux fois plus léger, là où l'appareil sait l'écrire
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.8);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
 // --- Couleur de la tranche, tirée de la jaquette ---
+const lastTint = new Map(); // jaquette -> sa dernière couleur
 const tints = new Map(); // adresse -> { bg, fg }, ou null si l'image ne se laisse pas lire
 let turn = Promise.resolve(); // une image après l'autre, pour ne pas figer l'écran
 const light = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
@@ -351,11 +559,13 @@ export function useTint(ref) {
     turn = turn.then(async () => {
       if (!here && !tints.has(url)) return;
       if (!tints.has(url)) tints.set(url, await readTint(url).catch(() => null));
+      if (tints.get(url)) lastTint.set(ref, tints.get(url));
       if (here) again((n) => n + 1);
     });
     return () => {
       here = false;
     };
-  }, [url]);
-  return (url && tints.get(url)) || null;
+  }, [ref, url]);
+  // L'image HD vient d'arriver : la couleur d'avant reste, le temps de lire la nouvelle
+  return (url && (tints.get(url) || lastTint.get(ref))) || null;
 }
