@@ -49,7 +49,7 @@ import {
   Shelf,
   PhotoWall,
 } from "./icons.jsx";
-import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, withoutRecent, yearOf } from "./journal.js";
+import { cleanJournal, keyOf, mergeJournal, withEdit, withEntries, withPlace, yearOf } from "./journal.js";
 import { cleanLists, mergeMyLists, withItem, withItems, withList, withListName, withOrder, withoutItem } from "./lists.js";
 import { ACCENTS, START_ACCENT, accentOf, isAccent } from "./accents.js";
 import { systemColors } from "./dynamic.js";
@@ -58,6 +58,7 @@ import { TOKEN_URL, createMerger, syncOnce } from "./sync.js";
 import { PALETTE, categoryMembers, choicesFor, cleanSupports, consoleGroup, findSupport, getSupports, inMenu, menuFamilies, mergeSupports, placesOf, putSupports, savedSupports, supportLook as consoleColor, supportRank, useSupports, withApart, withColor, withFamilyMoved, withMenu, withMoved, withStartColors, withSupport, withTogether, withTwoBlues, withoutSupport } from "./supports.js";
 import { flip } from "./flip.js";
 import { useReorder } from "./reorder.js";
+import { editGame, mapOf, setStatuses, settle, statusOfName } from "./mirror.js";
 import { FinishFly, NowBackdrop, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
 import { useCover, useTint, useCoverProgress, loadCovers, searchCovers, findConsoles, findCover, coverFromFile, coverBroken, coverFailed, addCovers, setSearching } from "./covers.js";
 
@@ -2588,6 +2589,7 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
 }
 
 const NONE = [];
+const NO_LINKS = new Map();
 
 const monthOf = (e) => (e.day ? new Date(e.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "");
 
@@ -2628,7 +2630,7 @@ const JournalTile = memo(function JournalTile({ e, n, cover, showYear, status, l
 });
 
 // Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main
-function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
+function JournalView({ entries, lists, statusOf, coverOf, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
   const desktop = useContext(Desktop);
   const columns = useColumns();
   const thisYear = new Date().getFullYear();
@@ -2645,8 +2647,6 @@ function JournalView({ entries, lists, collection, statusOf, loaded, T, scrolled
   const dated = list ? [] : searching ? entries.filter((e) => matchesGame(searchForms(e.name), q)) : inYear(shownYear);
   const shown = list ? list.items : oldest ? dated : [...dated].reverse();
   const many = useGradual(shown.length, `${list ? list.id : shownYear} ${oldest}`, tilesUpTo(desktop, columns), desktop ? 24 : 15, startY);
-  const covers = useMemo(() => new Map(collection.filter((g) => !noCover(g.cover)).map((g) => [keyOf(g.name), g.cover])), [collection]);
-  const coverOf = (e) => (noCover(e.cover) ? covers.get(keyOf(e.name)) : e.cover);
   const finished = list ? list.items.filter((x) => statusOf(x) === "done").length : 0;
   const drag = useReorder({ axis: "grid", buzz, onDrop: (key, to, keys) => (list ? onOrder(list.id, moveKey(keys, key, to)) : onOrderYear(key, moveKey(keys, key, to))) });
   const down = useRef(null);
@@ -3517,6 +3517,7 @@ export default function App() {
   const [collectionFormat, setCollectionFormat] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
   const [shelfStyle, setShelfStyle] = useState("plain");
+  const [leftDone, setLeftDone] = useState(null); // retiré du Journal, encore terminé ailleurs
   const [wall, setWall] = useState(null); // { year, items }
   const [nowBack, setNowBack] = useState(true); // jaquette du jeu en cours en fond
   const [tooMany, setTooMany] = useState(true); // prévenir à partir de 4 jeux en cours
@@ -3649,11 +3650,8 @@ export default function App() {
     store.set("rota-journal", JSON.stringify(next));
     queueSync();
   }
-  // Un jeu passe en « Terminé » : il entre au journal. describe : ce qu'on y écrit
   // Un geste sur un jeu : la boîte part de la jaquette qu'on vient de toucher
   const touched = useRef(null);
-  const restoring = useRef(false); // vrai pendant « Annuler »
-  const lastMove = useRef({});
   const started = useRef(null);
   useEffect(() => {
     const f = (e) => {
@@ -3668,18 +3666,32 @@ export default function App() {
     const near = touched.current && Date.now() - touched.current.at < 2500 ? touched.current.rect : null;
     const [w, h] = [96, 128];
     const from = near && near.width ? near : { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h };
-    setFly({ key: uid(), from, cover: entry.pic || entry.cover, color: (consoleColor(entry.console) || { bg: T.primary }).bg });
+    setFly({ key: uid(), from, cover: entry.cover, color: (consoleColor(entry.console) || { bg: T.primary }).bg });
   }
-  // moves : les jeux qui viennent de changer d'avancement. Un même geste passe par la licence puis par la collection : on n'en garde qu'un
-  function noticeMoves(moves) {
-    if (restoring.current) return;
+  // --- Collection, Progression, Journal et listes : un seul état, lu et écrit ensemble (voir mirror.js) ---
+  const readAll = () => ({ licences: franchisesRef.current, collection: collectionRef.current, lists: listsRef.current, journal: journalRef.current });
+  function writeAll(w) {
+    if (w.licences !== franchisesRef.current) persist(w.licences);
+    if (w.collection !== collectionRef.current) persistCollection(w.collection);
+    if (w.lists !== listsRef.current) persistLists(w.lists);
+    if (w.journal !== journalRef.current) persistJournal(w.journal);
+  }
+  // « Annuler » remet tout comme avant, partout
+  const backTo = (w) => () => writeAll(w);
+  const mirrorOptions = () => ({
+    // Les liens déjà calculés pour l'écran servent encore si rien n'a bougé depuis
+    linked: franchisesRef.current === franchises && collectionRef.current === collection ? links.linked : undefined,
+    mark: withStatus,
+    coverOf: licenceCover,
+  });
+  // changes : [[{ own } ou { game } ou { name }, avancement]]
+  function changeStatuses(changes) {
+    const before = readAll();
+    const { world, moves } = setStatuses(before, changes, mirrorOptions());
+    writeAll(world);
     const only = (st) => {
-      const list = moves.filter(([x]) => x === st);
-      if (list.length !== 1) return null;
-      const id = `${st} ${keyOf(list[0][1].name)}`;
-      if (lastMove.current[id] && Date.now() - lastMove.current[id] < 800) return null;
-      lastMove.current = { ...lastMove.current, [id]: Date.now() };
-      return list[0][1];
+      const list = moves.filter((m) => m.status === st);
+      return list.length === 1 ? list[0] : null;
     };
     const finished = only("done");
     const begun = only("playing");
@@ -3688,45 +3700,25 @@ export default function App() {
       setNowName(begun.name);
       store.set("rota-now", begun.name);
       // Finir un jeu lance parfois le suivant de la licence : ça n'en fait pas un de plus
-      if (!finished) started.current = { owned: collectionRef.current, licences: franchisesRef.current };
+      if (!finished) started.current = before;
     }
+    const full = before.licences.some((f) => celebrateIfDone(before.licences, world.licences, f.id));
+    return { before, full };
   }
-  function logFinished(before, after, describe) {
-    const old = new Map(before.map((g) => [g.id, g]));
-    const moves = after.filter((g) => old.has(g.id) && (old.get(g.id).status || "todo") !== (g.status || "todo")).map((g) => [g.status, { ...describe(g), pic: noCover(g.cover) ? undefined : g.cover }]);
-    noticeMoves(moves);
-    let next = journalRef.current;
-    for (const g of after) {
-      const was = old.get(g.id);
-      if (!was || (was.status === "done") === (g.status === "done")) continue;
-      if (g.status === "done") next = withEntries(next, [{ ...describe(g), auto: true }], new Date().getFullYear());
-      else next = withoutRecent(next, describe(was).name);
-    }
-    persistJournal(next);
-  }
-  const ownEntry = (g) => ({ name: g.name, console: g.console, cover: noCover(g.cover) || g.cover.startsWith("data:") ? undefined : g.cover });
-  function licenceEntry(f, g) {
-    // Le même jeu dans la collection : son nom complet et sa console
-    const twin = [...(linksRef.current.linked || [])].find(([, l]) => l.length === 1 && l[0].gid === g.id);
-    const owned = twin && collectionRef.current.find((c) => c.id === twin[0]);
-    if (owned) return ownEntry(owned);
-    const cover = licenceCover(f, g);
-    return { name: searchName(f, g), console: g.platform || undefined, cover: noCover(cover) || cover.startsWith("data:") ? undefined : cover };
+  // Ce qui arrive (ajout, achat, fichier) prend l'avancement déjà connu ailleurs. only : ces jeux de la collection
+  function settleAll(only) {
+    const { world, fixed } = settle(readAll(), mirrorOptions(), only);
+    if (fixed) writeAll(world);
+    return fixed;
   }
 
-  // quiet : sans passer par le journal (fichier importé)
-  function persist(next, quiet) {
-    if (!quiet) {
-      const games = (list) => list.flatMap((f) => f.games.filter((g) => normalizeCategory(g.category) === "jeux"));
-      logFinished(games(franchisesRef.current), games(next), (g) => licenceEntry(next.find((f) => f.games.some((x) => x.id === g.id)) || next[0], g));
-    }
+  function persist(next) {
     franchisesRef.current = next;
     setFranchises(next);
     scheduleSave();
   }
 
-  function persistCollection(next, quiet) {
-    if (!quiet) logFinished(collectionRef.current, next, ownEntry);
+  function persistCollection(next) {
     collectionRef.current = next;
     setCollection(next);
     store.set("rota-collection", JSON.stringify(next));
@@ -3879,14 +3871,17 @@ export default function App() {
     const same = collectionRef.current.filter((g) => keyOf(g.name) === keyOf(x.name));
     return same.find((g) => x.console && placesOf(g.console).some((p) => placesOf(x.console).includes(p))) || same[0];
   };
+  const statusOfItem = (x) => {
+    const w = readAll();
+    return statusOfName(w, itemMap, x.name) || x.status || "todo";
+  };
+  // La jaquette de Collection d'abord : la changer là-bas la change ici
+  const coverOfItem = (x) => {
+    const own = (itemMap.ownByKey.get(keyOf(x.name)) || []).map((id) => itemMap.own.get(id).c).find((g) => !noCover(g.cover));
+    return own ? own.cover : noCover(x.cover) ? undefined : x.cover;
+  };
   function toggleListItem(id, x) {
-    const twin = ownedTwin(x);
-    if (twin) return toggleDoneRef.current(twin);
-    const status = nextOf(x.status || "todo");
-    persistLists(withItem(listsRef.current, id, x.id, { status }));
-    if (status === "done") celebrateGame({ cover: noCover(x.cover) ? undefined : x.cover, console: x.console });
-    if (status === "done") persistJournal(withEntries(journalRef.current, [{ name: x.name, console: x.console, cover: noCover(x.cover) ? undefined : x.cover, auto: true }], new Date().getFullYear()));
-    else if (x.status === "done") persistJournal(withoutRecent(journalRef.current, x.name));
+    changeStatuses([[{ name: x.name, console: x.console }, nextOf(statusOfItem(x))]]);
     buzz("light");
   }
   function saveList({ id, name }) {
@@ -3925,34 +3920,72 @@ export default function App() {
     persistLists(withOrder(before, id, ids));
     offerUndo(() => persistLists(before), "Ordre de la liste changé");
   }
-  // Ajoute des jeux à une année ou à une liste, et renvoie combien
+  // Ajoute des jeux à une année ou à une liste, et renvoie combien. Fini cette année-là : fini aussi dans Collection et Progression
   function addToJournal({ list, year }, items) {
-    const before = [journalRef.current, listsRef.current];
-    if (list) persistLists(withItems(before[1], list, items));
-    else persistJournal(withEntries(before[0], items, year));
+    const before = readAll();
     const count = () => (list ? (listsRef.current.find((l) => l.id === list) || { items: [] }).items.length : journalRef.current.length);
-    const was = list ? (before[1].find((l) => l.id === list) || { items: [] }).items.length : before[0].length;
-    const added = count() - was;
-    const undo = () => (list ? persistLists(before[1]) : persistJournal(before[0]));
-    return { added, undo };
+    const was = count();
+    if (list) {
+      const map = mapOf(before);
+      const next = withItems(listsRef.current, list, items);
+      // Un jeu qu'on n'a pas mais qu'on a déjà fini arrive coché
+      persistLists(next.map((l) => (l.id !== list ? l : { ...l, items: l.items.map((x) => (x.status ? x : { ...x, status: statusOfName(before, map, x.name) })) })));
+    } else {
+      persistJournal(withEntries(journalRef.current, items, year));
+      markFinished(items.map((x) => x.name), year);
+    }
+    return { added: count() - was, undo: backTo(before) };
+  }
+  // Une ligne d'une année passée ne touche pas à un jeu qu'on a relancé depuis
+  function markFinished(names, year) {
+    const now = readAll();
+    const map = mapOf(now);
+    const old = year !== new Date().getFullYear();
+    const fresh = [...new Map(names.map((n) => [keyOf(n), n])).values()].filter((name) => {
+      const others = { ...now, journal: [] };
+      const st = statusOfName(others, map, name);
+      return st && st !== "done" && (!old || st === "todo");
+    });
+    if (fresh.length) writeAll(setStatuses(now, fresh.map((name) => [{ name }, "done"]), { ...mirrorOptions(), linked: undefined, log: false }).world);
   }
   function saveJournalSheet({ id, list, names, console: cons, cover, year }) {
-    if (id && list) persistLists(withItem(listsRef.current, list, id, { name: names[0], console: cons, cover }));
-    else if (id) persistJournal(withEdit(journalRef.current, id, { name: names[0], console: cons, cover, year }));
-    else {
+    if (id) {
+      const old = list ? (listsRef.current.find((l) => l.id === list) || { items: [] }).items.find((x) => x.id === id) : journalRef.current.find((x) => x.id === id);
+      if (list) persistLists(withItem(listsRef.current, list, id, { name: names[0], console: cons, cover }));
+      else {
+        persistJournal(withEdit(journalRef.current, id, { name: names[0], console: cons, cover, year }));
+        markFinished(names, year);
+      }
+      // Jaquette choisie ici : la copie de Collection la prend aussi, et tout suit
+      const twin = ownedTwin({ name: names[0], console: cons });
+      const same = old && keyOf(old.name) === keyOf(names[0]);
+      if (twin && same && cover && cover !== coverOfItem(old)) saveGame(twin.id, { name: twin.name, console: twin.console, cover });
+    } else {
       const { added, undo: back } = addToJournal({ list, year }, names.map((name) => ({ name, console: cons })));
-      offerUndo(added ? back : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : "Déjà dans cette liste");
+      offerUndo(added ? back : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : list ? "Déjà dans cette liste" : "Déjà dans cette année");
       setJournalQuery("");
     }
     if (!list) setJournalPick(year === new Date().getFullYear() ? null : year);
     setJournalSheet(null);
   }
+  // Nom, console et jaquette d'un jeu de la collection : le Journal, les listes et les licences suivent
+  function saveGame(id, change) {
+    const { world, games } = editGame(readAll(), id, change, { linked: mirrorOptions().linked, placesOf });
+    writeAll(world);
+    const own = games.filter((gid) => (licCoversRef.current[gid] || [])[2]);
+    if (own.length) saveLicCovers(Object.fromEntries(own.map((gid) => [gid, undefined])));
+  }
   function deleteFromJournal(e) {
-    const before = [journalRef.current, listsRef.current];
-    if (e.list) persistLists(withoutItem(before[1], e.list, e.id));
-    else persistJournal(before[0].filter((x) => x.id !== e.id));
-    offerUndo(() => (e.list ? persistLists(before[1]) : persistJournal(before[0])), `« ${e.name} » retiré`);
+    const before = readAll();
+    if (e.list) persistLists(withoutItem(before.lists, e.list, e.id));
+    else persistJournal(before.journal.filter((x) => x.id !== e.id));
     setJournalSheet(null);
+    // Plus aucune trace au Journal, mais « Terminé » ailleurs : c'est à toi de dire ce qu'il devient
+    if (!e.list && !journalRef.current.some((x) => keyOf(x.name) === keyOf(e.name))) {
+      const now = { ...readAll(), journal: [] };
+      if (statusOfName(now, mapOf(now), e.name) === "done") return setLeftDone({ name: e.name, before });
+    }
+    offerUndo(backTo(before), `« ${e.name} » retiré`);
   }
   const openedList = lists.find((l) => l.id === journalPick);
   const openAddJournal = () => setJournalSheet({ key: uid(), name: journalQuery.trim(), ...(openedList ? { list: openedList.id, listName: openedList.name } : { year: typeof journalPick === "number" ? journalPick : new Date().getFullYear() }) });
@@ -4007,6 +4040,7 @@ export default function App() {
           setUndo(null); // l'annulation remettrait l'état d'avant la synchro
           store.set("licences-data", JSON.stringify(d.licences));
           store.set("rota-collection", JSON.stringify(d.collection));
+          settleAll(d.collection.map((g) => g.id)); // deux appareils, deux changements : on finit d'accord
         },
       });
       if (s.token === token) {
@@ -4280,6 +4314,7 @@ export default function App() {
     if (showOptions) return setShowOptions(false), true;
     if (showFilters) return setShowFilters(false), true;
     if (wall) return setWall(null), true;
+    if (leftDone) return setLeftDone(null), true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
@@ -4345,10 +4380,7 @@ export default function App() {
     setMenu({ x: e.clientX, y: e.clientY, items });
   }
   function setStatus(fid, gid, status) {
-    const list = franchisesRef.current;
-    const next = list.map((f) => (f.id !== fid ? f : { ...f, games: f.games.map((g) => (g.id === gid ? withStatus(g, status) : g)) }));
-    persist(next);
-    celebrateIfDone(list, next, fid);
+    changeStatuses([[{ game: gid }, status]]);
   }
   function menuGame(e, fid, g) {
     openMenu(e, [
@@ -4375,10 +4407,14 @@ export default function App() {
   }
   // Jeux « PS4/PS5 » rangés. picks : jeu -> console choisie
   function sortGames(picks) {
-    const before = collectionRef.current;
-    persistCollection(before.map((g) => (picks.has(g.id) ? { ...g, console: picks.get(g.id) } : g)));
+    const all = readAll();
+    // Le Journal et les listes prennent la même console
+    writeAll([...picks].reduce((w, [id, cons]) => {
+      const g = w.collection.find((x) => x.id === id);
+      return g ? editGame(w, id, { name: g.name, console: cons, cover: g.cover }, { linked: NO_LINKS, placesOf }).world : w;
+    }, all));
     setShowSort(false);
-    offerUndo(() => persistCollection(before), picks.size > 1 ? `${picks.size} jeux rangés` : "1 jeu rangé");
+    offerUndo(backTo(all), picks.size > 1 ? `${picks.size} jeux rangés` : "1 jeu rangé");
   }
   function sortLater() {
     setSortSnooze(true);
@@ -4443,10 +4479,7 @@ export default function App() {
   };
   // Statut d'un jeu de la collection : passe aussi à la licence quand un seul jeu y correspond
   function setOwnedStatus(id, status) {
-    if (links.statuses.get(id) === status) return;
-    const linked = links.linked.get(id) || [];
-    if (linked.length === 1) setStatus(linked[0].fid, linked[0].gid, status);
-    persistCollection(collectionRef.current.map((c) => (c.id === id ? { ...c, status } : c)));
+    if (links.statuses.get(id) !== status) changeStatuses([[{ own: id }, status]]);
   }
   function openPicker() {
     if (!collectionRef.current.length) return;
@@ -4465,13 +4498,9 @@ export default function App() {
     if (view === "collection") window.scrollTo(0, 0);
   }
   function changeOwned(g, status, message) {
-    const before = collectionRef.current;
-    const licencesBefore = franchisesRef.current;
+    const before = readAll();
     setOwnedStatus(g.id, status);
-    offerUndo(() => {
-      persistCollection(before);
-      persist(licencesBefore);
-    }, message);
+    offerUndo(backTo(before), message);
   }
   const toggleDoneRef = useRef(null);
   const tapsRef = useRef(null);
@@ -4479,14 +4508,13 @@ export default function App() {
     const next = nextOf(links.statuses.get(g.id) || "todo");
     // Plusieurs appuis de suite sur le même jeu : « Annuler » revient avant le premier
     const same = tapsRef.current && tapsRef.current.id === g.id && Date.now() - tapsRef.current.at < 4500;
-    const taps = (tapsRef.current = { ...(same ? tapsRef.current : { id: g.id, owned: collectionRef.current, licences: franchisesRef.current }), at: Date.now() });
+    const taps = (tapsRef.current = { ...(same ? tapsRef.current : { id: g.id, before: readAll() }), at: Date.now() });
     setOwnedStatus(g.id, next);
     // Avec un filtre actif le jeu va quitter l'écran : on laisse de quoi revenir en arrière
     if (collectionStatus && next !== collectionStatus) {
       offerUndo(() => {
         tapsRef.current = null;
-        persistCollection(taps.owned);
-        persist(taps.licences);
+        writeAll(taps.before);
       }, `« ${g.name} » : ${lower(STATUS_LABEL[next])}`);
     } else if (collectionStatus) setUndo(null);
     buzz("light");
@@ -4526,7 +4554,7 @@ export default function App() {
   const keysRef = useRef(null);
   keysRef.current = (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(e.target.tagName || "");
-    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || showFilters || wall || confirmDelete;
+    const modal = showSupports || showSort || showAccent || sheet || collectionSheet || journalSheet || listSheet || playPicker || showMissing || showOptions || showFilters || wall || leftDone || confirmDelete;
     if (e.key === "Escape") {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
@@ -4568,25 +4596,25 @@ export default function App() {
 
   // --- Collection ---
   function saveCollectionSheet({ id, from, names, console: cons, format, note, cover, status, want, bought }) {
-    const before = collectionRef.current;
+    const before = readAll();
     if (id) {
-      persistCollection(before.map((g) => (g.id === id ? { ...g, name: names[0], console: cons, format, note, cover, want } : g)));
-      setOwnedStatus(id, status);
-      if (bought) offerUndo(() => persistCollection(before), `« ${names[0]} » : acheté en ${lower(format)}`);
+      saveGame(id, { name: names[0], console: cons, cover });
+      persistCollection(collectionRef.current.map((g) => (g.id === id ? { ...g, format, note, want } : g)));
+      if (status !== links.statuses.get(id)) changeStatuses([[{ own: id, console: cons }, status]]);
+      if (bought) offerUndo(backTo(before), `« ${names[0]} » : acheté en ${lower(format)}`);
     } else {
-      const licencesBefore = franchisesRef.current;
-      const { list, added, bought: switched, marked } = mergeCollection(before, names.map((name) => ({ name, console: cons, format, want })), true);
+      const { list, added, bought: switched, marked } = mergeCollection(before.collection, names.map((name) => ({ name, console: cons, format, want })), true);
       if (added || switched || marked) persistCollection(list);
+      // Déjà fini, en cours… dans une licence, une liste, le Journal ou sur une autre console : on le sait tout de suite
+      const had = new Set(before.collection.map((g) => g.id));
+      if (added) settleAll(list.filter((g) => !had.has(g.id)).map((g) => g.id));
       setCollectionQuery("");
       // Marqué « à acheter » à la main, ou nom trop différent pour être reconnu : on le note sur le jeu
       if (from) {
         const known = ownedCopies(indexCollection(list), from.licence, from.game).length > 0;
         setOwn(from.fid, from.gid, known ? undefined : "yes");
       }
-      offerUndo(added || switched || marked ? () => {
-        persistCollection(before);
-        if (from) persist(licencesBefore);
-      } : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : switched ? "C'est noté : acheté" : marked ? "Marqué à acheter" : "Déjà dans ta collection");
+      offerUndo(added || switched || marked ? backTo(before) : null, added > 1 ? `${added} jeux ajoutés` : added ? `« ${names[0]} » ajouté` : switched ? "C'est noté : acheté" : marked ? "Marqué à acheter" : "Déjà dans ta collection");
     }
     setCollectionSheet(null);
   }
@@ -4737,12 +4765,11 @@ export default function App() {
             if (cons === g.console && !status) continue;
             completed.add(g.id);
             owned = owned.map((x) => (x.id === g.id ? { ...x, console: cons, ...(status ? { status } : {}) } : x));
-            const linked = links.linked.get(g.id) || [];
-            if (status && linked.length === 1) licences = licences.map((f) => (f.id !== linked[0].fid ? f : { ...f, games: f.games.map((x) => (x.id === linked[0].gid ? { ...x, status } : x)) }));
           }
         }
-        if (licences !== current) persist(licences, true);
-        if (merged.added || merged.fixed || merged.marked || merged.bought || completed.size) persistCollection(owned, true);
+        if (licences !== current) persist(licences);
+        if (merged.added || merged.fixed || merged.marked || merged.bought || completed.size) persistCollection(owned);
+        settleAll();
         // Couleurs du fichier : toutes si on n'a rien réglé ici, sinon seulement les supports inconnus
         const beforeSupports = savedSupports() || null;
         const base = beforeSupports ? getSupports() : palette.reduce((l, x) => (findSupport(x.name, l) ? l.map((y) => (y.id === x.id ? x : y)) : l), getSupports());
@@ -4765,10 +4792,7 @@ export default function App() {
           return offerUndo(null, files.length > 1 ? "Rien de nouveau dans ces fichiers" : "Rien de nouveau dans ce fichier");
         }
         offerUndo(() => {
-          persist(current, true);
-          persistCollection(beforeCollection, true);
-          persistJournal(beforeJournal);
-          if (listed) persistLists(beforeLists);
+          writeAll({ licences: current, collection: beforeCollection, journal: beforeJournal, lists: beforeLists });
           if (tinted) saveSupports(beforeSupports);
         }, `Importé : ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}` : parts[0]}${bad ? ` (${bad} ${bad > 1 ? "fichiers illisibles" : "fichier illisible"})` : ""}`);
     }
@@ -4794,9 +4818,7 @@ export default function App() {
   function doUndo() {
     if (!undo) return;
     clearTimeout(undoTimer.current);
-    restoring.current = true;
     undo.restore();
-    restoring.current = false;
     setUndo(null);
     buzz("light");
   }
@@ -4836,6 +4858,7 @@ export default function App() {
     const games = owned.map((g) => withStatus({ id: uid(), name: g.name, category: "jeux", link: null, platform: null }, links.statuses.get(g.id) || "todo"));
     const f = { id: uid(), name, games, color: color || undefined };
     persist([...franchisesRef.current, f]);
+    settleAll(owned.map((g) => g.id));
     openLicence(f.id);
   }
 
@@ -4882,14 +4905,19 @@ export default function App() {
     } else {
       const link = normalizeLink(editLink.trim());
       const platform = editPlatform.trim();
-      if (editCover !== sheet.cover) saveLicCovers({ [sheet.gid]: [sheet.look, editCover || "none", 1] });
-      const before = franchisesRef.current;
+      if (editCover !== sheet.cover) {
+        // Le jeu est dans Collection : on change la jaquette là-bas, tout le reste suit
+        const twin = collectionRef.current.find((c) => (links.linked.get(c.id) || []).length === 1 && links.linked.get(c.id)[0].gid === sheet.gid);
+        if (twin && !noCover(editCover)) saveGame(twin.id, { name: twin.name, console: twin.console, cover: editCover });
+        else saveLicCovers({ [sheet.gid]: [sheet.look, editCover || "none", 1] });
+      }
       persist(
         franchisesRef.current.map((f) =>
-          f.id !== sheet.fid ? f : { ...f, games: f.games.map((g) => (g.id === sheet.gid ? { ...(g.status === editStatus ? g : withStatus(g, editStatus)), name, link: link || null, platform: platform || null, note: editNote.trim() || undefined, own: editOwn === "auto" ? undefined : editOwn } : g)) }
+          f.id !== sheet.fid ? f : { ...f, games: f.games.map((g) => (g.id === sheet.gid ? { ...g, name, link: link || null, platform: platform || null, note: editNote.trim() || undefined, own: editOwn === "auto" ? undefined : editOwn } : g)) }
         )
       );
-      celebrateIfDone(before, franchisesRef.current, sheet.fid);
+      const now = franchisesRef.current.flatMap((f) => f.games).find((g) => g.id === sheet.gid);
+      if (now && (now.status || "todo") !== editStatus) changeStatuses([[{ game: sheet.gid }, editStatus]]);
     }
     setSheet(null);
   }
@@ -4929,7 +4957,11 @@ export default function App() {
     const newId = uid();
     const licence = franchisesRef.current.find((f) => f.id === fid);
     const copies = category === "jeux" && licence ? ownedCopies(indexCollection(collectionRef.current), licence.name, name).filter((c) => !links.linked.has(c.id)) : [];
-    const known = ["done", "playing", "paused", "dropped"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) || "todo";
+    const w = readAll();
+    const known =
+      ["done", "playing", "paused", "dropped"].find((st) => copies.some((c) => links.statuses.get(c.id) === st)) ||
+      (category === "jeux" && licence && statusOfName(w, mapOf(w), fullName(licence.name, name))) ||
+      "todo";
     const game = withStatus({ id: newId, name, category, link: link || null, platform: platform || null }, known);
     persist(franchisesRef.current.map((f) => (f.id === fid ? { ...f, games: [...f.games, game] } : f)));
     setNewGameInputs((s) => ({ ...s, [fid]: "" }));
@@ -4940,20 +4972,9 @@ export default function App() {
   }
 
   function cycleStatus(fid, gid) {
-    const list = franchisesRef.current;
-    const next = list.map((f) =>
-      f.id !== fid
-        ? f
-        : {
-            ...f,
-            games: f.games.map((g) => {
-              if (g.id !== gid) return g;
-              return withStatus(g, nextOf(g.status));
-            }),
-          }
-    );
-    persist(next);
-    if (!celebrateIfDone(list, next, fid)) buzz("light");
+    const f = franchisesRef.current.find((x) => x.id === fid);
+    const g = f && f.games.find((x) => x.id === gid);
+    if (g && !changeStatuses([[{ game: gid }, nextOf(g.status || "todo")]]).full) buzz("light");
   }
 
   // Termine l'élément en cours (ou celui donné) et lance le suivant
@@ -4965,14 +4986,9 @@ export default function App() {
     if (!current) return;
     const followUp = followUpOf(f.games, current.id);
     const othersPlaying = f.games.some((g) => g.status === "playing" && g.id !== current.id);
-    const games = f.games.map((g) => {
-      if (g.id === current.id) return withStatus(g, "done");
-      if (followUp && !othersPlaying && g.id === followUp.id) return withStatus(g, "playing");
-      return g;
-    });
-    const next = list.map((fr) => (fr.id === fid ? { ...fr, games } : fr));
-    persist(next);
-    if (!celebrateIfDone(list, next, fid)) buzz("light");
+    const changes = [[{ game: current.id }, "done"]];
+    if (followUp && !othersPlaying) changes.push([{ game: followUp.id }, "playing"]);
+    if (!changeStatuses(changes).full) buzz("light");
   }
 
   // --- Ordre : keys = les éléments visibles dans leur nouvel ordre, les autres gardent leur place ---
@@ -4989,10 +5005,10 @@ export default function App() {
   function orderCollection(keys) {
     const before = collectionRef.current;
     const was = collectionSort;
-    persistCollection(reorder(arrange(before, was, links.statuses), keys), true);
+    persistCollection(reorder(arrange(before, was, links.statuses), keys));
     sortCollection("manual");
     offerUndo(() => {
-      persistCollection(before, true);
+      persistCollection(before);
       sortCollection(was);
     }, "Ordre des jeux changé");
   }
@@ -5100,6 +5116,19 @@ export default function App() {
   }, [collectionGroups, collectionFilter]);
   const unsorted = useMemo(() => collection.filter((g) => choicesFor(g.console)), [collection, supports]);
   // Les jeux en cours, une seule fois chacun, qu'ils soient dans la collection ou seulement dans une licence
+  const inJournal = view === "journal";
+  const itemMap = useMemo(() => (inJournal ? mapOf({ licences: franchises, collection, lists, journal }, links.linked) : null), [inJournal, franchises, collection, lists, journal, links]);
+  // Une seule fois, à la première ouverture de cette version : ce qui n'était pas d'accord le devient
+  useEffect(() => {
+    if (!loaded || !collectionLoaded) return;
+    (async () => {
+      if ((await store.get("rota-linked")) === "1") return;
+      store.set("rota-linked", "1");
+      const before = readAll();
+      const fixed = settleAll();
+      if (fixed) offerUndo(backTo(before), fixed > 1 ? `${fixed} jeux remis d'accord partout` : "1 jeu remis d'accord partout");
+    })();
+  }, [loaded, collectionLoaded]);
   const nowPlaying = useMemo(() => {
     const linked = new Set([...links.linked.values()].flat().map((x) => x.gid));
     const loose = franchises.flatMap((f) => f.games.filter((g) => g.status === "playing" && normalizeCategory(g.category) === "jeux" && !linked.has(g.id)).map((g) => ({ name: searchName(f, g), cover: licenceCover(f, g) })));
@@ -5116,12 +5145,10 @@ export default function App() {
     const was = started.current;
     started.current = null;
     if (!was || !tooMany || nowPlaying.length < 4) return;
-    offerUndo(() => {
-      persistCollection(was.owned);
-      persist(was.licences);
-    }, `Ça fait ${nowPlaying.length} jeux en cours`);
+    offerUndo(backTo(was), `Ça fait ${nowPlaying.length} jeux en cours`);
   }, [nowPlaying]);
-  const suggestions = useMemo(() => suggestSeries(collection, franchises), [collection, franchises]);
+  const adding = !!sheet && sheet.type === "new";
+  const suggestions = useMemo(() => (adding ? suggestSeries(collection, franchises) : NONE), [adding, collection, franchises]);
 
   const playingItems = useMemo(() => {
     const out = [];
@@ -5166,7 +5193,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 4.9 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.0 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -5307,11 +5334,8 @@ export default function App() {
             startY={scrollPos.current.journal}
             entries={journal}
             lists={lists}
-            collection={collection}
-            statusOf={(x) => {
-              const twin = ownedTwin(x);
-              return (twin ? links.statuses.get(twin.id) : x.status) || "todo";
-            }}
+            statusOf={statusOfItem}
+            coverOf={coverOfItem}
             loaded={collectionLoaded}
             T={T}
             scrolled={scrolled}
@@ -5419,7 +5443,7 @@ export default function App() {
             {!page && (
             <>
             {loaded && backupReminder && !syncToken && (franchises.length > 0 || collection.length > 0) && (!lastBackup || daysSince(lastBackup) >= 30) && Date.now() > backupSnooze && (
-              <div className="flex items-center gap-3 mt-1" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, padding: desktop ? "6px 6px 6px 14px" : "10px 6px 10px 18px" }}>
+              <div className="flex items-center gap-3 mt-1" style={{ marginBottom: desktop ? 14 : 0, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainer, padding: desktop ? "6px 6px 6px 14px" : "10px 6px 10px 18px" }}>
                 <AlertCircle size={20} color={T.primary} className="shrink-0" />
                 <div className="flex flex-col flex-1 min-w-0">
                   <span style={{ fontSize: desktop ? 13 : 14, fontWeight: 600 }}>Pense à sauvegarder</span>
@@ -5869,6 +5893,39 @@ export default function App() {
             }}
             onClose={() => setPlayPicker(false)}
           />
+        )}
+      </Overlay>
+
+      <Overlay open={!!leftDone} onClose={() => setLeftDone(null)} T={T}>
+        {leftDone && (
+          <div className="flex flex-col px-6 pt-2" style={{ gap: 12 }}>
+            <SheetTitle style={{ marginBottom: 0 }}>Retiré du Journal</SheetTitle>
+            <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>« {leftDone.name} » est encore marqué terminé ailleurs. Il devient quoi ?</span>
+            <div className="flex flex-wrap justify-end" style={{ gap: 8 }}>
+              <Btn
+                T={T}
+                kind="tonal"
+                onClick={() => {
+                  changeStatuses([[{ name: leftDone.name }, "todo"]]);
+                  offerUndo(backTo(leftDone.before), `« ${leftDone.name} » : à faire`);
+                  setLeftDone(null);
+                }}
+              >
+                À faire
+              </Btn>
+              <Btn
+                T={T}
+                kind="primary"
+                autoFocus
+                onClick={() => {
+                  offerUndo(backTo(leftDone.before), `« ${leftDone.name} » retiré du Journal`);
+                  setLeftDone(null);
+                }}
+              >
+                Il reste terminé
+              </Btn>
+            </div>
+          </div>
         )}
       </Overlay>
 

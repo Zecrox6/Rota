@@ -145,15 +145,16 @@ export function fullName(licence, name) {
   return G.plain.split(" ").some((w) => own.has(w)) ? name : `${licence} ${name}`;
 }
 
-// Un seul jeu correspondant : son statut fait foi. Aucun ou plusieurs (compilation) : le statut choisi
-// à la main, sinon terminé quand tous les jeux qui correspondent le sont, en cours dès que l'un l'est.
-function statusOf(c, links = []) {
-  if (links.length === 1) return links[0].status;
-  if (c.status) return c.status;
-  if (links.length && links.every((x) => x.status === "done")) return "done";
-  if (links.length && links.every((x) => x.status === "dropped")) return "dropped";
-  return ["playing", "paused"].find((st) => links.some((x) => x.status === st)) || "todo";
+// L'avancement d'une compilation vient de ses jeux
+export function statusOfParts(parts) {
+  if (!parts.length) return "todo";
+  if (parts.every((s) => s === "done")) return "done";
+  if (parts.every((s) => s === "done" || s === "dropped")) return "dropped";
+  return ["playing", "paused"].find((s) => parts.includes(s)) || "todo";
 }
+
+// Relié à une licence, un jeu suit la licence ; sinon il a son propre avancement
+const statusOf = (c, links = []) => (links.length ? statusOfParts(links.map((x) => x.status)) : c.status || "todo");
 
 // Premiers mots trop vagues pour former une licence à eux seuls
 const VAGUE = new Set("a the la le les super star team new marvels lego dragon final grand god red cat death metal kingdom planet".split(" "));
