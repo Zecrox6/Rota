@@ -24,8 +24,6 @@ import {
   AlertCircle,
   Palette,
   Vibrate,
-  Hand,
-  Info,
   Eraser,
   ChevronRight,
   Disc3,
@@ -33,11 +31,10 @@ import {
   Library,
   ListChecks,
   RefreshCw,
-  Unplug,
-  KeyRound,
   LayoutGrid,
   List,
   ImageOff,
+  Hand,
   ImagePlus,
   ShoppingBag,
   PanelClose,
@@ -179,7 +176,7 @@ function licColor(f, T) {
 // Formes : une seule règle par appareil.
 // Pixel : ce qu'on touche est une pilule, ce qui contient est une carte.
 // Mac : un arrondi pour les commandes, un pour les cartes, un pour les fenêtres.
-const SHAPE = { card: 14, row: 14, window: 28, mac: 8, macCard: 10, macWindow: 16 };
+const SHAPE = { card: 14, row: 14, window: 28, mac: 8, macCard: 10, macWindow: 24 };
 // Une seule taille par famille et par appareil. Tout bouton, champ ou étiquette passe par ici
 const BUTTON = (desktop) => ({ height: desktop ? 30 : 40, borderRadius: desktop ? SHAPE.mac : 20, fontSize: desktop ? 13 : 14, fontWeight: desktop ? 500 : 600 });
 const ICON_BUTTON = (desktop) => ({ width: desktop ? 30 : 40, height: desktop ? 30 : 40, borderRadius: desktop ? SHAPE.mac : 20 });
@@ -192,7 +189,7 @@ const TAG_W = 68;
 const PLATINUM = "#BFD9F2"; // licence finie à 100 %
 const INK = "#17171A"; // le texte posé sur du blanc
 const groupShape = (desktop, first, last) => {
-  const [out, inner] = desktop ? [SHAPE.macCard, 2] : [SHAPE.card, 4];
+  const [out, inner] = desktop ? [18, 2] : [SHAPE.card, 4];
   return `${first ? out : inner}px ${first ? out : inner}px ${last ? out : inner}px ${last ? out : inner}px`;
 };
 const ORDER = ["todo", "playing", "done"]; // le tour que fait la coche
@@ -601,7 +598,7 @@ function useFold(name) {
 const Chevron = ({ open, size = 18 }) => <ChevronRight size={size} className="shrink-0" style={{ transform: open ? "rotate(90deg)" : "none", transition: `transform ${FOLD_MS}ms ${EASE}` }} />;
 
 // page : la fiche d'un jeu. Tout l'écran sur téléphone, grande fenêtre sur Mac
-function Overlay({ open, onClose, T, kind = "dialog", page: isPage, children }) {
+function Overlay({ open, onClose, T, kind = "dialog", page: isPage, blur, behind, children }) {
   const desktop = useContext(Desktop);
   const [mounted, shown] = useMountTransition(open, 240);
   const last = useRef(children);
@@ -630,7 +627,7 @@ function Overlay({ open, onClose, T, kind = "dialog", page: isPage, children }) 
     >
       <div
         onClick={onClose}
-        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", backdropFilter: desktop ? "none" : "blur(12px)", WebkitBackdropFilter: desktop ? "none" : "blur(12px)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
+        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", backdropFilter: desktop && !blur ? "none" : "blur(12px)", WebkitBackdropFilter: desktop && !blur ? "none" : "blur(12px)", opacity: shown ? 1 : 0, transition: `opacity 240ms ${EASE}` }}
       />
       <div
         style={{
@@ -646,7 +643,7 @@ function Overlay({ open, onClose, T, kind = "dialog", page: isPage, children }) 
           paddingTop: kind === "sheet" && desktop && !page ? 12 : 0,
           paddingBottom: page ? 0 : sheet ? "calc(16px + env(safe-area-inset-bottom))" : kind === "sheet" ? 20 : 0,
           transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : desktop ? "scale(0.97)" : "scale(0.92)",
-          opacity: sheet || shown ? 1 : 0,
+          opacity: behind ? 0 : sheet || shown ? 1 : 0,
           transition: desktop ? `transform 160ms ${EASE}, opacity 140ms ${EASE}` : `transform ${sheet ? 260 : 200}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
         }}
       >
@@ -722,7 +719,7 @@ function Btn({ kind = "plain", onClick, disabled, autoFocus, icon, children, T, 
 function SheetTitle({ children, style }) {
   const desktop = useContext(Desktop);
   return (
-    <span style={{ fontSize: desktop ? 16 : 26, lineHeight: desktop ? "22px" : "32px", fontWeight: 700, fontVariationSettings: ROUND, marginBottom: 4, ...style }}>{children}</span>
+    <span style={{ fontSize: desktop ? 22 : 26, lineHeight: "32px", fontWeight: desktop ? 750 : 700, letterSpacing: desktop ? "-0.5px" : undefined, fontVariationSettings: ROUND, marginBottom: 4, ...style }}>{children}</span>
   );
 }
 
@@ -890,122 +887,70 @@ const BURST = Array.from({ length: 12 }, (_, i) => {
 
 function Switch({ on, T }) {
   const desktop = useContext(Desktop);
-  if (desktop) {
-    return (
-      <span aria-hidden="true" style={{ position: "relative", flexShrink: 0, width: 36, height: 21, borderRadius: 11, background: on ? T.primary : T.surfaceContainerHighest, boxShadow: on ? "none" : `inset 0 0 0 1px ${glass(T.outline, 0.45)}`, transition: `background-color 180ms ${EASE}` }}>
-        <span style={{ position: "absolute", top: 2, left: on ? 17 : 2, width: 17, height: 17, borderRadius: 9, background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.4)", transition: `left 180ms ${EASE}` }} />
-      </span>
-    );
-  }
+  const [w, h] = desktop ? [38, 22] : [50, 30];
   return (
-    <span
-      aria-hidden="true"
-      style={{
-        position: "relative",
-        flexShrink: 0,
-        width: 52,
-        height: 32,
-        borderRadius: 16,
-        boxSizing: "border-box",
-        background: on ? T.primary : T.surfaceContainerHighest,
-        border: `2px solid ${on ? T.primary : T.outline}`,
-        transition: `background-color 200ms ${EASE}, border-color 200ms ${EASE}`,
-      }}
-    >
-      <span
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: on ? 22 : 4,
-          width: on ? 24 : 16,
-          height: on ? 24 : 16,
-          marginTop: on ? -12 : -8,
-          borderRadius: 12,
-          background: on ? T.onPrimary : T.outline,
-          color: T.primary,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          transition: `all 220ms ${SPRING}`,
-        }}
-      >
-        {on && <Check size={16} />}
-      </span>
+    <span aria-hidden="true" style={{ position: "relative", flexShrink: 0, width: w, height: h, borderRadius: h, background: on ? T.primary : "rgba(255,255,255,0.18)", transition: "background-color 180ms ease" }}>
+      <span style={{ position: "absolute", top: 2, left: 2, width: h - 4, height: h - 4, borderRadius: h, background: "#fff", boxShadow: "0 1px 4px rgba(0,0,0,0.35)", transform: on ? `translateX(${w - h}px)` : "none", transition: `transform 220ms ${SPRING}` }} />
     </span>
   );
 }
 
-// --- Briques de la page Paramètres (style Android 16) ---
-function SettingsGroup({ children, T }) {
+// --- Paramètres : des groupes de lignes, les mêmes dans la fenêtre du Mac et sur la page du téléphone ---
+function SettingsGroup({ children }) {
+  return <div className="overflow-hidden" style={{ borderRadius: 18, padding: "4px 0", background: "rgba(255,255,255,0.07)" }}>{children}</div>;
+}
+const SETTING = (desktop) => ({ minHeight: desktop ? 46 : 58, gap: 14, padding: desktop ? "4px 16px" : "6px 18px", boxSizing: "border-box" });
+
+// more : une flèche au bout ; « open » quand la ligne est dépliée
+function SettingRow({ icon, title, right, more, onClick, danger, T, ...rest }) {
   const desktop = useContext(Desktop);
-  const items = Children.toArray(children).filter(Boolean);
-  if (desktop) {
-    return (
-      <div className="flex flex-col overflow-hidden" style={{ gap: 1, borderRadius: SHAPE.macCard, background: glass(T.outlineVariant, 0.55), border: `1px solid ${glass(T.outlineVariant, 0.55)}` }}>
-        {items.map((child, i) => (
-          <div key={i} style={{ background: T.surfaceContainer }}>{child}</div>
-        ))}
+  return (
+    <button onClick={onClick} className="m3-btn w-full flex items-center text-left" style={{ ...SETTING(desktop), color: danger ? T.danger : T.onSurface }} {...rest}>
+      <span className="shrink-0 flex items-center justify-center" style={{ width: 24, height: 24, opacity: danger ? 1 : 0.85 }}>{icon}</span>
+      <span className="flex-1 min-w-0" style={{ fontSize: desktop ? 14 : 16, lineHeight: desktop ? "20px" : "22px", fontWeight: 600 }}>{title}</span>
+      <span className="shrink-0 flex items-center" style={{ gap: 8, fontSize: desktop ? 13 : 14, color: T.onSurfaceVariant }}>
+        {right}
+        {more && <ChevronRight size={20} style={{ margin: "0 -5px 0 -2px", transform: more === "open" ? "rotate(90deg)" : "none", transition: `transform ${FOLD_MS}ms ${EASE}` }} />}
+      </span>
+    </button>
+  );
+}
+// Une ligne qui se déplie sur place
+function SettingFold({ children, T, ...row }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <SettingRow T={T} {...row} more={open ? "open" : true} aria-expanded={open} onClick={() => setOpen(!open)} />
+      <Collapse open={open} ms={FOLD_MS}>{children}</Collapse>
+    </>
+  );
+}
+const GESTURES = [
+  ["Toucher la coche", "à faire, en cours, puis terminé"],
+  ["Toucher un jeu", "ouvrir sa fiche"],
+  ["Toucher une console", "ne voir que ses jeux"],
+  ["Appui long puis glisser", "ranger jeux, licences, listes et consoles"],
+];
+function HelpRow({ T }) {
+  const desktop = useContext(Desktop);
+  return (
+    <SettingFold T={T} icon={<Hand size={22} />} title={desktop ? "Raccourcis clavier" : "Gestes"}>
+      <div className="flex flex-col" style={{ padding: desktop ? "2px 16px 12px 54px" : "2px 18px 14px 56px", gap: desktop ? 7 : 10 }}>
+        {desktop
+          ? DESKTOP_HELP.map(([keys, label]) => (
+              <span key={keys} className="flex items-center min-w-0" style={{ gap: 12, fontSize: 13, lineHeight: "18px" }}>
+                <kbd className="shrink-0 text-center" style={{ width: 66, boxSizing: "border-box", padding: "3px 0", borderRadius: 7, fontFamily: FONT, fontSize: 12, fontWeight: 600, background: "rgba(255,255,255,0.1)", color: T.onSurface }}>{keys}</kbd>
+                <span className="truncate" title={label} style={{ color: T.onSurfaceVariant }}>{label}</span>
+              </span>
+            ))
+          : GESTURES.map(([a, b]) => (
+              <span key={a} style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>
+                <b style={{ color: T.onSurface, fontWeight: 600 }}>{a}</b> : {b}
+              </span>
+            ))}
       </div>
-    );
-  }
-  return (
-    <div className="flex flex-col" style={{ gap: 2 }}>
-      {items.map((child, i) => {
-        const first = i === 0;
-        const last = i === items.length - 1;
-        return (
-          <div
-            key={i}
-            className="overflow-hidden"
-            style={{
-              background: T.surfaceContainer,
-              borderRadius: groupShape(false, first, last),
-            }}
-          >
-            {child}
-          </div>
-        );
-      })}
-    </div>
+    </SettingFold>
   );
-}
-
-function SettingRow({ icon, title, sub, right, onClick, danger, T }) {
-  const desktop = useContext(Desktop);
-  const Tag = onClick ? "button" : "div";
-  return (
-    <Tag
-      onClick={onClick}
-      className={`${onClick ? "m3-btn" : ""} w-full flex items-center text-left`}
-      style={{ minHeight: desktop ? 50 : 72, gap: desktop ? 12 : 16, padding: desktop ? "7px 20px" : "8px 16px", color: danger ? T.danger : T.onSurface }}
-    >
-      <span className="setting-icon shrink-0 flex items-center justify-center" style={{ width: desktop ? 28 : 40, height: desktop ? 28 : 40, borderRadius: desktop ? SHAPE.mac : 20, background: "rgba(255,255,255,0.08)", color: T.primary }}>
-        {icon}
-      </span>
-      <span className="flex flex-col flex-1 min-w-0">
-        <span style={{ fontSize: desktop ? 13 : 16, lineHeight: desktop ? "18px" : "22px", fontWeight: desktop ? 500 : 400 }}>{title}</span>
-        {sub && <span className={desktop ? "truncate" : undefined} title={desktop && typeof sub === "string" ? sub : undefined} style={{ fontSize: desktop ? 12 : 13, lineHeight: desktop ? "16px" : "18px", color: T.onSurfaceVariant }}>{sub}</span>}
-      </span>
-      {right}
-    </Tag>
-  );
-}
-
-// Section de Paramètres ; sur grand écran, la recherche masque celles qui ne correspondent pas
-function SettingsSection({ title, words = "", query, children, T, place }) {
-  const q = searchForms(query || "").plain;
-  if (q && !q.split(" ").every((w) => searchForms(`${title} ${words}`).plain.includes(w))) return null;
-  return (
-    <section className="min-w-0" style={place}>
-      <SectionLabel T={T}>{title}</SectionLabel>
-      <SettingsGroup T={T}>{children}</SettingsGroup>
-    </section>
-  );
-}
-
-function SectionLabel({ children, T }) {
-  const desktop = useContext(Desktop);
-  return <div style={{ fontSize: desktop ? 17 : 19, lineHeight: "24px", fontWeight: 700, letterSpacing: "-0.3px", color: T.onSurface, margin: desktop ? "26px 0 10px" : "28px 4px 10px" }}>{children}</div>;
 }
 
 // La jaquette à montrer pour un jeu : celle de sa boîte pour la DS et la 3DS
@@ -1381,7 +1326,7 @@ function RowGroup({ T, children }) {
   const desktop = useContext(Desktop);
   const rows = Children.toArray(children).filter(Boolean);
   return (
-    <div className="flex flex-col overflow-hidden" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: T.surfaceContainerHighest }}>
+    <div className="flex flex-col overflow-hidden" style={{ borderRadius: desktop ? 18 : SHAPE.card, background: T.surfaceContainerHighest }}>
       {rows.map((row, i) => (
         <div key={row.key || i} style={{ borderTop: i ? `1px solid ${glass(T.outlineVariant, desktop ? 0.7 : 0.55)}` : "none" }}>{row}</div>
       ))}
@@ -2477,7 +2422,7 @@ function ArtLayer({ cover, T, quiet }) {
       <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${color}, ${mid} ${tall}px, ${T.surface} 1440px)` }} />
       <div className="art-away" style={{ position: "absolute", left: 0, right: 0, top: 0, height: tall, overflow: "hidden" }}>
         {art ? (
-          <div key={art.url} style={{ position: "absolute", inset: 0, animation: "homeIn 220ms ease" }}>
+          <div key={art.url} style={{ position: "absolute", inset: "0 0 3px", overflow: "hidden", animation: "homeIn 220ms ease" }}>
             <div className="art-drift" style={{ position: "absolute", inset: 0, backgroundImage: `url("${art.url}")`, backgroundSize: "cover", backgroundPosition: aim(art, w, h, desktop ? 0.7 : 0.5) }} />
           </div>
         ) : (
@@ -2917,9 +2862,9 @@ function CollectionView({ hero, heroOthers, onHero, all, onAll, onOpenStatus, it
 // Palette de 21 couleurs, trois rangées de sept : la même pour l'app et pour les supports
 function ColorGrid({ T, label, colors, value, onPick }) {
   const desktop = useContext(Desktop);
-  const dot = desktop ? 28 : 40;
+  const dot = desktop ? 32 : 40;
   return (
-    <div role="radiogroup" aria-label={label} className="grid" style={{ gridTemplateColumns: `repeat(7, ${desktop ? `${dot}px` : "1fr"})`, gap: 8, justifyItems: "center", justifyContent: desktop ? "start" : undefined }}>
+    <div role="radiogroup" aria-label={label} className="grid" style={{ gridTemplateColumns: `repeat(7, ${desktop ? `${dot}px` : "1fr"})`, gap: 8, justifyItems: "center", justifyContent: desktop ? "space-between" : undefined }}>
       {colors.map(([key, color, name]) => {
         const picked = key === value;
         return (
@@ -2971,7 +2916,7 @@ function AccentSheet({ T, value, wallpaper, dynamic, onWallpaper, onPick, onClos
             <Switch on={dynamic} T={T} />
           </button>
         )}
-        <div className="flex flex-col" style={{ ...card, gap: 12, padding: desktop ? "12px 12px 14px" : "14px 16px 18px", borderRadius: groupShape(desktop, !wallpaper, true) }}>
+        <div className="flex flex-col" style={{ ...card, gap: 12, padding: desktop ? "14px 16px 16px" : "14px 16px 18px", borderRadius: groupShape(desktop, !wallpaper, true) }}>
           <div className="flex items-center" style={{ gap: 10, minHeight: 24 }}>
             <Tag T={T} look={{ bg: T.primary, fg: T.onPrimary }} aria-live="polite">{dynamic ? "Fond d'écran" : now.label}</Tag>
             <span className="flex-1 text-right" style={{ fontSize: desktop ? 12 : 13, color: T.onSurfaceVariant }}>Les licences gardent la leur</span>
@@ -3029,7 +2974,7 @@ function SupportsSheet({ T, start, onMenu, collection, franchises, onSave, onClo
   }, [open]);
   return (
     <div className="flex flex-col px-6 pt-2" style={{ gap: desktop ? 12 : 14 }}>
-      <SheetTitle style={{ marginBottom: 0 }}>Supports et couleurs</SheetTitle>
+      <SheetTitle style={{ marginBottom: 0 }}>Consoles</SheetTitle>
       <div className="field flex items-center gap-1 min-w-0" style={{ ...FIELD(desktop), padding: desktop ? "0 4px 0 10px" : "0 8px 0 20px", background: T.surfaceContainerHighest }}>
         <input
           value={name}
@@ -3879,7 +3824,7 @@ function CollectionSheet({ initial, items, consoles, T, onSave, onImport, onClos
 }
 
 // Grand titre qui défile, puis barre de recherche qui reste en haut
-function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, addIcon, children }) {
+function ScreenHeader({ hero, onBack, backLabel = "Toutes les licences", T, title, sub, scrolled, query, setQuery, placeholder, searchLabel, onEnter, actions, wide, onAdd, addLabel, children }) {
   const desktop = useContext(Desktop);
   const narrow = useContext(Rail);
   const finder = useRef(null);
@@ -3908,7 +3853,7 @@ function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, 
         <h1 data-flip="move" className={`m-0 ${onBack ? "min-w-0 truncate" : "shrink-0"}`} style={{ fontSize: 25, fontWeight: 700, letterSpacing: "-0.5px" }}>{title}</h1>
         {sub && <span data-flip="move" className="truncate" style={{ fontSize: 13, color: T.onSurfaceVariant, marginLeft: 4, fontVariantNumeric: "tabular-nums" }}>{sub}</span>}
         <span className="flex-1" />
-        <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: SHAPE.mac, background: T.surfaceContainerHigh }}>
+        {setQuery && <div className="flex items-center min-w-0" style={{ width: 260, height: 34, gap: 8, padding: "0 6px 0 10px", borderRadius: SHAPE.mac, background: T.surfaceContainerHigh }}>
           <Search size={18} color={T.onSurfaceVariant} className="shrink-0" />
           <input
             data-fixed-field
@@ -3927,12 +3872,12 @@ function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, 
           ) : (
             <span style={{ fontSize: 12, color: T.outline }}>{MAC ? "⌘F" : "Ctrl F"}</span>
           )}
-        </div>
+        </div>}
         {actions}
-        <button onClick={onAdd} className="m3-btn flex items-center shrink-0" style={{ height: 34, gap: 6, padding: "0 14px 0 10px", borderRadius: SHAPE.mac, background: T.primary, color: T.onPrimary, fontSize: 14, fontWeight: 500 }}>
-          {addIcon || <Plus size={18} />}
+        {onAdd && <button onClick={onAdd} className="m3-btn flex items-center shrink-0" style={{ height: 34, gap: 6, padding: "0 14px 0 10px", borderRadius: SHAPE.mac, background: T.primary, color: T.onPrimary, fontSize: 14, fontWeight: 500 }}>
+          <Plus size={18} />
           {addLabel}
-        </button>
+        </button>}
       </div>
       {rail && children && <div style={{ marginLeft: 8 }}>{children}</div>}
       </header>
@@ -3942,7 +3887,7 @@ function ScreenHeader({ hero, onBack, T, title, sub, scrolled, query, setQuery, 
     return (
       <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
         <div className="mx-auto w-full max-w-5xl flex items-center" style={{ height: 64, padding: "0 4px" }}>
-          <IconBtn onClick={onBack} label="Toutes les licences" T={T}>
+          <IconBtn onClick={onBack} label={backLabel} T={T}>
             <ArrowLeft size={24} />
           </IconBtn>
           <span className="flex flex-col flex-1 min-w-0" style={{ padding: "0 4px" }}>
@@ -4067,7 +4012,7 @@ function ButtonGroup({ options, value, onPick, T, movable, onOrder, onMenu, star
 
 // Barre latérale des grands écrans, posée sur l'image de la page. Repliée ou non, chaque icône garde sa place : seuls les noms s'effacent
 // playing : le jeu en cours, toujours sous la main
-function Sidebar({ all: overview, onAll, onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle, playing }) {
+function Sidebar({ all: overview, onAll, onOrder, onConsoleMenu, T, view, filter, status, statusCounts, onStatus, onPick, groups, total, stats, missingCount, onCollection, onProgress, onJournal, finished, onMissing, onSettings, sync, rail, onToggle, playing, prefs }) {
   const drag = useReorder({ buzz, lift: (key) => (filter.includes(key) && view === "collection" ? {} : { background: T.surfaceContainerHighest }), onDrop: (key, to, keys) => onOrder(key, moveKey(keys, key, to)) });
   const [consolesOpen, foldConsoles] = useFold("consoles");
   const move = (...props) => props.map((p) => `${p} ${FOLD_MS}ms ${EASE}`).join(", ");
@@ -4179,7 +4124,7 @@ function Sidebar({ all: overview, onAll, onOrder, onConsoleMenu, T, view, filter
         </button>
       )}
       <div className="shrink-0" style={{ position: "relative", marginTop: 4 }}>
-        {page("s", Settings, "Paramètres", null, view === "settings", onSettings)}
+        {page("s", Settings, "Paramètres", null, prefs, onSettings)}
         {sync && <span title={sync} role="status" aria-label={sync} style={{ position: "absolute", right: 14, top: 16, width: 8, height: 8, borderRadius: 4, pointerEvents: "none", background: sync === "Synchronisé" ? T.success : PLAYING, ...fade }} />}
       </div>
     </aside>
@@ -4321,7 +4266,6 @@ export default function App() {
   const [showSort, setShowSort] = useState(false);
   const [sortSnooze, setSortSnooze] = useState(false);
   const [showAccent, setShowAccent] = useState(false);
-  const [openSetting, setOpenSetting] = useState(null);
   const [navDir, setNavDir] = useState("none");
   const [celebrateId, setCelebrateId] = useState(null);
 
@@ -5152,10 +5096,10 @@ export default function App() {
     if (journalFilters) return setJournalFilters(null), true;
     if (wall) return setWall(null), true;
     if (leftDone) return keepDone(), true;
+    if (prefs) return closeSettings(), true;
     if (shutCase()) return true;
     if (journalSel) return setJournalSel(null), true;
     if (view === "settings") {
-      if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
     }
     if (view === "collection") {
@@ -5187,7 +5131,14 @@ export default function App() {
     if (view === "home") window.scrollTo(0, selectedFid ? 0 : homeScroll.current);
   }, [selectedFid]);
 
+  // Sur Mac, une fenêtre ; sur téléphone, une page
+  const [prefs, setPrefs] = useState(false);
+  useEffect(() => {
+    if (desktop && view === "settings") setView(tab), setPrefs(true);
+    else if (!desktop && prefs) setPrefs(false);
+  }, [desktop]);
   function openSettings() {
+    if (desktop) return setPrefs(true);
     if (view === "settings") return;
     scrollPos.current[view] = window.scrollY;
     setNavDir("forward");
@@ -5195,11 +5146,13 @@ export default function App() {
   }
 
   function closeSettings() {
+    if (desktop) return setPrefs(false);
     setNavDir("back");
     setView(tab);
   }
 
   function openTab(key) {
+    setPrefs(false);
     if (key === view) {
       if (key === "home" && page) return closeLicence();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -5218,7 +5171,6 @@ export default function App() {
 
   // --- Clic droit ---
   const [menu, setMenu] = useState(null);
-  const [settingsQuery, setSettingsQuery] = useState("");
   const [dropping, setDropping] = useState(false);
   function openMenu(e, items) {
     e.preventDefault();
@@ -5304,7 +5256,7 @@ export default function App() {
           offerUndo(() => saveSupports(before), `« ${family} » masqué du menu`);
         },
       },
-      { label: "Supports et couleurs…", go: () => setShowSupports(mine[0].id) },
+      { label: "Consoles et couleurs…", go: () => setShowSupports(mine[0].id) },
     ]);
   }
   const tileMenuRef = useRef(null);
@@ -5421,13 +5373,13 @@ export default function App() {
       if (backRef.current && backRef.current()) e.preventDefault();
       return;
     }
-    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && view === "home" && page && !modal && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && view === "home" && page && !modal && !prefs && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const all = activeFranchises;
       const next = all[all.findIndex((f) => f.id === page.id) + (e.key === "ArrowRight" ? 1 : -1)];
       if (next) e.preventDefault(), setSelectedFid(next.id);
       return;
     }
-    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && heroItems.length > 1 && heroShown && !page && !modal && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && window.scrollY < 480) {
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && heroItems.length > 1 && heroShown && !page && !modal && !prefs && !menu && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && window.scrollY < 480) {
       const at = heroItems.findIndex((x) => x.id === heroShown.id) + (e.key === "ArrowRight" ? 1 : -1);
       e.preventDefault();
       setHeroId(heroItems[(at + heroItems.length) % heroItems.length].id);
@@ -5451,7 +5403,7 @@ export default function App() {
       z: doUndo,
       s: handleExport,
     }[k];
-    if (!run || modal) return;
+    if (!run || modal || (prefs && !"123s".includes(k))) return;
     e.preventDefault();
     run();
   };
@@ -6202,28 +6154,71 @@ export default function App() {
   const playingGame = playingNow.find((g) => nowName && keyOf(g.name) === keyOf(nowName)) || playingNow[0];
   const playingCard = playingGame ? { name: playingGame.name, cover: picOf(playingGame), go: () => editCollectionItem(playingGame) } : null;
 
-  const aboutRow = (
-    <SettingRow
-      T={T}
-      icon={<Info size={20} />}
-      title="Rota"
-      sub={`Version 5.9 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
-    />
-  );
+  const syncNote = { padding: desktop ? "0 16px 8px 54px" : "0 18px 10px 56px", fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant };
+  const toggle = (icon, title, on, flip) => <SettingRow T={T} icon={icon} title={title} right={<Switch on={on} T={T} />} role="switch" aria-checked={on} onClick={flip} />;
+  const settings = (
+    <div className="flex flex-col" style={{ gap: 12 }}>
+      <SettingsGroup>
+        <SettingRow
+          T={T}
+          icon={<Palette size={22} />}
+          title="Couleur de l'app"
+          right={
+            <>
+              {dynamic ? "Fond d'écran" : accentOf(accentKey).label}
+              <ConsoleDot color={T.primary} size={20} />
+            </>
+          }
+          onClick={() => setShowAccent(true)}
+        />
+        <SettingRow T={T} icon={<Gamepad2 size={22} />} title="Consoles" right={<span className="flex" style={{ gap: 6 }}>{collectionGroups.filter(([name]) => name !== BUY).slice(0, 6).map(([name]) => <ConsoleDot key={name} color={filterColor(name).bg} size={11} />)}</span>} onClick={() => setShowSupports(true)} />
+        {toggle(<ImagePlus size={22} />, "Jeu en grand en haut des pages", nowBack, () => toggleSetting("rota-now-back", !nowBack, setNowBack))}
+        {toggle(<AlertCircle size={22} />, "Me prévenir au 4e jeu en cours", tooMany, () => toggleSetting("rota-too-many", !tooMany, setTooMany))}
+        {!desktop && toggle(<Vibrate size={22} />, "Vibrations", hapticsOn, () => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn))}
+      </SettingsGroup>
 
-  const platformsRow = (
-    <SettingRow
-      T={T}
-      icon={<Gamepad2 size={20} />}
-      title="Supports et couleurs"
-      sub={`${supports.length} ${supports.length > 1 ? "supports" : "support"} · couleurs, ordre et catégories`}
-      right={
-        <span style={{ color: T.onSurfaceVariant, display: "flex", marginRight: -6 }}>
-          <ChevronRight size={20} />
-        </span>
-      }
-      onClick={() => setShowSupports(true)}
-    />
+      <SettingsGroup>
+        <SettingFold T={T} icon={<RefreshCw size={22} className={syncStatus.busy ? "sync-spin" : undefined} />} title="Synchronisation" right={!syncToken ? "Désactivée" : syncStatus.error ? "En attente" : syncStatus.at ? `À jour, ${new Date(syncStatus.at).toLocaleString("fr-FR", daysSince(syncStatus.at) > 0 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" })}` : "En cours…"}>
+          {syncToken ? (
+            <>
+              {syncStatus.error && <div style={syncNote}>{SYNC_ERRORS[syncStatus.error]}</div>}
+              <SettingRow T={T} title="Actualiser maintenant" onClick={runSync} />
+              <SettingRow T={T} title="Déconnecter cet appareil" onClick={disconnectSync} />
+            </>
+          ) : (
+            <>
+              <div style={syncNote}>Les mêmes jeux sur ton téléphone et ton {MAC ? "Mac" : "ordinateur"}, avec ton compte GitHub.</div>
+              <SettingRow T={T} title="1. Créer une clé sur GitHub" right={<ExternalLink size={18} />} onClick={() => openLink(TOKEN_URL)} />
+              <label className="w-full flex items-center" style={SETTING(desktop)}>
+                <span className="shrink-0" style={{ width: 24 }} />
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={syncInput}
+                  onChange={(e) => setSyncInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && connectSync()}
+                  placeholder="2. Colle la clé ici"
+                  aria-label="Clé GitHub"
+                  className="flex-1 min-w-0 bg-transparent outline-none"
+                  style={{ color: T.onSurface, fontSize: desktop ? 14 : 16, fontWeight: 600 }}
+                />
+                <button onClick={connectSync} disabled={!syncInput.trim()} className="m3-btn press shrink-0" style={{ ...BUTTON(desktop), borderRadius: 20, padding: "0 14px", background: syncInput.trim() ? T.primary : "rgba(255,255,255,0.1)", color: syncInput.trim() ? T.onPrimary : T.onSurfaceVariant }}>
+                  Activer
+                </button>
+              </label>
+            </>
+          )}
+        </SettingFold>
+        <SettingRow T={T} icon={<Download size={22} />} title="Sauvegarder" right={lastBackup ? sinceLabel(lastBackup).replace(/^./, (c) => c.toUpperCase()) : "Jamais fait"} onClick={handleExport} />
+        <SettingRow T={T} icon={<Upload size={22} />} title="Importer une sauvegarde" onClick={() => fileInputRef.current && fileInputRef.current.click()} />
+      </SettingsGroup>
+
+      <SettingsGroup>
+        <HelpRow T={T} />
+        <SettingRow T={T} danger icon={<Eraser size={22} />} title="Effacer toutes les licences" onClick={() => setConfirmDelete({ type: "all", label: "" })} />
+      </SettingsGroup>
+      <span className="text-center" style={{ fontSize: 12, lineHeight: "16px", color: T.onSurfaceVariant }}>Rota 6.0</span>
+    </div>
   );
 
   return (
@@ -6259,7 +6254,6 @@ export default function App() {
         .desk button, .desk [role="button"], .desk .row-main { cursor: default !important; }
         .desk .press:active, .desk .morph:active { transform: none; }
         .desk .m3-btn:active::after { opacity: 0.14; }
-        .desk .setting-icon svg { width: 18px; height: 18px; }
         .desk .field:focus-within, .desk textarea:focus { box-shadow: 0 0 0 3px ${glass(T.primary, 0.45)}; }
         .name-field:focus { background: rgba(0,0,0,0.35) !important; box-shadow: 0 0 0 2px ${glass(T.primary, 0.7)}; }
         .desk .name-field:hover { background: rgba(255,255,255,0.1); }
@@ -6271,6 +6265,7 @@ export default function App() {
         .morph:active { transform: scale(0.97); }
         .spine-box { transition: transform 220ms ${EASE}, background-color 200ms ease; }
         .desk .spine-box:hover { transform: translateY(-10px); }
+        body:has([data-overlay]) .art-drift { animation-play-state: paused; }
         .veil { position: absolute; inset: 0; background: #17171A; opacity: 0; pointer-events: none; transition: opacity 200ms ${EASE}; }
         .veil-on { opacity: 0.64; }
         .done-name { opacity: 0.6; transition: opacity 200ms ${EASE}; }
@@ -6577,266 +6572,22 @@ export default function App() {
         </div>
       ) : (
         <div key="settings" style={{ animation: `viewIn 200ms ${EASE}` }}>
-          {desktop ? (
-            <ScreenHeader
-              T={T}
-              title="Paramètres"
-              sub={syncToken ? "Synchronisé" : null}
-              scrolled={scrolled}
-              query={settingsQuery}
-              setQuery={setSettingsQuery}
-              placeholder="Rechercher un réglage"
-              searchLabel="Rechercher un réglage"
-              onAdd={handleExport}
-              addLabel="Sauvegarder"
-              addIcon={<Download size={18} />}
-            />
-          ) : (
-            <>
-          <header className="sticky top-0 z-30" style={{ ...frosted(T, scrolled), paddingTop: "env(safe-area-inset-top)" }}>
-            <div className="mx-auto w-full max-w-md flex items-center gap-4 px-4" style={{ height: 72 }}>
-              <button
-                onClick={closeSettings}
-                aria-label="Retour"
-                className="m3-btn morph shrink-0 flex items-center justify-center"
-                style={{ width: 48, height: 48, borderRadius: 24, background: T.surfaceContainerHigh, color: T.onSurface }}
-              >
-                <ArrowLeft size={24} />
-              </button>
-              <span style={{ fontSize: 20, fontWeight: 600, opacity: scrolled ? 1 : 0, transition: "opacity 200ms ease" }} aria-hidden="true">Paramètres</span>
-            </div>
-          </header>
-          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 32, lineHeight: "38px", fontWeight: 700, letterSpacing: "-0.6px" }}>Paramètres</h1>
-            </>
-          )}
-
-          <main
-            className={desktop ? "w-full grid items-start" : "mx-auto w-full max-w-md px-4"}
-            style={desktop ? { boxSizing: "border-box", padding: "4px 24px 40px", gap: "0 24px", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" } : { paddingBottom: "calc(40px + env(safe-area-inset-bottom))" }}
-          >
-            {/* Mac : une grille. Bandeau, puis deux cartes de trois lignes côte à côte, puis les cartes larges */}
-            {/* Ta progression */}
-            {desktop ? (
-              !settingsQuery.trim() && (
-                <div className="flex items-center min-w-0" style={{ gridColumn: "1 / -1", gap: 20, marginTop: 8, padding: "14px 20px", background: T.surfaceContainer, color: T.onSurface, borderRadius: SHAPE.macCard }}>
-                  <img src={LOGO_DATA_URI} alt="" width={36} height={36} draggable={false} className="shrink-0" style={{ borderRadius: SHAPE.mac, display: "block" }} />
-                  <div className="shrink-0 flex flex-col" style={{ width: 150 }}>
-                    <span style={{ fontSize: 15, lineHeight: "20px", fontWeight: 650 }}>Ta progression</span>
-                    <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
-                  </div>
-                  <div className="flex-1 min-w-0 grid" style={{ gridTemplateColumns: `repeat(${3 + shownStats.length}, minmax(max-content, 1fr))`, gap: 12 }}>
-                    {[["Licences", franchises.length], ["Éléments", stats.totalGames], ["Terminés", `${stats.pct} %`], ...shownStats.map((c) => [c.label, `${c.done}/${c.total}`])].map(([label, value]) => (
-                      <div key={label} className="flex flex-col min-w-0">
-                        <span style={{ fontSize: 16, lineHeight: "20px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-                        <span className="truncate" style={{ fontSize: 12, lineHeight: "16px", opacity: 0.85 }}>{label}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            ) : (
-            <div className={"p-5 mt-1 flex flex-col gap-4"} style={{ background: T.surfaceContainer, color: T.onSurface, borderRadius: SHAPE.card }}>
-              <div className="flex items-center gap-3">
-                <img src={LOGO_DATA_URI} alt="" width={40} height={40} draggable={false} style={{ borderRadius: 12, display: "block" }} />
-                <div className="flex flex-col min-w-0">
-                  <span style={{ fontSize: 20, fontWeight: 650 }}>Ta progression</span>
-                  <span style={{ fontSize: 13, opacity: 0.85 }}>{lastBackup ? `Sauvegardée ${sinceLabel(lastBackup)}` : "Jamais sauvegardée"}</span>
-                </div>
-              </div>
-              <div className="grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-                {[
-                  ["Licences", franchises.length],
-                  ["Éléments", stats.totalGames],
-                  ["Terminés", `${stats.pct} %`],
-                ].map(([label, value]) => (
-                  <div key={label} className="flex flex-col min-w-0" style={{ background: "rgba(255,255,255,0.07)", padding: "10px 12px", borderRadius: SHAPE.row }}>
-                    <span style={{ fontSize: 22, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-                    <span style={{ fontSize: 12, opacity: 0.85 }}>{label}</span>
-                  </div>
-                ))}
-              </div>
-              {shownStats.length > 0 && (
-              <div className="flex flex-wrap" style={{ columnGap: 16, rowGap: 4, fontSize: 13 }}>
-                {shownStats.map((c) => {
-                  const Icon = c.Icon;
-                  return (
-                    <span key={c.key} className="flex items-center gap-1.5">
-                      <Icon size={15} />
-                      {c.done}/{c.total} {c.label}
-                    </span>
-                  );
-                })}
-              </div>
-              )}
-            </div>
-            )}
-
-            <SettingsSection T={T} title="Général" place={desktop ? { order: 1 } : undefined} words={`apparence couleur fond d'écran supports couleurs plateformes consoles ${desktop ? "version rota" : "vibrations"}`} query={settingsQuery}>
-              <SettingRow
-                T={T}
-                icon={<Palette size={20} />}
-                title="Couleur de l'app"
-                sub={dynamic ? "Suit ton fond d'écran" : accentOf(accentKey).label}
-                right={
-                  <span className="flex items-center" style={{ gap: desktop ? 6 : 8, color: T.onSurfaceVariant, marginRight: -6 }}>
-                    <ConsoleDot color={T.primary} size={desktop ? 18 : 24} />
-                    <ChevronRight size={20} />
-                  </span>
-                }
-                onClick={() => setShowAccent(true)}
-              />
-              {platformsRow}
-              {desktop && aboutRow}
-              {!desktop && (
-                <SettingRow
-                  T={T}
-                  icon={<Vibrate size={20} />}
-                  title="Vibrations"
-                  sub="Au toucher, au glisser et à 100 %"
-                  right={<Switch on={hapticsOn} T={T} />}
-                  onClick={() => toggleSetting("rota-haptics", !hapticsOn, setHapticsOn)}
-                />
-              )}
-            </SettingsSection>
-
-            <SettingsSection T={T} title="En jouant" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="fond jaquette jeu en cours trop de jeux prévenir quatre" query={settingsQuery}>
-              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Jeu en grand" sub="En haut de Collection, Progression et Journal" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
-              <SettingRow T={T} icon={<Gamepad2 size={20} />} title="Trop de jeux en cours" sub="Un message à partir du quatrième" right={<Switch on={tooMany} T={T} />} onClick={() => toggleSetting("rota-too-many", !tooMany, setTooMany)} />
-            </SettingsSection>
-
-            <SettingsSection T={T} title="Synchronisation" place={desktop ? { order: 4, gridColumn: "1 / -1" } : undefined} words="synchro github clé appareil téléphone mac" query={settingsQuery}>
-              {syncToken ? (
-                <SettingRow
-                  T={T}
-                  icon={<RefreshCw size={20} className={syncStatus.busy ? "sync-spin" : undefined} />}
-                  title={syncStatus.error ? "Synchronisation en attente" : "Synchronisation active"}
-                  sub={
-                    syncStatus.error
-                      ? SYNC_ERRORS[syncStatus.error]
-                      : syncStatus.at
-                      ? `À jour ${new Date(syncStatus.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${desktop ? "cliquer" : "toucher"} pour actualiser`
-                      : "Première synchronisation…"
-                  }
-                  onClick={runSync}
-                />
-              ) : (
-                <div className="flex flex-col gap-3" style={{ padding: desktop ? "14px 20px" : 16 }}>
-                  <span style={{ fontSize: desktop ? 13 : 14, lineHeight: desktop ? "18px" : "20px", color: T.onSurfaceVariant }}>
-                    Garde les mêmes données sur ton téléphone et ton {MAC ? "Mac" : "ordinateur"}, avec ton compte GitHub. À faire une fois sur chaque appareil.
-                  </span>
-                  <button
-                    onClick={() => openLink(TOKEN_URL)}
-                    className={`m3-btn press flex items-center justify-center gap-2 ${desktop ? "self-start px-3.5" : ""}`}
-                    style={{ ...WIDE(desktop), background: "rgba(255,255,255,0.12)", color: T.onSurface }}
-                  >
-                    <ExternalLink size={18} />
-                    1. Créer une clé sur GitHub
-                  </button>
-                  <div className="field flex items-center gap-2 min-w-0" style={{ ...FIELD(desktop), padding: desktop ? "0 4px 0 10px" : "0 8px 0 20px", background: T.surfaceContainerHighest }}>
-                    <KeyRound size={18} color={T.onSurfaceVariant} className="shrink-0" />
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={syncInput}
-                      onChange={(e) => setSyncInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && connectSync()}
-                      placeholder="2. Colle la clé ici"
-                      aria-label="Clé GitHub"
-                      className="flex-1 min-w-0 bg-transparent outline-none"
-                      style={{ color: T.onSurface, fontSize: desktop ? 13 : 15 }}
-                    />
-                    <button
-                      onClick={connectSync}
-                      disabled={!syncInput.trim()}
-                      className="m3-btn press shrink-0 px-4"
-                      style={{ ...IN_FIELD(desktop), fontSize: desktop ? 13 : 14, fontWeight: desktop ? 500 : 600, background: T.primary, color: T.onPrimary, opacity: syncInput.trim() ? 1 : 0.4 }}
-                    >
-                      Activer
-                    </button>
-                  </div>
-                </div>
-              )}
-              {syncToken && (
-                <SettingRow
-                  T={T}
-                  icon={<Unplug size={20} />}
-                  title="Déconnecter cet appareil"
-                  sub="Tes données restent ici, elles ne sont juste plus synchronisées"
-                  onClick={disconnectSync}
-                />
-              )}
-            </SettingsSection>
-
-            <SettingsSection T={T} title="Données" place={desktop ? { order: 2 } : undefined} words="exporter importer sauvegarde rappel effacer supprimer" query={settingsQuery}>
-              <SettingRow
-                T={T}
-                icon={<Download size={20} />}
-                title="Exporter mes données"
-                sub={`Dernière sauvegarde : ${sinceLabel(lastBackup)}`}
-                onClick={handleExport}
-              />
-              <SettingRow
-                T={T}
-                icon={<Upload size={20} />}
-                title="Importer une sauvegarde"
-                sub={desktop ? "Ou dépose le fichier dans la fenêtre. N'écrase rien" : "Ajoute ce qui manque, n'écrase rien"}
-                onClick={() => fileInputRef.current && fileInputRef.current.click()}
-              />
-              <SettingRow
-                T={T}
-                danger
-                icon={<Eraser size={20} />}
-                title="Tout effacer"
-                sub="Supprime toutes les licences de l'app"
-                onClick={() => setConfirmDelete({ type: "all", label: "" })}
-              />
-            </SettingsSection>
-
-            <SettingsSection T={T} title={desktop ? "Raccourcis" : "Aide"} place={desktop ? { order: 5, gridColumn: "1 / -1" } : undefined} words="aide raccourcis clavier gestes souris version rota" query={settingsQuery}>
-              {desktop ? (
-                <div className="grid" style={{ padding: "14px 20px", gap: "8px 24px", gridTemplateColumns: "repeat(auto-fill, minmax(max(270px, 30%), 1fr))" }}>
-                  {DESKTOP_HELP.map(([keys, label]) => (
-                    <span key={keys} className="flex items-center min-w-0" style={{ gap: 12, height: 22, fontSize: 12, lineHeight: "16px" }}>
-                      <kbd className="shrink-0 text-center" style={{ width: 66, boxSizing: "border-box", padding: "3px 0", borderRadius: 6, fontFamily: FONT, fontSize: 12, fontWeight: 600, background: T.surfaceContainerHighest, color: T.onSurface }}>{keys}</kbd>
-                      <span className="truncate" title={label} style={{ color: T.onSurfaceVariant }}>{label}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-              <div>
-                <SettingRow
-                  T={T}
-                  icon={<Hand size={20} />}
-                  title="Gestes"
-                  sub="Coche, appui long, retour"
-                  right={
-                    <span style={{ color: T.onSurfaceVariant, transform: openSetting === "gestures" ? "rotate(90deg)" : "none", transition: `transform 240ms ${EASE}`, display: "flex", marginRight: -6 }}>
-                      <ChevronRight size={20} />
-                    </span>
-                  }
-                  onClick={() => setOpenSetting((o) => (o === "gestures" ? null : "gestures"))}
-                />
-                <Collapse open={openSetting === "gestures"} ms={240}>
-                  <div className="flex flex-col gap-2" style={{ padding: "0 16px 16px 72px", fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>
-                    {[
-                      ["Toucher la coche", "à faire, en cours, puis terminé"],
-                      ["Toucher un jeu", "sa fiche : statut, console, jaquette"],
-                      ["Toucher une console", "ne voir que ses jeux ; « Tous » les remet ensemble"],
-                      ["Appui long puis glisser", "ranger les jeux, licences, listes et consoles"],
-                      ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
-                    ].map(([a, b]) => (
-                      <span key={a}>
-                        <b style={{ color: T.onSurface, fontWeight: 600 }}>{a}</b> : {b}
-                      </span>
-                    ))}
-                  </div>
-                </Collapse>
-              </div>
-              )}
-              {!desktop && aboutRow}
-            </SettingsSection>
-          </main>
+          <ScreenHeader T={T} onBack={closeSettings} backLabel="Retour" title="Paramètres" scrolled={scrolled} />
+          <main className="mx-auto w-full max-w-md px-4" style={{ paddingTop: 8, paddingBottom: "calc(32px + env(safe-area-inset-bottom))" }}>{settings}</main>
         </div>
+      )}
+
+      {/* Sur Mac, une fenêtre posée sur la page où on est */}
+      {desktop && (
+        <Overlay open={prefs} onClose={closeSettings} T={T} kind="sheet" blur behind={showAccent || !!showSupports}>
+          <div className="flex flex-col" role="dialog" aria-label="Paramètres" style={{ gap: 12, padding: "8px 20px 0" }}>
+            <div className="flex items-center" style={{ padding: "0 2px 0 6px" }}>
+              <h2 className="m-0 flex-1 flex"><SheetTitle style={{ marginBottom: 0 }}>Paramètres</SheetTitle></h2>
+              <button onClick={closeSettings} aria-label="Fermer" title="Fermer (Échap)" className="m3-btn flex items-center justify-center" style={{ width: 32, height: 32, borderRadius: 16, background: "rgba(255,255,255,0.1)", color: T.onSurface }}><X size={18} /></button>
+            </div>
+            {settings}
+          </div>
+        </Overlay>
       )}
 
       {/* Sur Android, un .json téléchargé est souvent mal reconnu et resterait grisé : pas de filtre */}
@@ -6864,6 +6615,7 @@ export default function App() {
           }}
           onPick={openPicker}
           playing={playingCard}
+          prefs={prefs}
           groups={collectionGroups}
           onConsoleMenu={menuConsole}
           onOrder={orderConsoles}
@@ -7245,7 +6997,7 @@ export default function App() {
             left: desktop ? sideW + 16 : 16,
             right: 16,
             bottom: `calc(${desktop || view === "settings" ? 16 : NAV_H + 28}px + env(safe-area-inset-bottom))`,
-            zIndex: 85,
+            zIndex: prefs ? 96 : 85,
             display: "flex",
             justifyContent: desktop ? "flex-end" : "center",
             pointerEvents: "none",
