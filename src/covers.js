@@ -703,15 +703,27 @@ async function nextArt() {
 }
 const wantedArt = new Set();
 const noArt = new Set();
-export function loadArt(cover) {
+export function loadArt(cover, later) {
   const ref = isBox(cover) ? null : cover;
-  if (!ref || !ref.startsWith("wiki:") || arts.has(ref) || wantedArt.has(ref)) return;
+  if (!ref || !ref.startsWith("wiki:") || arts.has(ref)) return;
+  if (wantedArt.has(ref)) {
+    // Déjà dans la file pour plus tard : elle passe devant
+    const at = later ? -1 : artQueue.indexOf(ref);
+    if (at > 0) artQueue.unshift(...artQueue.splice(at, 1));
+    return;
+  }
   const info = artInfo[ref];
   if (typeof info === "number" && today() - info < 30) return void noArt.add(ref);
   noArt.delete(ref);
   wantedArt.add(ref);
-  artQueue.unshift(ref); // le dernier demandé est celui qu'on regarde
+  if (later) artQueue.push(ref);
+  else artQueue.unshift(ref); // le dernier demandé est celui qu'on regarde
   nextArt();
+}
+// Les voisins d'une grande image, sans presser (et pas du tout en mode économie de données)
+export function loadArtLater(covers) {
+  if (navigator.connection && navigator.connection.saveData) return;
+  covers.forEach((c) => loadArt(c, true));
 }
 // L'image, undefined pendant qu'on la cherche, null s'il n'y en a pas
 export function useArt(cover) {

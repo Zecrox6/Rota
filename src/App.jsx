@@ -45,7 +45,6 @@ import {
   DragHandle,
   ProgressPie,
   Trophy,
-  SwapVert,
   Shelf,
   PhotoWall,
   Eye,
@@ -62,7 +61,7 @@ import { useReorder } from "./reorder.js";
 import { editGame, mapOf, setStatuses, settle, statusOfName } from "./mirror.js";
 import { CaseStage, shutCase } from "./case3d.jsx";
 import { FinishFly, TrophyToast, SHELF_LOOKS, drawWall, shelfLook } from "./extras.jsx";
-import { addCovers, boxCover, coverBroken, coverFailed, coverFromFile, findConsoles, findCover, isSharp, loadArt, loadCovers, searchCovers, setSearching, useArt, useCover, useCoverProgress, useTint } from "./covers.js";
+import { addCovers, boxCover, coverBroken, coverFailed, coverFromFile, findConsoles, findCover, isSharp, loadArt, loadArtLater, loadCovers, searchCovers, setSearching, useArt, useCover, useCoverProgress, useTint } from "./covers.js";
 
 const LOGO_DATA_URI = "data:image/png;base64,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";
 
@@ -89,7 +88,7 @@ function useDesktopLayout() {
 }
 const SIDEBAR_W = 232;
 const RAIL_W = 64; // barre repliée : icônes seules
-const FOLD_MS = 280;
+const FOLD_MS = 200;
 const CMD = MAC ? "⌘" : "Ctrl ";
 const DESKTOP_HELP = [
   [`${CMD}F`, "Rechercher"],
@@ -206,7 +205,7 @@ const CATEGORIES = [
   { key: "visionnage", label: "Visionnage", Icon: Clapperboard },
 ];
 const ADD_PLACEHOLDER = { jeux: "Ajouter un jeu", lecture: "Ajouter une lecture", visionnage: "Ajouter un visionnage" };
-const SORT_LABELS = { manual: "Ordre perso", alpha: "A-Z", completion: "Progression" };
+const SORT_LABELS = { manual: "Mon ordre", alpha: "De A à Z", completion: "Avancement" };
 
 function normalizeCategory(cat) {
   if (cat === "spinoff") return "jeux";
@@ -648,7 +647,7 @@ function Overlay({ open, onClose, T, kind = "dialog", page: isPage, children }) 
           paddingBottom: page ? 0 : sheet ? "calc(16px + env(safe-area-inset-bottom))" : kind === "sheet" ? 20 : 0,
           transform: shown ? "none" : sheet ? "translate3d(0,100%,0)" : desktop ? "scale(0.97)" : "scale(0.92)",
           opacity: sheet || shown ? 1 : 0,
-          transition: desktop ? `transform 160ms ${EASE}, opacity 140ms ${EASE}` : `transform ${sheet ? 360 : 300}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
+          transition: desktop ? `transform 160ms ${EASE}, opacity 140ms ${EASE}` : `transform ${sheet ? 260 : 200}ms ${sheet || !shown ? EASE : SPRING}, opacity 200ms ${EASE}`,
         }}
       >
         {sheet && !page && <div style={{ width: 32, height: 4, borderRadius: 2, background: T.outlineVariant, margin: "16px auto 4px" }} />}
@@ -927,7 +926,7 @@ function Switch({ on, T }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          transition: `all 320ms ${SPRING}`,
+          transition: `all 220ms ${SPRING}`,
         }}
       >
         {on && <Check size={16} />}
@@ -1006,7 +1005,7 @@ function SettingsSection({ title, words = "", query, children, T, place }) {
 
 function SectionLabel({ children, T }) {
   const desktop = useContext(Desktop);
-  return <div style={{ fontSize: desktop ? 13 : 14, fontWeight: 600, color: desktop ? T.onSurface : T.primary, margin: desktop ? "24px 0 8px" : "24px 16px 8px" }}>{children}</div>;
+  return <div style={{ fontSize: desktop ? 17 : 19, lineHeight: "24px", fontWeight: 700, letterSpacing: "-0.3px", color: T.onSurface, margin: desktop ? "26px 0 10px" : "28px 4px 10px" }}>{children}</div>;
 }
 
 // La jaquette à montrer pour un jeu : celle de sa boîte pour la DS et la 3DS
@@ -1102,7 +1101,7 @@ function DoneCheck({ g, status, onToggle, T, inset = 0 }) {
           color: status === "todo" ? "transparent" : status === "done" ? (inset ? "#17171A" : "#fff") : fg,
           border: status === "todo" ? `1.5px solid rgba(255,255,255,${inset ? 0.72 : 0.28})` : "none",
           boxShadow: "none",
-          transition: `background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}`,
+          transition: `background-color 200ms ease, color 200ms ease, transform 220ms ${SPRING}`,
         }}
       >
         <Icon size={status === "paused" ? 16 : 17} />
@@ -1244,7 +1243,7 @@ function GamePage({ T: base, name, setName, cover, setCover, shown, look, kicker
   const banner = (w, h, at, mask) => (
     <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: h, overflow: "hidden", maskImage: mask, WebkitMaskImage: mask }}>
       {wide ? (
-        <div key={wide.url} style={{ position: "absolute", inset: 0, animation: "homeIn 420ms ease" }}>
+        <div key={wide.url} style={{ position: "absolute", inset: 0, animation: "homeIn 220ms ease" }}>
           <div className="art-drift" style={{ position: "absolute", inset: 0, backgroundImage: `url("${wide.url}")`, backgroundSize: "cover", backgroundPosition: aim(wide, w, h, at) }} />
         </div>
       ) : (
@@ -1899,7 +1898,7 @@ const LicenceCard = memo(function LicenceCard({ f, coversKey, T, query, movable,
 });
 
 // Les licences ; se réorganisent en les faisant glisser
-function LicenceGrid({ list, cardProps, movable, onOrder, compact }) {
+function LicenceGrid({ list, cardProps, movable, onOrder, compact, scope, startY }) {
   const desktop = useContext(Desktop);
   const fits = useColumns(compact ? 250 : 400, 24);
   const columns = desktop ? fits : compact ? 2 : 1;
@@ -1918,9 +1917,10 @@ function LicenceGrid({ list, cardProps, movable, onOrder, compact }) {
     return () => watch.disconnect();
   }, []);
   const room = width ? Math.floor((width - gap * (columns - 1)) / columns) : 0;
+  const many = useGradual(list.length, `${scope} ${compact}`, (y) => columns * Math.ceil(y / (compact ? 190 : 270)), columns, startY);
   return (
     <div ref={drag.ref} className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: desktop ? `28px ${gap}px` : `${compact ? 20 : 26}px ${gap}px` }}>
-      {list.map((f) => (
+      {list.slice(0, many).map((f) => (
         <LicenceCard key={f.id} {...cardProps(f)} movable={movable} grab={grab} room={room} compact={compact} />
       ))}
     </div>
@@ -1947,7 +1947,7 @@ const GameTile = memo(function GameTile({ g, fid, n, cover, own, lc, T, query, c
           <span className="flex items-center justify-center" style={{ ...badge, position: "absolute", left: 8, top: 8, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 12, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{n}</span>
         </span>
         <span className="flex flex-col min-w-0 w-full" style={{ padding: g.link ? "0 26px 0 2px" : "0 2px" }}>
-          <span style={{ fontSize: 13, lineHeight: "18px", fontWeight: 500, color: done ? T.onSurfaceVariant : T.onSurface, overflowWrap: "anywhere" }}>
+          <span className={done ? "done-name" : undefined} style={{ fontSize: 13.5, lineHeight: "18px", fontWeight: 550, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
             {highlightMatch(g.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
           </span>
           {(desktop || !compact) && <Caption T={T} console={support[0]} title={have ? `Dans ta collection · ${support.join(" · ")}` : undefined}>{[label, own === "missing" && !done && "À acheter"].filter(Boolean).join(" · ")}</Caption>}
@@ -1997,7 +1997,6 @@ function LicencePage({ f, hero, coversKey, ownKey, T, query, compact, hideComple
   const lc = useMemo(() => licColor(f, T), [f.color, f.id, T]);
   const flat = flatten(f.games);
   const groups = CATEGORIES.map((c) => ({ ...c, all: flat.filter((g) => normalizeCategory(g.category) === c.key) })).filter((c) => c.all.length);
-  const heads = groups.length > 1 || (groups[0] && groups[0].key !== "jeux");
   return (
     <>
       {hero && (
@@ -2018,13 +2017,9 @@ function LicencePage({ f, hero, coversKey, ownKey, T, query, compact, hideComple
         const final = i === groups.length - 1;
         return (
           <section key={c.key} style={{ marginTop: desktop ? 26 : 22 }}>
-            {heads && (
-              <h2 data-flip="move" className="m-0 flex items-center" style={{ gap: 8, marginBottom: 12, fontSize: desktop ? 15 : 18, lineHeight: "24px", fontWeight: 650 }}>
-                <c.Icon size={20} color={T.primary} />
-                {c.label}
-                <span style={{ fontWeight: 400, fontSize: 14, color: T.onSurfaceVariant }}>{c.all.length}</span>
-              </h2>
-            )}
+            <div data-flip="move" style={{ marginBottom: 8 }}>
+              <RowHead T={T} mark={<c.Icon size={20} color={T.primary} />} label={c.label} count={c.all.length} />
+            </div>
             {hideCompleted && !items.length && <p className="m-0" style={{ fontSize: 14, color: T.onSurfaceVariant, marginBottom: 12 }}>Tout est terminé ici. Les jeux terminés sont masqués.</p>}
             <GameGrid
               f={f}
@@ -2283,7 +2278,7 @@ function useRow(onOrder, ...deps) {
 const STILL = { ends: [false, false] }; // rien à faire défiler
 const ConsoleBar = ({ name }) => <span className="shrink-0" style={{ width: 4, height: 18, marginRight: 3, borderRadius: 2, background: consoleColor(name).bg }} />;
 // Le titre d'une rangée. Sur Mac, deux flèches pour avancer sans pavé tactile
-function RowHead({ T, mark, label, count, onOpen, hint, row }) {
+function RowHead({ T, mark, label, count, onOpen, hint, row = STILL, action }) {
   const desktop = useContext(Desktop);
   const slide = (way) => row.ref.current.scrollBy({ left: way * row.ref.current.clientWidth * 0.8, behavior: "smooth" });
   return (
@@ -2300,6 +2295,7 @@ function RowHead({ T, mark, label, count, onOpen, hint, row }) {
           <ChevronRight size={20} style={{ transform: way < 0 ? "scaleX(-1)" : undefined }} />
         </button>
       ))}
+      {action}
     </div>
   );
 }
@@ -2472,23 +2468,25 @@ function ArtLayer({ cover, T, quiet }) {
   const art = useArt(cover);
   const h = desktop ? 640 : 580;
   const w = window.innerWidth - (desktop ? SIDEBAR : 0);
-  const fade = desktop ? "linear-gradient(#000 50%, transparent)" : "linear-gradient(#000 48%, transparent 97%)";
-  const color = tint ? `color-mix(in oklab, ${tint.bg} 38%, ${T.surface})` : T.surfaceContainer;
+  const color = tint ? `color-mix(in oklab, ${tint.bg} ${quiet ? 22 : 38}%, ${T.surface})` : quiet ? T.surface : T.surfaceContainer;
+  const mid = `color-mix(in oklab, ${color} 50%, ${T.surface})`; // la couleur de la page là où l'image s'arrête
+  const tall = quiet ? 420 : h;
   const blur = { position: "absolute", inset: -70, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%", filter: "blur(44px) saturate(1.35)", opacity: 0.7 };
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: T.surface, animation: "homeIn 520ms ease" }}>
-      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${color}, color-mix(in oklab, ${color} 50%, ${T.surface}) 42%, ${T.surface} 96%)`, opacity: quiet ? 0.6 : 1 }} />
-      <div className="art-away" style={{ position: "absolute", left: 0, right: 0, top: 0, height: quiet ? 420 : h, overflow: "hidden", maskImage: quiet ? "linear-gradient(rgba(0,0,0,0.5), transparent)" : fade, WebkitMaskImage: quiet ? "linear-gradient(rgba(0,0,0,0.5), transparent)" : fade }}>
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: T.surface, animation: "homeIn 220ms ease" }}>
+      <div style={{ position: "absolute", inset: 0, background: `linear-gradient(${color}, ${mid} ${tall}px, ${T.surface} 1440px)` }} />
+      <div className="art-away" style={{ position: "absolute", left: 0, right: 0, top: 0, height: tall, overflow: "hidden" }}>
         {art ? (
-          <div key={art.url} style={{ position: "absolute", inset: 0, animation: "homeIn 520ms ease" }}>
+          <div key={art.url} style={{ position: "absolute", inset: 0, animation: "homeIn 220ms ease" }}>
             <div className="art-drift" style={{ position: "absolute", inset: 0, backgroundImage: `url("${art.url}")`, backgroundSize: "cover", backgroundPosition: aim(art, w, h, desktop ? 0.7 : 0.5) }} />
           </div>
         ) : (
           url && <div style={blur} />
         )}
         {!quiet && <div style={{ position: "absolute", inset: 0, background: desktop ? "linear-gradient(90deg, rgba(0,0,0,0.74), rgba(0,0,0,0.34) 38%, transparent 64%), linear-gradient(rgba(0,0,0,0.5), transparent 130px)" : "linear-gradient(rgba(0,0,0,0.5), transparent 130px)" }} />}
+        <div style={{ position: "absolute", inset: "0 0 -1px", background: quiet ? `linear-gradient(color-mix(in oklab, ${color} 50%, transparent), ${mid})` : `linear-gradient(transparent ${desktop ? 50 : 48}%, ${mid} ${desktop ? 100 : 97}%)` }} />
         {!art && art !== undefined && url && !quiet && (!desktop || w > 900) && (
-          <div style={{ position: "absolute", animation: "homeIn 400ms ease", aspectRatio: "3 / 4", backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 0%", borderRadius: 16, boxShadow: "0 24px 60px rgba(0,0,0,0.6)", ...(desktop ? { right: "8%", top: 96, width: isSharp(cover) ? 268 : 224 } : { left: "50%", top: 80, width: "min(156px, 15.6vh)", transform: "translateX(-50%)" }) }} />
+          <div style={{ position: "absolute", animation: "homeIn 220ms ease", aspectRatio: "3 / 4", backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 0%", borderRadius: 16, boxShadow: "0 24px 60px rgba(0,0,0,0.6)", ...(desktop ? { right: "8%", top: 96, width: isSharp(cover) ? 268 : 224 } : { left: "50%", top: 80, width: "min(156px, 15.6vh)", transform: "translateX(-50%)" }) }} />
         )}
       </div>
     </div>
@@ -2499,7 +2497,7 @@ function HeroArt({ cover, T, quiet }) {
   const [layers, setLayers] = useState([cover]);
   useEffect(() => {
     setLayers((was) => (was[was.length - 1] === cover ? was : [was[was.length - 1], cover]));
-    const t = setTimeout(() => setLayers([cover]), 700);
+    const t = setTimeout(() => setLayers([cover]), 300);
     return () => clearTimeout(t);
   }, [cover]);
   return (
@@ -2512,16 +2510,55 @@ function HeroArt({ cover, T, quiet }) {
 }
 
 // Le vrai logo du jeu s'il existe, sinon son nom
-function GameTitle({ name, cover, size }) {
+function GameTitle({ name, cover, size, small }) {
   const desktop = useContext(Desktop);
   const art = useArt(cover);
   if (art && art.logo && art.ratio) {
     // Même surface pour tous : un logo large prend de la longueur, un logo carré de la hauteur
-    const max = desktop ? 460 : Math.min(300, window.innerWidth - 90);
-    const w = Math.min(max, Math.sqrt((desktop ? 56000 : 27000) * art.ratio), (desktop ? 190 : 138) * art.ratio);
+    const max = small ? 210 : desktop ? 460 : Math.min(300, window.innerWidth - 90);
+    const w = Math.min(max, Math.sqrt((small ? 11000 : desktop ? 56000 : 27000) * art.ratio), (small ? 84 : desktop ? 190 : 138) * art.ratio);
     return <img src={art.logo} alt={name} draggable={false} style={{ display: "block", width: w, height: w / art.ratio, marginTop: 10, objectFit: "contain", objectPosition: "0 100%", filter: `${art.dark ? "brightness(0) invert(1) " : ""}drop-shadow(0 3px 14px rgba(0,0,0,0.5))` }} />;
   }
-  return <div style={{ marginTop: 6, fontSize: size, lineHeight: 1.04, fontWeight: 850, letterSpacing: "-0.03em", textShadow: "0 2px 30px rgba(0,0,0,0.4)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", paddingBottom: 6, textWrap: "balance" }}>{name.replace(/-(?=\S)/g, "\u2011")}</div>;
+  return <div style={{ marginTop: 6, fontSize: size, lineHeight: 1.04, fontWeight: 850, letterSpacing: "-0.03em", textShadow: "0 2px 30px rgba(0,0,0,0.4)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", paddingBottom: 6, textWrap: "balance" }}>{name.replace(/-(?=\S)/g, "\u2011").replace(/ (?=[:!?»&])/g, "\u00A0")}</div>;
+}
+
+// Une question courte, au milieu de l'écran : l'image du jeu, ce qui se passe, deux réponses de même taille.
+// answers : [texte, action, apparence], la réponse conseillée en dernier
+function Ask({ T, cover, name, title, text, answers }) {
+  const desktop = useContext(Desktop);
+  const url = useCover(cover);
+  const art = useArt(cover);
+  const pic = !!(cover && (art || url));
+  const h = 190;
+  const fade = "linear-gradient(#000 45%, transparent)";
+  return (
+    <div className="relative" role="alertdialog" aria-label={title}>
+      {pic && (
+        <div className="relative flex items-end" style={{ height: h, padding: "0 24px" }}>
+          <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", maskImage: fade, WebkitMaskImage: fade }}>
+            {art ? (
+              <div key={art.url} style={{ position: "absolute", inset: 0, animation: "homeIn 220ms ease", backgroundImage: `url("${art.url}")`, backgroundSize: "cover", backgroundPosition: aim(art, 360, h, 0.5) }} />
+            ) : (
+              <div style={{ position: "absolute", inset: -50, backgroundImage: `url("${url}")`, backgroundSize: "cover", backgroundPosition: "50% 25%", filter: "blur(30px) saturate(1.3)", opacity: 0.8 }} />
+            )}
+          </div>
+          <div className="relative flex items-end min-w-0" style={{ gap: 14 }}>
+            {!art && <div className="shrink-0" style={{ width: 84, borderRadius: 10, boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}><Cover cover={cover} T={T} radius={10} /></div>}
+            {name && <div className="min-w-0" style={{ color: "#fff" }}><GameTitle name={name} cover={cover} size={24} small /></div>}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col" style={{ padding: pic ? "18px 24px 24px" : 24 }}>
+        <span style={{ fontSize: 20, lineHeight: "26px", fontWeight: 700, fontVariationSettings: ROUND }}>{title}</span>
+        <span style={{ marginTop: 4, fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, whiteSpace: "pre-line", textWrap: "pretty" }}>{text}</span>
+        <div className="grid grid-cols-2" style={{ gap: 8, marginTop: 20 }}>
+          {answers.map(([label, go, kind], i) => (
+            <Btn key={label} T={T} kind={kind} autoFocus={desktop && i === answers.length - 1} onClick={go} style={{ height: desktop ? 40 : 48, borderRadius: 24, padding: "0 8px", fontSize: desktop ? 14 : 15, fontWeight: 650 }}>{label}</Btn>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // x : { id, name, kicker, cta, onOpen, licence, done, total, onLicence, games }
@@ -2557,7 +2594,7 @@ function HeroText({ x, others = NONE, onChoose, T, children }) {
       style={{ touchAction: others.length > 1 ? "pan-y" : undefined, minHeight: desktop ? "clamp(340px, 52vh, 540px)" : undefined, padding: desktop ? "0 0 22px" : "clamp(140px, 24vh, 250px) 20px 10px", color: "#fff", boxSizing: "border-box" }}
     >
       {!desktop && <span aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: "calc(clamp(140px, 24vh, 250px) - 96px)", bottom: -90, background: "linear-gradient(transparent, rgba(0,0,0,0.62) 130px, rgba(0,0,0,0.78) 60%, transparent)", pointerEvents: "none" }} />}
-      <div key={x.id} className="relative min-w-0" style={{ maxWidth: 640, animation: `textIn 420ms ${EASE}` }}>
+      <div key={x.id} className="relative min-w-0" style={{ maxWidth: 640, animation: `textIn 220ms ${EASE}` }}>
         <div className="truncate" style={{ fontSize: 13, lineHeight: "18px", fontWeight: 650, color: "rgba(255,255,255,0.8)" }}>{x.kicker}</div>
         <GameTitle name={x.name} cover={x.cover} size={desktop ? 56 : 38} />
         {x.total > 0 && (
@@ -3101,25 +3138,31 @@ const NO_LINKS = new Map();
 const monthOf = (e) => (e.day ? new Date(e.at).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "");
 
 // Un jeu du journal : même jaquette que dans Collection, avec son numéro. Dans une liste, il a aussi sa coche
-const JournalTile = memo(function JournalTile({ e, n, showYear, status, T, query, onEdit, onMenu, onToggle, grab }) {
+// picked : vrai ou faux quand on sélectionne des jeux, sinon rien
+const JournalTile = memo(function JournalTile({ e, n, showYear, status, T, query, onEdit, onMenu, onToggle, grab, picked }) {
   const desktop = useContext(Desktop);
   useSupports();
   const info = [monthOf(e), showYear && yearOf(e)].filter(Boolean).join(" ");
   return (
-    <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }) }}>
-      <button onClick={() => onEdit(e)} onContextMenu={(ev) => (desktop ? onMenu(ev, e) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
+    <div data-entry={e.id} data-order={grab ? e.id : undefined} onPointerDown={grab ? (ev) => grab(ev, e.id) : undefined} data-flip="scale" className="tile relative min-w-0" style={{ borderRadius: desktop ? SHAPE.macCard : SHAPE.card, ...(grab || picked !== undefined ? {} : { contentVisibility: "auto", containIntrinsicSize: "auto var(--tile, 210px)" }) }}>
+      <button onClick={() => onEdit(e)} aria-pressed={picked} onContextMenu={(ev) => (desktop ? onMenu(ev, e) : ev.preventDefault())} className="w-full min-w-0 flex flex-col text-left" style={{ gap: 6, color: T.onSurface }}>
         <span className="relative block w-full">
           <Cover cover={e.cover} T={T} radius={desktop ? SHAPE.macCard : SHAPE.card} dim={status === "done"} />
           <span className="flex items-center justify-center" style={{ position: "absolute", left: 8, top: 8, minWidth: 24, height: 24, padding: "0 6px", boxSizing: "border-box", borderRadius: 12, background: "rgba(0,0,0,0.6)", color: "#fff", fontSize: 12, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{n}</span>
+          {picked !== undefined && (
+            <span aria-hidden="true" className="flex items-end justify-end" style={{ position: "absolute", inset: 0, padding: 8, borderRadius: desktop ? SHAPE.macCard : SHAPE.card, background: picked ? "rgba(0,0,0,0.35)" : "transparent", boxShadow: picked ? `inset 0 0 0 3px ${T.primary}` : "none", transition: "background-color 120ms ease, box-shadow 120ms ease" }}>
+              <span className="flex items-center justify-center" style={{ width: 26, height: 26, boxSizing: "border-box", borderRadius: 13, background: picked ? T.primary : "rgba(0,0,0,0.35)", color: T.onPrimary, border: picked ? "none" : "2px solid rgba(255,255,255,0.85)" }}>{picked && <Check size={18} />}</span>
+            </span>
+          )}
         </span>
-        <span className="flex flex-col min-w-0" style={{ padding: "0 2px", minHeight: 34 }}>
-          <span style={{ fontSize: 13, lineHeight: "17px", fontWeight: 500, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
+        <span className={`flex flex-col min-w-0 ${status === "done" ? "done-name" : ""}`} style={{ padding: "2px 1px 0", minHeight: 40 }}>
+          <span style={{ fontSize: 13.5, lineHeight: "18px", fontWeight: 550, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>
             {highlightMatch(e.name, query, { bg: T.primaryContainer, fg: T.onPrimaryContainer })}
           </span>
           <Caption T={T} console={e.console}>{[e.console, e.want ? "À acheter" : null, info].filter(Boolean).join(" · ")}</Caption>
         </span>
       </button>
-      {status && (
+      {status && picked === undefined && (
         <span className="flex items-end justify-end" style={{ position: "absolute", left: 0, right: 0, top: 0, aspectRatio: "3 / 4", pointerEvents: "none" }}>
           <DoneCheck g={e} status={status} onToggle={onToggle} T={T} inset={8} />
         </span>
@@ -3127,6 +3170,23 @@ const JournalTile = memo(function JournalTile({ e, n, showYear, status, T, query
     </div>
   );
 });
+
+// En bas de l'écran pendant une sélection : combien, tout prendre, retirer. Elle recouvre la barre des onglets
+function SelectBar({ T, n, all, what, onAll, onRemove, onClose, left }) {
+  const desktop = useContext(Desktop);
+  const text = { ...BUTTON(desktop), height: desktop ? 36 : 48, borderRadius: 24, padding: desktop ? "0 14px" : "0 12px", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" };
+  return createPortal(
+    <div className={`rota-root ${desktop ? "desk" : ""}`} style={{ position: "fixed", left, right: 0, bottom: 0, zIndex: 45, display: "flex", justifyContent: "center", padding: `0 16px calc(${desktop ? 20 : 12}px + env(safe-area-inset-bottom))`, pointerEvents: "none", fontFamily: FONT, color: T.onSurface }}>
+      <div role="toolbar" aria-label="Sélection" className="flex items-center" style={{ width: "100%", maxWidth: 460, height: desktop ? 52 : NAV_H, padding: 8, gap: 4, boxSizing: "border-box", borderRadius: 32, pointerEvents: "auto", background: T.surfaceContainerHighest, boxShadow: "0 0 0 1px rgba(255,255,255,0.08), 0 10px 34px rgba(0,0,0,0.6)", animation: `snackIn 180ms ${EASE}` }}>
+        <button onClick={onClose} aria-label="Terminer la sélection" title={desktop ? "Terminer (Échap)" : undefined} className="m3-btn shrink-0 flex items-center justify-center" style={{ width: text.height, height: text.height, borderRadius: 24, color: T.onSurfaceVariant }}><X size={22} /></button>
+        <span aria-live="polite" className="flex-1 min-w-0 truncate" style={{ fontSize: 15, fontWeight: 650, fontVariantNumeric: "tabular-nums" }}>{n ? `${n} ${n > 1 ? "jeux" : "jeu"}` : "Choisis des jeux"}</span>
+        <button onClick={onAll} className="m3-btn shrink-0" style={{ ...text, color: T.onSurface }}>{all ? "Aucun" : "Tous"}</button>
+        <button onClick={onRemove} disabled={!n} aria-label={what} className="m3-btn press shrink-0 flex items-center" style={{ ...text, gap: 6, background: n ? T.danger : "rgba(255,255,255,0.1)", color: n ? INK : T.onSurfaceVariant, opacity: n ? 1 : 0.6 }}>Retirer</button>
+      </div>
+    </div>,
+    document.body
+  );
+}
 
 // Tris du Journal. « date » : l'ordre des jeux finis dans une année, l'ordre choisi à la main dans une liste
 const JOURNAL_SORTS = [
@@ -3139,11 +3199,13 @@ const JOURNAL_SORTS = [
 
 // Le journal : une page par année (les jeux finis, tout seuls), et les listes créées à la main.
 // look : { layout, sort, filter, format, status } et leurs réglages, les mêmes que dans Collection
-function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
+function JournalView({ hero, heroOthers, onHero, selected, setSelected, onRemoveMany, left, entries, lists, statusOf, itemOf, stamp, look, loaded, T, scrolled, query, setQuery, pick, setPick, onEdit, onMenu, onListMenu, onToggle, onOrder, onOrderYear, oldest, onOrderLists, onNewList, onEditList, onAdd, onSettings, startY, onWall }) {
   const desktop = useContext(Desktop);
   const supports = useSupports();
   const columns = useColumns();
-  const { layout, filter, format, status } = look;
+  const { filter, format, status } = look;
+  const headRef = useRef(null);
+  const layout = selected ? "grid" : look.layout; // pour choisir des jeux, il faut voir leurs affiches
   const thisYear = new Date().getFullYear();
   const dq = useDeferredValue(query);
   const searching = !!dq.trim();
@@ -3189,26 +3251,44 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
   down.current = drag.onDown;
   useTileHeight(drag.ref, `${layout} ${page}`, columns, shown.length > 0);
   const hold = useMemo(() => (e, id) => down.current(e, id), []);
-  const movable = !searching && sort === "date"; // triés autrement, les jeux ne se déplacent pas
+  const movable = !searching && !selected && sort === "date"; // triés autrement, les jeux ne se déplacent pas
   const grab = movable ? hold : undefined;
   // Les tuiles gardent les mêmes fonctions d'un affichage à l'autre : elles ne se redessinent pas pour rien
   const calls = useRef(null);
   const own = (g) => raw.find((e) => e.id === g.id) || g;
-  calls.current = { edit: (g) => onEdit(own(g), listId), menu: (ev, g) => onMenu(ev, own(g), listId), toggle: (g) => onToggle(listId, own(g)) };
+  const flipPick = (id) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  calls.current = { edit: (g) => (selected ? flipPick(g.id) : onEdit(own(g), listId)), menu: (ev, g) => (selected ? ev.preventDefault() : onMenu(ev, own(g), listId)), toggle: (g) => onToggle(listId, own(g)) };
   const act = useMemo(() => ({ edit: (g) => calls.current.edit(g), menu: (ev, g) => calls.current.menu(ev, g), toggle: (g) => calls.current.toggle(g) }), []);
   const onToggleDone = list ? act.toggle : undefined;
   const count = (n, one, more) => `${n} ${n > 1 ? more : one}`;
   const where = [buying && BUY, consoles[0], format, list && status && STATUS_LABEL[status]].filter(Boolean).join(" · ");
-  const sub = [
-    where,
-    searching
-      ? count(shown.length, "résultat", "résultats")
-      : list
-        ? [count(shown.length, "jeu", "jeux"), finished && !status && count(finished, "fini", "finis")].filter(Boolean).join(" · ")
-        : shown.length
-          ? `${count(shown.length, "jeu fini", "jeux finis")} en ${shownYear}`
-          : String(shownYear),
-  ].filter(Boolean).join(" · ");
+  const sub = searching || filtering ? [where, count(shown.length, searching ? "résultat" : "jeu", searching ? "résultats" : "jeux")].filter(Boolean).join(" · ") : entries.length ? count(entries.length, "jeu fini", "jeux finis") : null;
+  const heading = searching ? "Résultats" : list ? list.name : `Finis en ${shownYear}`;
+  const showcase = !!hero && !searching && !filtering;
+  const dashed = { ...BUTTON(desktop), gap: 4, padding: desktop ? "0 12px 0 8px" : "0 14px 0 10px", background: desktop ? "transparent" : T.surfaceContainer, color: desktop ? T.onSurfaceVariant : T.onSurface, whiteSpace: "nowrap" };
+  // Les années, puis tes listes
+  const pages = (
+    <ButtonGroup
+      T={T}
+      value={list ? list.id : shownYear}
+      onPick={(v) => setPick(v === thisYear ? null : v)}
+      options={[...years.map((y) => [y, String(y), inYear(y).length]), ...lists.map((l) => [l.id, l.name, l.items.length])]}
+      movable={lists.map((l) => l.id)}
+      onOrder={(_, ids) => onOrderLists(ids)}
+      onMenu={onListMenu}
+    >
+      <button onClick={onNewList} className="m3-btn morph shrink-0 flex items-center justify-center" style={dashed}>
+        <Plus size={18} />
+        Nouvelle liste
+      </button>
+    </ButtonGroup>
+  );
+  // Sélectionner : les jeux montent sous l'en-tête pour en voir le plus possible
+  const startPicking = () => {
+    setSelected(selected ? null : NONE);
+    if (!selected && headRef.current.getBoundingClientRect().top > window.innerHeight * 0.3) headRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const picked = selected ? selected.filter((id) => shown.some((g) => g.id === id)) : NONE;
   const group = <ButtonGroup T={T} value={active} onPick={(v) => look.setFilter(v === null ? NONE : flipIn(active, v))} options={pills} />;
   const chips = [list && status && [STATUS_LABEL[status], <StatusMark key="m" status={status} T={T} size={16} />, () => look.setStatus(null)], format && [format, null, () => look.setFormat(null)]];
   const byConsole = pills.length > 2 || active.length > 0; // une seule console : rien à filtrer
@@ -3217,13 +3297,14 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
       <ScreenHeader
         T={T}
         title="Journal"
-        sub={list && desktop ? `${list.name} · ${sub}` : sub}
+        sub={sub}
         scrolled={scrolled}
         query={query}
         setQuery={setQuery}
         placeholder="Est-ce que je l'ai fini ?"
         searchLabel="Rechercher dans le journal"
         wide
+        hero={showcase && !desktop ? <HeroText x={hero} others={heroOthers} onChoose={onHero} T={T} /> : null}
         onAdd={onAdd}
         addLabel="Ajouter"
         actions={
@@ -3240,7 +3321,7 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
             )}
             {all.length > 1 && (
               <IconBtn onClick={() => look.onFilters(!!list)} label="Trier et filtrer" T={T}>
-                <SlidersHorizontal size={24} color={sort !== "date" || format || (list && status) ? T.primary : undefined} />
+                <SlidersHorizontal size={24} color={sort !== "date" || (!list && oldest) || format || (list && status) ? T.primary : undefined} />
               </IconBtn>
             )}
             {all.length > 0 && <LayoutPick T={T} value={layout} onPick={look.setLayout} />}
@@ -3251,36 +3332,12 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
             )}
           </>
         }
-      />
+      >
+        {!desktop && !searching && <div className="no-scrollbar overflow-x-auto" style={{ padding: "0 16px 12px" }}>{pages}</div>}
+      </ScreenHeader>
       <main data-bright={list && status === "done" ? "" : undefined} className={`mx-auto w-full ${desktop ? "" : "max-w-5xl"}`} style={{ padding: desktop ? "12px 24px 40px" : `4px 16px calc(${NAV_H + 48}px + env(safe-area-inset-bottom))` }}>
-        {!searching && (
-          <div className="no-scrollbar overflow-x-auto" style={desktop ? { marginBottom: 12 } : { margin: "0 -16px 8px", padding: "0 16px" }}>
-            <ButtonGroup
-              T={T}
-              value={list ? list.id : shownYear}
-              onPick={(v) => setPick(v === thisYear ? null : v)}
-              options={[...years.map((y) => [y, String(y), inYear(y).length]), ...lists.map((l) => [l.id, l.name, l.items.length])]}
-              movable={lists.map((l) => l.id)}
-              onOrder={(_, ids) => onOrderLists(ids)}
-              onMenu={onListMenu}
-              start={
-                !list &&
-                sort === "date" &&
-                all.length > 1 && (
-                  <button onClick={onOldest} aria-label={oldest ? "Trier : les plus anciens d'abord" : "Trier : les plus récents d'abord"} title={desktop ? "Changer le tri" : undefined} className="m3-btn morph shrink-0 flex items-center justify-center" style={{ ...BUTTON(desktop), gap: 4, padding: desktop ? "0 12px 0 8px" : "0 14px 0 10px", border: `1px solid ${T.outlineVariant}`, color: T.primary, whiteSpace: "nowrap" }}>
-                    <SwapVert size={18} />
-                    {oldest ? "Anciens" : "Récents"}
-                  </button>
-                )
-              }
-            >
-              <button onClick={onNewList} className="m3-btn morph shrink-0 flex items-center justify-center" style={{ ...BUTTON(desktop), gap: 4, padding: desktop ? "0 12px 0 8px" : "0 14px 0 10px", border: `1px solid ${T.outlineVariant}`, color: T.primary, whiteSpace: "nowrap" }}>
-                <Plus size={18} />
-                Nouvelle liste
-              </button>
-            </ButtonGroup>
-          </div>
-        )}
+        {desktop && showcase && <HeroText x={hero} others={heroOthers} onChoose={onHero} T={T} />}
+        {desktop && !searching && <PillRow T={T} chips={NONE}>{pages}</PillRow>}
         {desktop && (byConsole || chips.some(Boolean)) && (
           <PillRow T={T} chips={chips}>
             {byConsole && group}
@@ -3298,8 +3355,8 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
           </div>
         )}
         {loaded && !shown.length && (
-          <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: "64px 24px" }}>
-            {list ? <ListChecks size={48} color={T.primary} /> : <Trophy size={48} color={T.primary} />}
+          <div className="flex flex-col items-center text-center" style={{ gap: 12, padding: showcase ? "36px 24px" : "64px 24px" }}>
+            {showcase ? null : list ? <ListChecks size={48} color={T.primary} /> : <Trophy size={48} color={T.primary} />}
             <span style={{ fontSize: 18, fontWeight: 600 }}>{filtering && all.length ? "Aucun jeu avec ces filtres" : searching ? "Pas dans tes jeux finis" : list ? "Cette liste est vide" : `Aucun jeu fini en ${shownYear} pour l'instant`}</span>
             {!searching && !all.length && <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant, maxWidth: 420 }}>{list ? "Ajoute les jeux que tu veux, même ceux que tu n'as pas." : "Les jeux que tu passes en « Terminé » arrivent ici tout seuls. Chaque année a sa page."}</span>}
             {filtering && all.length > 0 && <Btn T={T} kind="tonal" onClick={look.clear}>Voir tous les jeux</Btn>}
@@ -3308,6 +3365,21 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
                 Ajouter des jeux
               </Btn>
             )}
+          </div>
+        )}
+        {shown.length > 0 && (
+          <div ref={headRef} style={{ marginBottom: 8, scrollMarginTop: desktop ? 84 : "calc(132px + env(safe-area-inset-top))" }}>
+            <RowHead
+              T={T}
+              label={heading}
+              count={finished && !status ? `${finished} sur ${shown.length} finis` : shown.length}
+              action={
+                <button onClick={startPicking} aria-pressed={!!selected} className="m3-btn shrink-0 flex items-center" style={{ ...BUTTON(desktop), gap: 6, padding: desktop ? "0 12px 0 9px" : "0 14px 0 11px", background: selected ? T.onSurface : T.surfaceContainer, color: selected ? INK : T.onSurface }}>
+                  <ListChecks size={18} />
+                  {selected ? "Terminer" : "Sélectionner"}
+                </button>
+              }
+            />
           </div>
         )}
         {shown.length > 0 &&
@@ -3322,11 +3394,23 @@ function JournalView({ entries, lists, statusOf, itemOf, stamp, look, loaded, T,
           ) : (
             <div ref={drag.ref} key={`grid ${page}`} className="grid" style={{ gridTemplateColumns: desktop ? `repeat(${columns}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(min(30%, 150px), 1fr))", gap: desktop ? "20px 16px" : "16px 10px" }}>
               {shown.slice(0, many).map((g) => (
-                <JournalTile key={g.id} e={g} n={ranks.get(g.id)} showYear={searching} status={statuses ? statuses.get(g.id) : undefined} T={T} query={dq} onEdit={act.edit} onMenu={act.menu} onToggle={act.toggle} grab={grab} />
+                <JournalTile key={g.id} e={g} n={ranks.get(g.id)} showYear={searching} status={statuses ? statuses.get(g.id) : undefined} T={T} query={dq} onEdit={act.edit} onMenu={act.menu} onToggle={act.toggle} grab={grab} picked={selected ? selected.includes(g.id) : undefined} />
               ))}
             </div>
           ))}
       </main>
+      {selected && shown.length > 0 && (
+        <SelectBar
+          T={T}
+          n={picked.length}
+          all={picked.length === shown.length}
+          what={list ? "Retirer de la liste" : "Retirer du Journal"}
+          onAll={() => setSelected(picked.length === shown.length ? NONE : shown.map((g) => g.id))}
+          onRemove={() => onRemoveMany(picked, listId)}
+          onClose={() => setSelected(null)}
+          left={left}
+        />
+      )}
     </div>
   );
 }
@@ -4141,7 +4225,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
               style={{ height: 48, minWidth: 56, gap: 8, padding: on ? "0 18px 0 16px" : 0, borderRadius: 24, fontSize: 14, fontWeight: 600, background: on ? "rgba(255,255,255,0.13)" : "transparent", color: on ? T.onSurface : T.onSurfaceVariant }}
             >
               <Icon size={on ? 20 : 22} />
-              {on && <span style={{ animation: "homeIn 240ms ease" }}>{label}</span>}
+              {on && <span style={{ animation: "homeIn 140ms ease" }}>{label}</span>}
             </button>
           );
         })}
@@ -4152,7 +4236,7 @@ function FloatingNav({ tab, onTab, onAdd, addLabel, T }) {
           onClick={onAdd}
           aria-label={addLabel}
           className="m3-btn morph shrink-0 flex items-center justify-center"
-          style={{ width: NAV_H, height: NAV_H, borderRadius: NAV_H / 2, pointerEvents: "auto", background: T.primary, color: T.onPrimary, boxShadow: "0 6px 20px rgba(0,0,0,0.45)", animation: `fabIn 420ms ${SPRING}` }}
+          style={{ width: NAV_H, height: NAV_H, borderRadius: NAV_H / 2, pointerEvents: "auto", background: T.primary, color: T.onPrimary, boxShadow: "0 6px 20px rgba(0,0,0,0.45)", animation: `fabIn 240ms ${SPRING}` }}
         >
           <Plus size={28} />
         </button>
@@ -4320,6 +4404,8 @@ export default function App() {
   const [journalOldest, setJournalOldest] = useState(false); // les plus anciens d'abord
   const [journalLayout, setJournalLayout] = useState(null); // tant qu'on n'a rien choisi : comme Collection
   const [journalSort, setJournalSort] = useState("date");
+  const [journalSel, setJournalSel] = useState(null); // les jeux choisis pour les retirer d'un coup, null hors sélection
+  useEffect(() => setJournalSel(null), [view, journalPick]);
   const [journalFilter, setJournalFilter] = useState(NONE);
   const [journalFormat, setJournalFormat] = useState(null);
   const [journalStatus, setJournalStatus] = useState(null);
@@ -4701,17 +4787,39 @@ export default function App() {
     const own = games.filter((gid) => (licCoversRef.current[gid] || [])[2]);
     if (own.length) saveLicCovers(Object.fromEntries(own.map((gid) => [gid, undefined])));
   }
-  function deleteFromJournal(e) {
+  // Encore « Terminé » ailleurs sans plus aucune trace au Journal : c'est à toi de dire ce qu'ils deviennent
+  const stillDone = (names) => {
+    const now = { ...readAll(), journal: [] };
+    const map = mapOf(now);
+    const here = new Set(journalRef.current.map((x) => keyOf(x.name)));
+    return names.filter((name) => !here.has(keyOf(name)) && statusOfName(now, map, name) === "done");
+  };
+  function removeEntries(ids, list) {
     const before = readAll();
-    if (e.list) persistLists(withoutItem(before.lists, e.list, e.id));
-    else persistJournal(before.journal.filter((x) => x.id !== e.id));
+    const from = list ? (before.lists.find((l) => l.id === list) || { items: NONE }).items : before.journal;
+    const gone = from.filter((x) => ids.includes(x.id));
+    if (!gone.length) return;
+    const { cover } = journalItem(gone[gone.length - 1]);
+    if (list) persistLists(ids.reduce((all, id) => withoutItem(all, list, id), before.lists));
+    else persistJournal(before.journal.filter((x) => !ids.includes(x.id)));
+    const label = gone.length > 1 ? `${gone.length} jeux retirés` : `« ${gone[0].name} » retiré`;
+    const names = list ? NONE : stillDone([...new Set(gone.map((x) => x.name))]);
+    if (names.length) return setLeftDone({ names, gone: gone.length, label, cover, before });
+    offerUndo(backTo(before), label);
+  }
+  function deleteFromJournal(e) {
     setJournalSheet(null);
-    // Plus aucune trace au Journal, mais « Terminé » ailleurs : c'est à toi de dire ce qu'il devient
-    if (!e.list && !journalRef.current.some((x) => keyOf(x.name) === keyOf(e.name))) {
-      const now = { ...readAll(), journal: [] };
-      if (statusOfName(now, mapOf(now), e.name) === "done") return setLeftDone({ name: e.name, before });
-    }
-    offerUndo(backTo(before), `« ${e.name} » retiré`);
+    removeEntries([e.id], e.list);
+  }
+  function removeMany(ids, list) {
+    setJournalSel(null);
+    removeEntries(ids, list);
+  }
+  // Fermer sans répondre revient au même : rien ne change, et on peut annuler
+  function keepDone() {
+    if (!leftDone) return;
+    offerUndo(backTo(leftDone.before), leftDone.label);
+    setLeftDone(null);
   }
   const openedList = lists.find((l) => l.id === journalPick);
   const openAddJournal = () => setJournalSheet({ key: uid(), name: journalQuery.trim(), ...(openedList ? { list: openedList.id, listName: openedList.name } : { year: typeof journalPick === "number" ? journalPick : new Date().getFullYear() }) });
@@ -5045,8 +5153,9 @@ export default function App() {
     if (showFilters) return setShowFilters(false), true;
     if (journalFilters) return setJournalFilters(null), true;
     if (wall) return setWall(null), true;
-    if (leftDone) return setLeftDone(null), true;
+    if (leftDone) return keepDone(), true;
     if (shutCase()) return true;
+    if (journalSel) return setJournalSel(null), true;
     if (view === "settings") {
       if (settingsQuery) return setSettingsQuery(""), true;
       return closeSettings(), true;
@@ -5594,7 +5703,7 @@ export default function App() {
       buzz("success");
       setTrophy({ key: uid(), title: "Platine", name: a.name, sub: "Licence terminée à 100 %", platinum: true });
       setCelebrateId(fid);
-      setTimeout(() => setCelebrateId((cur) => (cur === fid ? null : cur)), 1300);
+      setTimeout(() => setCelebrateId((cur) => (cur === fid ? null : cur)), 900);
       return true;
     }
     return false;
@@ -5697,6 +5806,11 @@ export default function App() {
     setSheet(null);
   }
 
+  // L'image de ce qu'on va supprimer : le jeu, ou le premier jeu illustré de la licence
+  function deletePic({ franchiseId, gameId }) {
+    const f = franchises.find((x) => x.id === franchiseId);
+    return f && f.games.filter((g) => !gameId || g.id === gameId).map((g) => licencePic(f, g)).find((c) => !noCover(c));
+  }
   function confirmDeleteNow() {
     if (!confirmDelete) return;
     const before = franchisesRef.current;
@@ -6007,6 +6121,7 @@ export default function App() {
       next.sort((a, b) => (b.g.status === "paused") - (a.g.status === "paused"));
       return next.slice(0, 8).map(({ f, g }) => inLicence(f, g, { kicker: g.status === "paused" ? "En pause" : "À suivre", cta: startCta(g.status, () => cycleStatus(f.id, g.id)) }));
     }
+    if (view === "journal") return journalHeroes();
     if (view !== "collection" || byStatus || collectionStatus || collectionFilter.length || collectionFormat || collectionQuery.trim() || collectionLayout === "list") return NONE;
     const statusOf = (g) => links.statuses.get(g.id) || "todo";
     const having = (st) => collection.filter((g) => !noCover(g.cover) && statusOf(g) === st && (st === "playing" || !notOwned(g)));
@@ -6033,12 +6148,51 @@ export default function App() {
       };
     });
   }
+  // Journal : les derniers jeux finis de la page. Dans une liste, ceux qu'il reste à faire
+  function journalHeroes() {
+    if (journalQuery.trim() || (journalLayout || collectionLayout) === "list") return NONE;
+    const start = (x, st, kicker, extra) => {
+      const to = st === "playing" ? "done" : "playing";
+      const go = () => {
+        const { before } = changeStatuses([[{ name: x.name, console: x.console }, to]]);
+        offerUndo(backTo(before), to === "done" ? `« ${x.name} » terminé` : `« ${x.name} » est en cours`);
+      };
+      return { id: `j:${x.id}`, name: x.name, cover: x.cover, kicker: [kicker, x.console].filter(Boolean).join(" · "), cta: startCta(st, go), ...extra };
+    };
+    const shownAs = (x) => ({ ...journalItem(x), from: x });
+    const pictured = (x) => !noCover(x.cover);
+    if (openedList) {
+      const items = openedList.items.map((x) => ({ id: x.id, status: statusOfItem(x) }));
+      const st = new Map(items.map((x) => [x.id, x.status]));
+      const left = openedList.items.filter((x) => st.get(x.id) !== "done" && st.get(x.id) !== "dropped");
+      left.sort((a, b) => (st.get(b.id) === "playing") - (st.get(a.id) === "playing"));
+      const about = { licence: openedList.name, games: items, done: items.filter((x) => x.status === "done").length, total: items.length };
+      return left.slice(0, 20).map(shownAs).filter(pictured).slice(0, 14).map((x) => start(x, st.get(x.id), { playing: "En cours", paused: "En pause" }[st.get(x.id)] || "Dans ta liste", { ...about, onOpen: () => editJournal(x.from, openedList.id) }));
+    }
+    const now = new Date().getFullYear();
+    const year = typeof journalPick === "number" ? journalPick : now;
+    const finished = journal.filter((x) => yearOf(x) === year);
+    if (finished.length) return finished.reverse().slice(0, 20).map(shownAs).filter(pictured).slice(0, 14).map((x) => ({ id: `j:${x.id}`, name: x.name, cover: x.cover, kicker: [monthOf(x) ? `Fini le ${monthOf(x)}` : `Fini en ${year}`, x.console].filter(Boolean).join(" · "), onOpen: () => editJournal(x.from) }));
+    // Rien encore cette année : les jeux en cours, pour finir le premier
+    if (year !== now) return NONE;
+    return collection
+      .filter((g) => !noCover(g.cover) && links.statuses.get(g.id) === "playing")
+      .slice(0, 14)
+      .map((g) => start({ ...g, cover: picOf(g) }, "playing", `Le premier de ${year} ?`, { onOpen: () => editCollectionItem(g) }));
+  }
   const heroItems = heroList();
+  // Les grandes images de la page se préparent pendant qu'on regarde la première
+  const heroCovers = heroItems.slice(0, 8).map((x) => x.cover).join("\n");
+  useEffect(() => {
+    if (!heroCovers) return;
+    const t = setTimeout(() => loadArtLater(heroCovers.split("\n")), 1500);
+    return () => clearTimeout(t);
+  }, [heroCovers]);
   const chooseHero = (id) => {
     buzz("light");
     setHeroId(id);
   };
-  const heroShown = heroItems.find((x) => x.id === heroId) || heroItems.find((x) => nowName && keyOf(x.name) === keyOf(nowName)) || heroItems[0] || null;
+  const heroShown = heroItems.find((x) => x.id === heroId) || heroItems.find((x) => nowName && view !== "journal" && keyOf(x.name) === keyOf(nowName)) || heroItems[0] || null;
   // Sans jeu en grand, une page garde l'ambiance d'un jeu : le dernier fini dans le Journal, celui en cours ailleurs
   const lastDone = view === "journal" && journal.length ? journal[journal.length - 1] : null;
   const ambience = view === "settings" || page ? null : lastDone ? journalItem(lastDone).cover || nowCover : nowCover;
@@ -6050,7 +6204,7 @@ export default function App() {
       T={T}
       icon={<Info size={20} />}
       title="Rota"
-      sub={`Version 5.7 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
+      sub={`Version 5.8 · ${syncToken ? "données synchronisées par ton compte GitHub" : "tes données restent sur cet appareil"}`}
     />
   );
 
@@ -6096,7 +6250,7 @@ export default function App() {
         .row-main:hover .on-hover, .row-main:focus-within .on-hover { opacity: 1; }
         .desk .tile:hover .cover { transform: scale(1.035); box-shadow: 0 0 0 2.5px #fff, 0 16px 36px rgba(0,0,0,0.6); }
         .cover::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,0.28) 50%, transparent 62%); transform: translateX(-120%); }
-        .desk .tile:hover .cover::after { transform: translateX(120%); transition: transform 620ms ease; }
+        .desk .tile:hover .cover::after { transform: translateX(120%); transition: transform 450ms ease; }
         .done-check:active > span { transform: scale(0.82); }
         .desk .done-check:hover > span { box-shadow: 0 0 0 2px var(--next) !important; }
         ${desktop ? "html { color-scheme: dark; }" : ""}
@@ -6111,28 +6265,28 @@ export default function App() {
         .menu-item:hover, .menu-item:focus-visible { background: var(--menu-bg); color: var(--menu-fg) !important; outline: none !important; }
         body.dragging, body.dragging * { cursor: grabbing !important; }
         .desk button:focus-visible, .desk [role="button"]:focus-visible { outline: 2px solid ${T.primary}; outline-offset: 2px; }
-        .morph { transition: border-radius 320ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 320ms ${SPRING}; }
+        .morph { transition: border-radius 220ms ${SPRING}, background-color 200ms ease, color 200ms ease, transform 220ms ${SPRING}; }
         .morph:active { transform: scale(0.97); }
         .spine-box { transition: transform 220ms ${EASE}, background-color 200ms ease; }
         .desk .spine-box:hover { transform: translateY(-10px); }
-        .veil { position: absolute; inset: 0; background: #17171A; opacity: 0; pointer-events: none; transition: opacity 420ms ${EASE}; }
+        .veil { position: absolute; inset: 0; background: #17171A; opacity: 0; pointer-events: none; transition: opacity 200ms ${EASE}; }
         .veil-on { opacity: 0.64; }
-        .done-name { opacity: 0.6; transition: opacity 420ms ${EASE}; }
+        .done-name { opacity: 0.6; transition: opacity 200ms ${EASE}; }
         [data-bright] .veil-on { opacity: 0; }
         [data-bright] .done-name { opacity: 1; }
-        .done-check { transition: opacity 260ms ease, visibility 0s; }
+        .done-check { transition: opacity 160ms ease, visibility 0s; }
         .desk .tile .done-check[data-todo] { opacity: 0; }
         .desk .tile:hover .done-check[data-todo], .desk .done-check[data-todo]:focus-visible { opacity: 1; }
-        [data-observe] .done-check { opacity: 0; visibility: hidden; transition: opacity 260ms ease, visibility 0s 260ms; }
-        .lic-shelf { transition: transform 260ms ${EASE}; }
+        [data-observe] .done-check { opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s 160ms; }
+        .lic-shelf { transition: transform 160ms ${EASE}; }
         .desk .lic:hover .lic-shelf { transform: translateY(-3px); }
         .lic:active .lic-shelf { transform: scale(0.985); }
-        .tile .cover { transition: transform 360ms ${SPRING}, box-shadow 160ms ease; }
+        .tile .cover { transition: transform 200ms ${SPRING}, box-shadow 160ms ease; }
         .tile:active .cover { transform: scale(0.95); }
         @keyframes fabIn { from { opacity: 0; transform: scale(0.4) rotate(-45deg); } to { opacity: 1; transform: none; } }
         .sync-spin { animation: syncSpin 900ms linear infinite; }
         @keyframes syncSpin { to { transform: rotate(360deg); } }
-        .burst { animation: burst 900ms ${EASE} forwards; opacity: 0; }
+        .burst { animation: burst 620ms ${EASE} forwards; opacity: 0; }
         @keyframes burst { 0% { opacity: 1; transform: translate(0,0) scale(0.4); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
         @keyframes snackIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
         @keyframes pickIn { from { opacity: 0; transform: ${desktop ? "translateX(18px)" : "translateX(48px) rotate(5deg) scale(0.9)"}; } to { opacity: 1; transform: none; } }
@@ -6142,10 +6296,10 @@ export default function App() {
         @keyframes viewBack { from { opacity: 0; transform: translate3d(-32px,0,0); } to { opacity: 1; transform: none; } }
         @keyframes artDrift { from { transform: scale(1.005); } to { transform: scale(1.075) translate3d(-0.8%, -0.7%, 0); } }
         @keyframes artAway { to { transform: translate3d(0, 90px, 0); opacity: 0.12; } }
-        .art-drift { animation: artDrift 24s ease-in-out infinite alternate; }
+        .art-drift { animation: artDrift 14s ease-out both; }
         @supports (animation-timeline: scroll()) { .art-away { animation: artAway linear both; animation-timeline: scroll(root); animation-range: 0 620px; } }
         @keyframes textIn { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
-        .pick { transition: width 320ms ${SPRING}, box-shadow 200ms ease, opacity 200ms ease; }
+        .pick { transition: width 220ms ${SPRING}, box-shadow 200ms ease, opacity 200ms ease; }
         .desk .pick:hover { opacity: 1 !important; }
         @keyframes trophyIn { 0% { opacity: 0; transform: translate(-50%, -130%) scale(0.86); } 12% { opacity: 1; transform: translate(-50%, 8px) scale(1.02); } 17%, 88% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -110%) scale(0.94); } }
         @keyframes trophyShine { 0%, 22% { transform: translateX(-130%) skewX(-20deg); } 46%, 100% { transform: translateX(230%) skewX(-20deg); } }
@@ -6169,7 +6323,7 @@ export default function App() {
         />
       )}
       {view === "collection" ? (
-        <div key="collection" style={{ animation: "homeIn 240ms ease" }}>
+        <div key="collection" style={{ animation: "homeIn 140ms ease" }}>
           <ShelfLook.Provider value={shelfStyle}>
           <CollectionView
             hero={heroShown}
@@ -6223,9 +6377,19 @@ export default function App() {
           </ShelfLook.Provider>
         </div>
       ) : view === "journal" ? (
-        <div key="journal" style={{ animation: "homeIn 240ms ease" }}>
+        <div key="journal" style={{ animation: "homeIn 140ms ease" }}>
           <ShelfLook.Provider value={shelfStyle}>
           <JournalView
+            hero={heroShown}
+            heroOthers={heroItems}
+            onHero={chooseHero}
+            selected={journalSel}
+            setSelected={(ids) => {
+              buzz("light");
+              setJournalSel(ids);
+            }}
+            onRemoveMany={removeMany}
+            left={desktop ? sideW : 0}
             onWall={(year, items) => setWall({ year, items })}
             startY={scrollPos.current.journal}
             entries={journal}
@@ -6269,6 +6433,7 @@ export default function App() {
               openMenu(e, [
                 { label: "Modifier…", go: () => editJournal(x, list) },
                 { label: "Copier le nom", go: () => navigator.clipboard && navigator.clipboard.writeText(x.name).catch(() => {}) },
+                { label: "Sélectionner", go: () => setJournalSel([x.id]) },
                 "-",
                 { label: list ? "Retirer de la liste" : "Retirer du journal", danger: true, go: () => deleteFromJournal({ ...x, list }) },
               ])
@@ -6286,10 +6451,6 @@ export default function App() {
             onOrder={orderListItems}
             onOrderYear={orderYear}
             oldest={journalOldest}
-            onOldest={() => {
-              toggleSetting("rota-journal-oldest", !journalOldest, setJournalOldest);
-              window.scrollTo(0, 0);
-            }}
             onOrderLists={orderLists}
             onNewList={() => setListSheet({ name: "" })}
             onEditList={setListSheet}
@@ -6299,7 +6460,7 @@ export default function App() {
           </ShelfLook.Provider>
         </div>
       ) : view === "home" ? (
-        <div key={page ? page.id : "home"} style={{ animation: desktop ? "homeIn 240ms ease" : page ? `viewIn 320ms ${EASE}` : navDir === "back" ? `viewBack 320ms ${EASE}` : "homeIn 240ms ease" }}>
+        <div key={page ? page.id : "home"} style={{ animation: desktop ? "homeIn 140ms ease" : page ? `viewIn 200ms ${EASE}` : navDir === "back" ? `viewBack 200ms ${EASE}` : "homeIn 140ms ease" }}>
           <ScreenHeader
             T={T}
             onBack={page ? closeLicence : undefined}
@@ -6323,14 +6484,9 @@ export default function App() {
                 </>
               ) : (
               <>
-                <span className="relative flex">
-                  <IconBtn onClick={() => setShowOptions(true)} label="Affichage et tri" T={T}>
-                    <SlidersHorizontal size={24} />
-                  </IconBtn>
-                  {(sortMode !== "manual" || hideCompleted || compact) && (
-                    <span style={{ position: "absolute", top: 10, right: 10, width: 8, height: 8, borderRadius: 4, background: T.primary, pointerEvents: "none" }} />
-                  )}
-                </span>
+                <IconBtn onClick={() => setShowOptions(true)} label="Trier et filtrer" T={T}>
+                  <SlidersHorizontal size={24} color={sortMode !== "manual" || hideCompleted || compact ? T.primary : undefined} />
+                </IconBtn>
                 {!desktop && (
                   <IconBtn onClick={openSettings} label="Paramètres" T={T}>
                     <Settings size={24} />
@@ -6404,14 +6560,13 @@ export default function App() {
             )}
 
             {activeFranchises.length > 0 && (
-              <div className={`flex items-baseline gap-2 ${desktop ? "" : "px-1"}`} style={{ marginTop: desktop ? 26 : 28, marginBottom: desktop ? 14 : 16 }}>
-                <span style={{ fontSize: desktop ? 17 : 24, fontWeight: 700, letterSpacing: "-0.2px", fontVariationSettings: ROUND }}>Tes licences</span>
-                <span style={{ fontSize: 15, color: T.onSurfaceVariant }}>{activeFranchises.length}</span>
+              <div style={{ marginTop: desktop ? 20 : 18, marginBottom: 8 }}>
+                <RowHead T={T} label="Tes licences" count={activeFranchises.length} />
               </div>
             )}
 
             <ShelfLook.Provider value={shelfStyle}>
-              <LicenceGrid list={activeFranchises} cardProps={cardProps} movable={sortMode === "manual" && !dq.trim()} onOrder={orderLicences} compact={compact} />
+              <LicenceGrid list={activeFranchises} cardProps={cardProps} movable={sortMode === "manual" && !dq.trim()} onOrder={orderLicences} compact={compact} scope={`${sortMode} ${hideCompleted} ${dq}`} startY={homeScroll.current} />
             </ShelfLook.Provider>
 
             </>
@@ -6419,7 +6574,7 @@ export default function App() {
           </main>
         </div>
       ) : (
-        <div key="settings" style={{ animation: `viewIn 320ms ${EASE}` }}>
+        <div key="settings" style={{ animation: `viewIn 200ms ${EASE}` }}>
           {desktop ? (
             <ScreenHeader
               T={T}
@@ -6449,7 +6604,7 @@ export default function App() {
               <span style={{ fontSize: 20, fontWeight: 600, opacity: scrolled ? 1 : 0, transition: "opacity 200ms ease" }} aria-hidden="true">Paramètres</span>
             </div>
           </header>
-          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 40, lineHeight: "48px", fontWeight: 700, letterSpacing: "-0.6px", fontVariationSettings: ROUND }}>Paramètres</h1>
+          <h1 className="mx-auto w-full max-w-md" style={{ margin: "4px auto 20px", padding: "0 20px", fontSize: 32, lineHeight: "38px", fontWeight: 700, letterSpacing: "-0.6px" }}>Paramètres</h1>
             </>
           )}
 
@@ -6543,7 +6698,7 @@ export default function App() {
             </SettingsSection>
 
             <SettingsSection T={T} title="En jouant" place={desktop ? { order: 3, gridColumn: "1 / -1" } : undefined} words="fond jaquette jeu en cours trop de jeux prévenir quatre" query={settingsQuery}>
-              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Jeu en grand" sub="Tes jeux en haut de Collection et de Progression" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
+              <SettingRow T={T} icon={<ImagePlus size={20} />} title="Jeu en grand" sub="En haut de Collection, Progression et Journal" right={<Switch on={nowBack} T={T} />} onClick={() => toggleSetting("rota-now-back", !nowBack, setNowBack)} />
               <SettingRow T={T} icon={<Gamepad2 size={20} />} title="Trop de jeux en cours" sub="Un message à partir du quatrième" right={<Switch on={tooMany} T={T} />} onClick={() => toggleSetting("rota-too-many", !tooMany, setTooMany)} />
             </SettingsSection>
 
@@ -6664,7 +6819,7 @@ export default function App() {
                     {[
                       ["Toucher la coche", "à faire, en cours, puis terminé"],
                       ["Toucher un jeu", "sa fiche : statut, console, jaquette"],
-                      ["Toucher plusieurs consoles", "les voir ensemble, aussi avec « À acheter »"],
+                      ["Toucher une console", "ne voir que ses jeux ; « Tous » les remet ensemble"],
                       ["Appui long puis glisser", "ranger les jeux, licences, listes et consoles"],
                       ["Retour Android", "ferme le panneau ouvert, puis revient à l'accueil"],
                     ].map(([a, b]) => (
@@ -6827,36 +6982,27 @@ export default function App() {
         )}
       </Overlay>
 
-      <Overlay open={!!leftDone} onClose={() => setLeftDone(null)} T={T}>
+      <Overlay open={!!leftDone} onClose={keepDone} T={T}>
         {leftDone && (
-          <div className="flex flex-col px-6 pt-2" style={{ gap: 12 }}>
-            <SheetTitle style={{ marginBottom: 0 }}>Retiré du Journal</SheetTitle>
-            <span style={{ fontSize: 14, lineHeight: "20px", color: T.onSurfaceVariant }}>« {leftDone.name} » est encore marqué terminé ailleurs. Il devient quoi ?</span>
-            <div className="flex flex-wrap justify-end" style={{ gap: 8 }}>
-              <Btn
-                T={T}
-                kind="tonal"
-                onClick={() => {
-                  changeStatuses([[{ name: leftDone.name }, "todo"]]);
-                  offerUndo(backTo(leftDone.before), `« ${leftDone.name} » : à faire`);
+          <Ask
+            T={T}
+            cover={leftDone.cover}
+            name={leftDone.gone > 1 ? "" : leftDone.names[0]}
+            title={leftDone.gone > 1 ? `${leftDone.gone} jeux retirés du Journal` : "Retiré du Journal"}
+            text={`${leftDone.gone === 1 ? (leftDone.cover ? "Il est" : `« ${leftDone.names[0]} » est`) : leftDone.names.length === leftDone.gone ? "Ils sont" : leftDone.names.length > 1 ? `${leftDone.names.length} d'entre eux sont` : `« ${leftDone.names[0]} » est`} toujours ${leftDone.names.length > 1 ? "marqués" : "marqué"} « Terminé ».\nOn ${leftDone.names.length > 1 ? "les" : "le"} garde comme ça ?`}
+            answers={[
+              [
+                "Remettre à faire",
+                () => {
+                  changeStatuses(leftDone.names.map((name) => [{ name }, "todo"]));
+                  offerUndo(backTo(leftDone.before), leftDone.names.length > 1 ? `${leftDone.names.length} jeux : à faire` : `« ${leftDone.names[0]} » : à faire`);
                   setLeftDone(null);
-                }}
-              >
-                À faire
-              </Btn>
-              <Btn
-                T={T}
-                kind="primary"
-                autoFocus
-                onClick={() => {
-                  offerUndo(backTo(leftDone.before), `« ${leftDone.name} » retiré du Journal`);
-                  setLeftDone(null);
-                }}
-              >
-                Il reste terminé
-              </Btn>
-            </div>
-          </div>
+                },
+                "tonal",
+              ],
+              [leftDone.names.length > 1 ? "Garder terminés" : "Garder terminé", keepDone, "primary"],
+            ]}
+          />
         )}
       </Overlay>
 
@@ -7116,7 +7262,7 @@ export default function App() {
               border: `1px solid ${T.outlineVariant}`,
               padding: "4px 4px 4px 16px",
               boxShadow: "0 6px 20px rgba(0,0,0,0.5)",
-              animation: `snackIn 240ms ${EASE}`,
+              animation: `snackIn 180ms ${EASE}`,
             }}
           >
             <span className="flex-1 min-w-0 truncate" style={{ fontSize: desktop ? 13 : 14, lineHeight: "20px" }}>
@@ -7169,17 +7315,16 @@ export default function App() {
           <FieldLabel T={T} style={{ marginBottom: 8 }}>Format</FieldLabel>
           <Choices T={T} cols={3} label="Format" value={collectionFormat} onPick={setCollectionFormat} options={[[null, "Tous"], ...FORMATS.map((x) => [x, x])]} />
           {collectionLayout === "shelf" && shelfChoice}
-          <span style={{ marginTop: 16, fontSize: 13, lineHeight: "18px", color: T.onSurfaceVariant }}>{desktop ? `Pour voir plusieurs consoles à la fois, clique dessus dans le menu en gardant ${MAC ? "⌘" : "Ctrl"} appuyé.` : "Pour voir plusieurs consoles à la fois, touche-les l'une après l'autre."}</span>
         </div>
       </Overlay>
 
       {/* Affichage et tri */}
       <Overlay open={showOptions} onClose={() => setShowOptions(false)} T={T} kind="sheet">
         <div className="flex flex-col px-6 pt-2">
-          <SheetTitle style={{ marginBottom: desktop ? 8 : 16 }}>Affichage</SheetTitle>
+          <SheetTitle style={{ marginBottom: desktop ? 8 : 16 }}>Trier et filtrer</SheetTitle>
           <FieldLabel T={T} style={{ marginBottom: 8 }}>Trier les licences</FieldLabel>
           <div style={{ marginBottom: 12 }}>
-            <Choices T={T} value={sortMode} onPick={setSortMode} options={["manual", "alpha", "completion"].map((k) => [k, SORT_LABELS[k]])} />
+            <Choices T={T} cols={3} label="Tri" value={sortMode} onPick={setSortMode} options={["manual", "alpha", "completion"].map((k) => [k, SORT_LABELS[k]])} />
           </div>
           {[
             { label: "Masquer les terminés", sub: "Cache les éléments déjà finis", on: hideCompleted, onClick: () => setHideCompleted((h) => !h) },
@@ -7199,20 +7344,21 @@ export default function App() {
       {/* Confirmation de suppression */}
       <Overlay open={!!confirmDelete} onClose={() => setConfirmDelete(null)} T={T}>
         {confirmDelete && (
-          <div className={desktop ? "p-5 flex flex-col gap-2" : "p-6 flex flex-col gap-4"}>
-            <span style={{ fontSize: desktop ? 14 : 22, lineHeight: desktop ? "20px" : "28px", fontWeight: desktop ? 700 : 500 }}>
-              {confirmDelete.type === "all" ? "Tout effacer ?" : `Supprimer ${confirmDelete.type === "franchise" ? "la licence" : "l'élément"} ?`}
-            </span>
-            <span style={{ fontSize: desktop ? 13 : 14, color: T.onSurfaceVariant, lineHeight: desktop ? "18px" : "20px" }}>
-              {confirmDelete.type === "all"
+          <Ask
+            T={T}
+            cover={deletePic(confirmDelete)}
+            name={confirmDelete.label}
+            title={confirmDelete.type === "all" ? "Tout effacer ?" : confirmDelete.type === "franchise" ? "Supprimer la licence ?" : "Supprimer ?"}
+            text={
+              confirmDelete.type === "all"
                 ? `Toutes tes licences et leur contenu seront supprimés${syncToken ? ", sur tous tes appareils synchronisés" : ""}. Exporte une sauvegarde avant si tu veux pouvoir les récupérer.`
-                : `« ${confirmDelete.label} » sera supprimé${confirmDelete.type === "franchise" ? "e avec tout son contenu" : ""}. ${desktop ? `Tu pourras annuler juste après avec ${CMD}Z.` : "Cette action est irréversible."}`}
-            </span>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Btn T={T} onClick={() => setConfirmDelete(null)}>Annuler</Btn>
-              <Btn T={T} kind="danger" autoFocus={desktop} onClick={confirmDeleteNow}>Supprimer</Btn>
-            </div>
-          </div>
+                : `« ${confirmDelete.label} » sera supprimé${confirmDelete.type === "franchise" ? "e avec tout son contenu" : ""}. Tu auras quelques secondes pour annuler.`
+            }
+            answers={[
+              ["Annuler", () => setConfirmDelete(null), "tonal"],
+              ["Supprimer", confirmDeleteNow, "danger"],
+            ]}
+          />
         )}
       </Overlay>
     </div>

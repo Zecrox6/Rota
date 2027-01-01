@@ -25,15 +25,15 @@ export function TrophyToast({ title, name, sub, platinum, onDone }) {
   const done = useRef(null);
   done.current = onDone;
   useEffect(() => {
-    const t = setTimeout(() => done.current(), 4200);
+    const t = setTimeout(() => done.current(), 3000);
     return () => clearTimeout(t);
   }, []);
   const metal = platinum ? "linear-gradient(140deg, #F4FAFF, #A9C9EA 45%, #E6F2FF 60%, #7FA6D0)" : "linear-gradient(140deg, #FFF1B8, #E7B12F 45%, #FFE28A 60%, #B97F12)";
   return createPortal(
-    <div role="status" data-trophy style={{ position: "fixed", zIndex: 95, left: "50%", top: "calc(14px + env(safe-area-inset-top))", maxWidth: "min(420px, calc(100vw - 24px))", display: "flex", alignItems: "center", gap: 13, padding: "9px 24px 9px 10px", borderRadius: 34, overflow: "hidden", background: "rgba(24,24,28,0.92)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", boxShadow: "0 0 0 1px rgba(255,255,255,0.12), 0 14px 44px rgba(0,0,0,0.6)", color: "#fff", pointerEvents: "none", animation: "trophyIn 4200ms ease both" }}>
+    <div role="status" data-trophy style={{ position: "fixed", zIndex: 95, left: "50%", top: "calc(14px + env(safe-area-inset-top))", maxWidth: "min(420px, calc(100vw - 24px))", display: "flex", alignItems: "center", gap: 13, padding: "9px 24px 9px 10px", borderRadius: 34, overflow: "hidden", background: "rgba(24,24,28,0.92)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", boxShadow: "0 0 0 1px rgba(255,255,255,0.12), 0 14px 44px rgba(0,0,0,0.6)", color: "#fff", pointerEvents: "none", animation: "trophyIn 3000ms ease both" }}>
       <span style={{ position: "relative", flexShrink: 0, width: 48, height: 48, borderRadius: 24, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", background: metal, color: platinum ? "#24415F" : "#5A3A00" }}>
         <Trophy size={28} />
-        <span style={{ position: "absolute", top: -8, bottom: -8, left: 0, width: 16, background: "rgba(255,255,255,0.75)", filter: "blur(4px)", animation: "trophyShine 2600ms ease 500ms both" }} />
+        <span style={{ position: "absolute", top: -8, bottom: -8, left: 0, width: 16, background: "rgba(255,255,255,0.75)", filter: "blur(4px)", animation: "trophyShine 1700ms ease 300ms both" }} />
       </span>
       <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
         <span style={{ fontSize: 12, lineHeight: "16px", fontWeight: 650, color: platinum ? "#CFE4F8" : "#FFD766" }}>{title}</span>
@@ -66,7 +66,7 @@ export function FinishFly({ from, cover, color, wide, onDone }) {
     const [ex, ey] = [to.left + Math.min(to.width / 2, 28), to.top + to.height / 2];
     const at = (x, y, s, r = 0) => `translate3d(${x - W / 2}px, ${y - H / 2}px, 0) scale(${s}) rotate(${r}deg)`;
     const shut = (W - EDGE) / 2; // fermée, la boîte n'est plus qu'une tranche : on la garde centrée
-    const ms = 1150;
+    const ms = 760;
     const runs = [
       box.current.animate(
         [
@@ -85,7 +85,7 @@ export function FinishFly({ from, cover, color, wide, onDone }) {
     runs[0].finished
       .then(() => {
         if (!here) return;
-        goal.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 340, easing: "cubic-bezier(0.2,0,0,1)" });
+        goal.animate([{ transform: "scale(1)" }, { transform: "scale(1.16)" }, { transform: "scale(1)" }], { duration: 240, easing: "cubic-bezier(0.2,0,0,1)" });
         done.current(true);
       })
       .catch(() => {});
